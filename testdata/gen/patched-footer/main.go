@@ -29,19 +29,28 @@ var shoes = []Shoe{
 
 func main() {
 	fixtures := []struct {
-		name  string
-		magic string
-		patch func(*parquet.FileMetaData)
+		name           string
+		magic          string
+		rowGroupPerRow bool
+		patch          func(*parquet.FileMetaData)
 	}{
-		{"bad-footer-magic.parquet", "XXXX", func(*parquet.FileMetaData) {}},
-		{"negative-num-rows.parquet", "PAR1", func(md *parquet.FileMetaData) { md.NumRows = -1 }},
-		{"repeated-root.parquet", "PAR1", func(md *parquet.FileMetaData) {
+		{name: "bad-footer-magic.parquet", magic: "XXXX", patch: func(*parquet.FileMetaData) {}},
+		{name: "negative-num-rows.parquet", magic: "PAR1", patch: func(md *parquet.FileMetaData) { md.NumRows = -1 }},
+		{name: "repeated-root.parquet", magic: "PAR1", patch: func(md *parquet.FileMetaData) {
 			md.Schema[0].RepetitionType = new(parquet.FieldRepetitionType_REPEATED)
+		}},
+		// Mimics testdata/ARROW-GH-41317.parquet, whose second row group stores timestampWus_no_tz
+		// for timestamp_us_no_tz. Readers match the first row group by path when they open the
+		// file, so the bad path must be in a later one. Source and issue:
+		// https://github.com/apache/parquet-testing/blob/89ec47ee5fae5a8d865ca3321b4f9a3b209a53c2/bad_data/ARROW-GH-41317.parquet
+		// https://github.com/apache/arrow/issues/41317
+		{name: "corrupt-column-path.parquet", magic: "PAR1", rowGroupPerRow: true, patch: func(md *parquet.FileMetaData) {
+			md.RowGroups[1].Columns[1].MetaData.PathInSchema = []string{"shoeWname"}
 		}},
 	}
 
 	for _, f := range fixtures {
-		if err := writeBase(f.name); err != nil {
+		if err := writeBase(f.name, f.rowGroupPerRow); err != nil {
 			fmt.Println("write error:", err)
 			return
 		}
@@ -53,7 +62,7 @@ func main() {
 	}
 }
 
-func writeBase(path string) error {
+func writeBase(path string, rowGroupPerRow bool) error {
 	fw, err := local.NewLocalFileWriter(path)
 	if err != nil {
 		return err
@@ -70,6 +79,11 @@ func writeBase(path string) error {
 	for _, s := range shoes {
 		if err := pw.WriteWithContext(context.Background(), s); err != nil {
 			return err
+		}
+		if rowGroupPerRow {
+			if err := pw.FlushWithContext(context.Background(), true); err != nil {
+				return err
+			}
 		}
 	}
 	if err := pw.WriteStopWithContext(context.Background()); err != nil {

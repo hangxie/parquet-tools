@@ -204,6 +204,11 @@ func TestCmd(t *testing.T) {
 			errMsg: "type INT96 which is not supported",
 		},
 		// good cases - URI will be prefixed with "../../testdata/"
+		// The second row group stores shoeWname as a chunk path; meta reports the schema's shoe_name.
+		"corrupt-column-path": {
+			cmd:    Cmd{ReadOption: rOpt, URI: "corrupt-column-path.parquet"},
+			golden: "meta-corrupt-column-path-raw.json",
+		},
 		"raw": {
 			cmd:    Cmd{ReadOption: rOpt, URI: "good.parquet"},
 			golden: "meta-good-raw.json",
