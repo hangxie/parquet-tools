@@ -547,6 +547,8 @@ HDFS readers share a pool of up to 256 data streams per input file. Files with m
 
 `parquet-tools` supports URI with `http` or `https` scheme, the remote server needs to support [Range header](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Range), particularly with unit of `bytes`.
 
+Every request must be answered with `206 Partial Content` and the requested bytes. If the first request, which probes the file size, gets `200 OK`, the server is taken to ignore `Range` and the command fails with `does not support range`. Any other status, on that probe or on a later read, fails the command and names the status, such as the `403` an expired presigned URL returns. Up to v1.58.3, an error page or a whole object sent in reply to a range read was taken as file data, so the command failed later with a decoding error.
+
 HTTP endpoint does not support write operation so it cannot be used as destination of `import`, `merge`, or `split` command.
 
 These options can be used along with HTTP endpoints:
