@@ -21,19 +21,19 @@ import (
 )
 
 const roundTripJSON = `[
- {"Amount":9999999999999999.99,"Blob":"AP8=","Enabled":true,"Id":9007199254740993,"Text":"雪, \"hello\"\nworld","Value":1.5},
- {"Amount":-9999999999999999.99,"Blob":"SGVsbG8=","Enabled":false,"Id":-9007199254740993,"Text":"","Value":-2.5},
- {"Amount":0.00,"Blob":"","Enabled":true,"Id":0,"Text":"🌍","Value":0}
+ {"Amount":9999999999999999.99,"Blob":"AP8=","Enabled":true,"Id":9007199254740993,"Text":"雪, \"hello\"\nworld","Value":1.5,"Local":"2023-07-01T12:34:56.789","Utc":"2023-07-01T12:34:56.789Z"},
+ {"Amount":-9999999999999999.99,"Blob":"SGVsbG8=","Enabled":false,"Id":-9007199254740993,"Text":"","Value":-2.5,"Local":"1969-12-31T23:59:59.999","Utc":"9999-12-31T23:59:59.999Z"},
+ {"Amount":0.00,"Blob":"","Enabled":true,"Id":0,"Text":"🌍","Value":0,"Local":"0001-01-01T00:00:00.000","Utc":"0001-01-01T00:00:00.000Z"}
 ]`
 
-var roundTripFields = []string{
+var roundTripFields = append([]string{
 	"name=Amount, type=INT64, convertedtype=DECIMAL, precision=18, scale=2",
 	"name=Blob, type=BYTE_ARRAY",
 	"name=Enabled, type=BOOLEAN",
 	"name=Id, type=INT64",
 	"name=Text, type=BYTE_ARRAY, convertedtype=UTF8",
 	"name=Value, type=DOUBLE",
-}
+}, timestampFields...)
 
 func roundTripRows(t *testing.T, data string) []map[string]any {
 	t.Helper()
@@ -63,6 +63,7 @@ func roundTripInput(t *testing.T, dir, format string) (string, string) {
 			require.NoError(t, writer.Write([]string{
 				fmt.Sprint(row["Amount"]), fmt.Sprint(row["Blob"]), fmt.Sprint(row["Enabled"]),
 				fmt.Sprint(row["Id"]), fmt.Sprint(row["Text"]), fmt.Sprint(row["Value"]),
+				fmt.Sprint(row["Local"]), fmt.Sprint(row["Utc"]),
 			}))
 		}
 		writer.Flush()

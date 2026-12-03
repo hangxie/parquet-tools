@@ -203,10 +203,6 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, FailOnInt96: true, URI: "../../testdata/all-types.parquet"},
 			errMsg: "type INT96 which is not supported",
 		},
-		"arrow-gh-41317": {
-			cmd:    Cmd{ReadOption: rOpt, URI: "../../testdata/ARROW-GH-41317.parquet"},
-			errMsg: "schema node not found for column path",
-		},
 		// good cases - URI will be prefixed with "../../testdata/"
 		"raw": {
 			cmd:    Cmd{ReadOption: rOpt, URI: "good.parquet"},

@@ -40,7 +40,7 @@ Float16Val                    |Date                          |TimestampMillis   
 0 56                          |-1000                         |1640995200001                 |0 0 0 0 0 0 0 0 0 0 0 0       |
 ```
 
-`parquet-tools cat` shows the same row as `0.5`, `1967-04-07`, `2022-01-01T00:00:00.001Z`, and `0.0`.
+`parquet-tools cat` shows the same row as `0.5`, `1967-04-07`, `2022-01-01T00:00:00.001`, and `0.0`.
 
 An `UNKNOWN` column likewise shows any value physically stored in it, as `parquet-tools cat --raw-unknown` does, where `cat` alone shows `null`.
 
