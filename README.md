@@ -910,7 +910,7 @@ The `--compression-level` option is available only for `import` and `transcode`.
 $ parquet-tools transcode -s input.parquet --compression-level GZIP=9,ZSTD=3 output.parquet
 ```
 
-Compression levels are file-level writer settings, not per-column settings. There is currently no per-column compression-level control; see [parquet-go#270](https://github.com/hangxie/parquet-go/issues/270).
+Compression levels are file-level writer settings. For `import`, a schema tag can set the level for one column, such as `compression=GZIP:9`, which overrides `--compression-level` for that column. The codec validates a tag's level, so `GZIP:0` is accepted, while `SNAPPY:3` fails before writing. Up to v1.58.3, `import` ignored the level in a schema tag. `transcode --field-compression` takes a codec without a level.
 
 The codec name in `CODEC=LEVEL` selects which compression codec the level applies to anywhere in the output file. It does not need to match `--compression`; it is used for any output column that is eventually written with that codec:
 
