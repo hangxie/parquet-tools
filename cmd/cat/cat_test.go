@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -524,6 +525,28 @@ func TestCmdRaisedDecodedBatchLimit(t *testing.T) {
 			require.Equal(t, `{"value":"`+strings.Repeat("x", 512)+`"}`, strings.TrimSpace(stdout))
 		})
 	}
+}
+
+// The page decompresses to 64 MiB but declares 2 MiB; disabling the limit must not lift that cap.
+// Not parallel, so the allocation count covers this command alone.
+func TestCmdUnderstatedPageSize(t *testing.T) {
+	cmd := Cmd{
+		ReadOption:   pio.ReadOption{MaxDecompressedSize: -1},
+		Limit:        1,
+		ReadPageSize: 10,
+		SampleRatio:  1.0,
+		Format:       "jsonl",
+		URI:          "../../testdata/understated-page-size.parquet",
+	}
+	var runErr error
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, _ = testutils.CaptureStdoutStderr(func() {
+		runErr = cmd.Run(context.Background())
+	})
+	runtime.ReadMemStats(&after)
+	require.ErrorContains(t, runErr, "exceeds declared page size 2097152")
+	require.Less(t, after.TotalAlloc-before.TotalAlloc, uint64(32<<20))
 }
 
 func TestCmdTruncatedColumnChunk(t *testing.T) {
