@@ -1392,6 +1392,10 @@ With the default `--value-mode interpreted`, values in CSV and JSON/JSONL are ex
 > [!NOTE]
 > For `VARIANT` type, see [Variant Data Type Support](#variant-data-type-support) for more details on the required structure.
 
+A `TIMESTAMP` column with `isAdjustedToUTC=false` holds local wall-clock time. `cat`, `meta`, and `inspect` print it without a zone, such as `2024-01-15T10:30:00.123`, and `import` accepts that form. An offset or `Z` in the input is dropped, keeping the wall-clock fields: `2024-01-15T10:30:00-07:00` is stored as `2024-01-15T10:30:00.000`. A UTC-adjusted column converts the same input to `2024-01-15T17:30:00.000Z` and requires a zone. Up to v1.58.3, local timestamps printed with a trailing `Z`, `import` converted an offset to UTC before storing it, and input without a zone failed. MILLIS and MICROS values outside 1678 through 2262 also printed as wrapped dates.
+
+`import` accepts timestamp text for years `0000` through `9999` only. MILLIS and MICROS columns can hold dates outside that range, and `cat` prints them, but to import one, give the tick count in the column's unit instead, such as `"253402300800000"` for `10000-01-01T00:00:00.000Z` in a MILLIS column.
+
 In interpreted mode, JSON and JSONL input must use unquoted numbers for integer columns: `{"intvalue":123}` is accepted, while `{"intvalue":"123"}` fails with a `column takes a JSON number` error. Go's `encoding/json` can accept a quoted number into `json.Number` or an integer field with the `,string` tag, but `parquet-tools import` does not support that coercion. CSV integer fields use plain text, such as `123`.
 
 The `INTERVAL` text form in the table above is supported in CSV, JSON, and JSONL imports.
