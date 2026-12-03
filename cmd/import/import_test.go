@@ -564,6 +564,57 @@ func TestCmdDefaultDataPageVersionWithDictionaryEncoding(t *testing.T) {
 	require.True(t, hasDataPageV2)
 }
 
+func TestCmdColumnCompressionLevel(t *testing.T) {
+	value := strings.Repeat("parquet", 512)
+	const tag = ", type=BYTE_ARRAY, convertedtype=UTF8, encoding=PLAIN, compression=GZIP"
+	tags := []string{"name=stored" + tag + ":0", "name=fast" + tag + ":1", "name=best" + tag + ":9", "name=inherited" + tag}
+	sources := map[string]struct{ schema, source string }{
+		"json": {
+			schema: `{"Tag":"name=root","Fields":[{"Tag":"` + strings.Join(tags, `"},{"Tag":"`) + `"}]}`,
+			source: fmt.Sprintf(`[{"stored":%[1]q,"fast":%[1]q,"best":%[1]q,"inherited":%[1]q}]`, value),
+		},
+		"csv": {
+			schema: strings.Join(tags, "\n"),
+			source: strings.Join([]string{value, value, value, value}, ","),
+		},
+	}
+	for format, input := range sources {
+		// A level in the schema tag overrides --compression-level; a column without one inherits it.
+		for _, level := range []string{"1", "9"} {
+			t.Run(format+"/codec-level-"+level, func(t *testing.T) {
+				dir := t.TempDir()
+				schemaPath, sourcePath := filepath.Join(dir, "schema"), filepath.Join(dir, "input."+format)
+				require.NoError(t, os.WriteFile(schemaPath, []byte(input.schema), 0o600))
+				require.NoError(t, os.WriteFile(sourcePath, []byte(input.source), 0o600))
+				cmd := Cmd{
+					WriteOption: pio.WriteOption{CompressionCodec: "GZIP", CompressionLevel: []string{"GZIP=" + level}, DataPageVersion: 2},
+					Format:      format,
+					Schema:      schemaPath,
+					Source:      sourcePath,
+					URI:         filepath.Join(dir, "output.parquet"),
+				}
+				require.NoError(t, cmd.Run(context.Background()))
+
+				pr, err := pio.NewParquetFileReader(context.Background(), cmd.URI, pio.ReadOption{})
+				require.NoError(t, err)
+				defer pio.CloseParquetFileReader(context.Background(), pr)
+				sizes := make([]int64, len(tags))
+				for i, column := range pr.Footer.RowGroups[0].Columns {
+					sizes[i] = column.MetaData.TotalCompressedSize
+				}
+				stored, fast, best, inherited := sizes[0], sizes[1], sizes[2], sizes[3]
+				require.Less(t, fast, stored)
+				require.Less(t, best, stored)
+				want := fast
+				if level == "9" {
+					want = best
+				}
+				require.Equal(t, want, inherited)
+			})
+		}
+	}
+}
+
 func TestCmdHighCardinalityDictionaryFallback(t *testing.T) {
 	const (
 		dictionaryLimit = 1024 * 1024
