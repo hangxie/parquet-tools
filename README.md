@@ -1398,6 +1398,8 @@ A `TIMESTAMP` column with `isAdjustedToUTC=false` holds local wall-clock time. `
 
 In interpreted mode, JSON and JSONL input must use unquoted numbers for integer columns: `{"intvalue":123}` is accepted, while `{"intvalue":"123"}` fails with a `column takes a JSON number` error. Go's `encoding/json` can accept a quoted number into `json.Number` or an integer field with the `,string` tag, but `parquet-tools import` does not support that coercion. CSV integer fields use plain text, such as `123`.
 
+JSON and JSONL property names match a field whose name differs only in the case of its first letter, so `{"Name":"a"}` fills a field named `name`. A row that gives two such properties in one object, such as `{"name":"a","Name":"b"}`, fails the import. Up to v1.58.3, one of them was written at random.
+
 The `INTERVAL` text form in the table above is supported in CSV, JSON, and JSONL imports.
 
 `UUID`, `FLOAT16`, and `INTERVAL` have their column width fixed by the Parquet specification at 16, 2, and 12 bytes. A schema entry for one of them may leave `length` out and get the fixed width filled in; declaring any other width, `length=0` included, fails the import.
