@@ -195,6 +195,11 @@ func TestNewParquetFileReader(t *testing.T) {
 			rOpt,
 			"seek to footer tail",
 		},
+		"local-file-footer-length-past-eof": {
+			"../testdata/footer-length-past-eof.parquet",
+			rOpt,
+			"footer length 1073741824 exceeds the 851 bytes available in the file",
+		},
 		"local-file-good": {
 			"../testdata/good.parquet",
 			rOpt,

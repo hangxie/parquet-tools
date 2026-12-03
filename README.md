@@ -859,6 +859,8 @@ $ parquet-tools cat --format jsonl --max-decoded-batch-bytes=-1 --limit 1 testda
 
 Raising one limit can just move the failure to the next, since a large page usually needs both `--max-page-size` and `--max-decompressed-size`. The limits bound individual pages and batches, not the memory of the whole process.
 
+A footer or page index whose length runs past the end of the file fails before it is read, whatever the flags say. Up to v1.58.3, `inspect --page` allocated an oversized page index before its read failed.
+
 To keep the whole process within a memory budget, such as a container's, set Go's `GOMEMLIMIT` environment variable:
 
 ```bash
