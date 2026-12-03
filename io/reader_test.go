@@ -1,13 +1,18 @@
 package io
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/binary"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sort"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/apache/thrift/lib/go/thrift"
 	"github.com/google/uuid"
@@ -327,6 +332,69 @@ func TestNewParquetFileReader(t *testing.T) {
 			}
 			require.Error(t, err)
 			require.Contains(t, err.Error(), tc.errMsg)
+		})
+	}
+}
+
+func TestNewParquetFileReaderHTTPResponses(t *testing.T) {
+	data, err := os.ReadFile("../testdata/good.parquet")
+	require.NoError(t, err)
+	serve := func(w http.ResponseWriter, r *http.Request) {
+		http.ServeContent(w, r, "good.parquet", time.Time{}, bytes.NewReader(data))
+	}
+	forbidden := func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "<html>link expired</html>", http.StatusForbidden)
+	}
+	testCases := map[string]struct {
+		// handler answers the request numbered n, counting the size probe as 0.
+		handler func(n int32) http.HandlerFunc
+		errMsg  string
+	}{
+		"ranges": {
+			handler: func(int32) http.HandlerFunc { return serve },
+		},
+		"probe-forbidden": {
+			handler: func(int32) http.HandlerFunc { return forbidden },
+			errMsg:  "answered the size probe with HTTP status 403",
+		},
+		// An expired presigned URL answers with an error page, which is not file data.
+		"read-forbidden": {
+			handler: func(n int32) http.HandlerFunc {
+				if n == 0 {
+					return serve
+				}
+				return forbidden
+			},
+			errMsg: "unexpected HTTP status 403",
+		},
+		// A server that ignores Range sends the whole object for every read.
+		"read-ignores-range": {
+			handler: func(n int32) http.HandlerFunc {
+				if n == 0 {
+					return serve
+				}
+				return func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(data) }
+			},
+			errMsg: "unexpected HTTP status 200",
+		},
+	}
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				tc.handler(requests.Add(1)-1)(w, r)
+			}))
+			defer server.Close()
+
+			pr, err := NewParquetFileReader(context.Background(), server.URL+"/good.parquet", ReadOption{})
+			if tc.errMsg != "" {
+				require.ErrorContains(t, err, tc.errMsg)
+				return
+			}
+			require.NoError(t, err)
+			defer CloseParquetFileReader(context.Background(), pr)
+			require.Equal(t, int64(3), pr.GetNumRows())
 		})
 	}
 }
