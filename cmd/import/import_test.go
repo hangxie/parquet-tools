@@ -324,6 +324,43 @@ func TestCmdJSONIntegerValues(t *testing.T) {
 	}
 }
 
+func TestCmdJSONDuplicateProperties(t *testing.T) {
+	schema := `{"Tag":"name=root","Fields":[
+		{"Tag":"name=name, type=BYTE_ARRAY, convertedtype=UTF8"},
+		{"Tag":"name=group, repetitiontype=OPTIONAL","Fields":[{"Tag":"name=id, type=INT32"}]}]}`
+	testCases := map[string]struct {
+		row    string
+		want   string
+		errMsg string
+	}{
+		"initial-upper":      {row: `{"Name":"a","Group":{"Id":1}}`, want: `[{"name":"a","group":{"id":1}}]`},
+		"top-level-clash":    {row: `{"name":"a","Name":"b"}`, errMsg: `JSON properties "Name" and "name" both map to field root.name`},
+		"nested-level-clash": {row: `{"name":"a","group":{"id":1,"Id":2}}`, errMsg: `JSON properties "Id" and "id" both map to field root.group.id`},
+	}
+	for name, tc := range testCases {
+		for _, format := range []string{"json", "jsonl"} {
+			t.Run(name+"/"+format, func(t *testing.T) {
+				dir := t.TempDir()
+				schemaPath, sourcePath := filepath.Join(dir, "schema.json"), filepath.Join(dir, "input."+format)
+				input := tc.row
+				if format == "json" {
+					input = "[" + input + "]"
+				}
+				require.NoError(t, os.WriteFile(schemaPath, []byte(schema), 0o600))
+				require.NoError(t, os.WriteFile(sourcePath, []byte(input), 0o600))
+				cmd := Cmd{Format: format, Schema: schemaPath, Source: sourcePath, URI: filepath.Join(dir, "output.parquet")}
+				err := cmd.Run(context.Background())
+				if tc.errMsg != "" {
+					require.ErrorContains(t, err, tc.errMsg)
+					return
+				}
+				require.NoError(t, err)
+				require.JSONEq(t, tc.want, testutils.CommandStdout(t, importTestCatCmd(cmd.URI, pio.ReadOption{})))
+			})
+		}
+	}
+}
+
 func TestCmdJSONRowsKeepTheirValues(t *testing.T) {
 	// Enough rows that the JSONL scanner refills its buffer over rows already written.
 	const rowCount = 1000
