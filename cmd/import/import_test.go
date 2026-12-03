@@ -1057,6 +1057,47 @@ func TestCmdEncryptionEncryptAllColumns(t *testing.T) {
 	})
 }
 
+func TestCmdEncryptionPageOrdinalLimit(t *testing.T) {
+	// Encrypted modules carry a 16-bit page ordinal, so a column chunk holds at most 32768 data pages.
+	const rows, maxPages = 40000, 32768
+	dir := t.TempDir()
+	schemaPath, sourcePath := filepath.Join(dir, "schema.json"), filepath.Join(dir, "input.jsonl")
+	require.NoError(t, os.WriteFile(schemaPath, []byte(`{"Tag":"name=root","Fields":[{"Tag":"name=v, type=INT32"}]}`), 0o600))
+	var source strings.Builder
+	for i := range rows {
+		fmt.Fprintf(&source, "{\"v\":%d}\n", i)
+	}
+	require.NoError(t, os.WriteFile(sourcePath, []byte(source.String()), 0o600))
+
+	columnKey := "v=" + importEncryptionColumnKey
+	cmd := Cmd{
+		WriteOption: pio.WriteOption{
+			CompressionCodec: "UNCOMPRESSED",
+			DataPageVersion:  2,
+			PageSize:         1, // one row per page
+			RowGroupSize:     128 * 1024 * 1024,
+			WriterFooterKey:  importEncryptionFooterKey,
+			WriterColumnKeys: []string{columnKey},
+		},
+		Format: "jsonl",
+		Schema: schemaPath,
+		Source: sourcePath,
+		URI:    filepath.Join(dir, "output.parquet"),
+	}
+	require.NoError(t, cmd.Run(context.Background()))
+
+	readOption := pio.ReadOption{FooterKey: importEncryptionFooterKey, ColumnKeys: []string{columnKey}}
+	pr, err := pio.NewParquetFileReader(context.Background(), cmd.URI, readOption)
+	require.NoError(t, err)
+	defer pio.CloseParquetFileReader(context.Background(), pr)
+	rowGroupRows := make([]int64, len(pr.Footer.RowGroups))
+	for i, rowGroup := range pr.Footer.RowGroups {
+		rowGroupRows[i] = rowGroup.NumRows
+	}
+	require.Equal(t, []int64{maxPages, rows - maxPages}, rowGroupRows)
+	require.Equal(t, int64(rows), pr.GetNumRows())
+}
+
 // FuzzImportJSONL walks the JSONL source path with arbitrary content: the line
 // scanner, the per-line JSON check, and the value conversions the writer does,
 // including the "NaN"/"Infinity" spellings cat emits.
