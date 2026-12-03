@@ -328,6 +328,9 @@ $PT meta "$TESTDATA_DIR/sorting-col.parquet" | format_json > "$GOLDEN_DIR/meta-s
 # meta-all-types-raw.json
 $PT meta "$TESTDATA_DIR/all-types.parquet" | format_json > "$GOLDEN_DIR/meta-all-types-raw.json"
 
+# meta-corrupt-column-path-raw.json
+$PT meta "$TESTDATA_DIR/corrupt-column-path.parquet" | format_json > "$GOLDEN_DIR/meta-corrupt-column-path-raw.json"
+
 # meta-geospatial-raw.json
 $PT meta "$TESTDATA_DIR/geospatial.parquet" | format_json > "$GOLDEN_DIR/meta-geospatial-raw.json"
 

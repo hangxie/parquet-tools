@@ -1,0 +1,240 @@
+{
+  "Version": 1,
+  "NumRows": 3,
+  "NumRowGroups": 3,
+  "CreatedBy": "github.com/hangxie/parquet-go/v3",
+  "ColumnOrders": [
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER"
+  ],
+  "RowGroups": [
+    {
+      "NumRows": 1,
+      "TotalByteSize": 107,
+      "Columns": [
+        {
+          "PathInSchema": [
+            "shoe_brand"
+          ],
+          "Type": "BYTE_ARRAY",
+          "TypeLength": 0,
+          "RepetitionType": "REQUIRED",
+          "ConvertedType": "convertedtype=UTF8",
+          "LogicalType": "logicaltype=STRING",
+          "Scale": 0,
+          "Precision": 0,
+          "FieldID": 0,
+          "Encodings": [
+            "PLAIN",
+            "RLE"
+          ],
+          "CompressedSize": 45,
+          "UncompressedSize": 43,
+          "NumValues": 1,
+          "NullCount": 0,
+          "MaxValue": "nike",
+          "MinValue": "nike",
+          "IsMaxValueExact": true,
+          "IsMinValueExact": true,
+          "FileOffset": 4,
+          "DataPageOffset": 4,
+          "OffsetIndexOffset": 532,
+          "OffsetIndexLength": 13,
+          "ColumnIndexOffset": 346,
+          "ColumnIndexLength": 23,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 4
+          },
+          "CompressionCodec": "SNAPPY"
+        },
+        {
+          "PathInSchema": [
+            "shoe_name"
+          ],
+          "Type": "BYTE_ARRAY",
+          "TypeLength": 0,
+          "RepetitionType": "REQUIRED",
+          "ConvertedType": "convertedtype=UTF8",
+          "LogicalType": "logicaltype=STRING",
+          "Scale": 0,
+          "Precision": 0,
+          "FieldID": 0,
+          "Encodings": [
+            "PLAIN",
+            "RLE"
+          ],
+          "CompressedSize": 66,
+          "UncompressedSize": 64,
+          "NumValues": 1,
+          "NullCount": 0,
+          "MaxValue": "air_griffey",
+          "MinValue": "air_griffey",
+          "IsMaxValueExact": true,
+          "IsMinValueExact": true,
+          "FileOffset": 49,
+          "DataPageOffset": 49,
+          "OffsetIndexOffset": 545,
+          "OffsetIndexLength": 14,
+          "ColumnIndexOffset": 369,
+          "ColumnIndexLength": 37,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 11
+          },
+          "CompressionCodec": "SNAPPY"
+        }
+      ]
+    },
+    {
+      "NumRows": 1,
+      "TotalByteSize": 110,
+      "Columns": [
+        {
+          "PathInSchema": [
+            "shoe_brand"
+          ],
+          "Type": "BYTE_ARRAY",
+          "TypeLength": 0,
+          "RepetitionType": "REQUIRED",
+          "ConvertedType": "convertedtype=UTF8",
+          "LogicalType": "logicaltype=STRING",
+          "Scale": 0,
+          "Precision": 0,
+          "FieldID": 0,
+          "Encodings": [
+            "PLAIN",
+            "RLE"
+          ],
+          "CompressedSize": 45,
+          "UncompressedSize": 43,
+          "NumValues": 1,
+          "NullCount": 0,
+          "MaxValue": "fila",
+          "MinValue": "fila",
+          "IsMaxValueExact": true,
+          "IsMinValueExact": true,
+          "FileOffset": 115,
+          "DataPageOffset": 115,
+          "OffsetIndexOffset": 559,
+          "OffsetIndexLength": 14,
+          "ColumnIndexOffset": 406,
+          "ColumnIndexLength": 23,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 4
+          },
+          "CompressionCodec": "SNAPPY"
+        },
+        {
+          "PathInSchema": [
+            "shoe_name"
+          ],
+          "Type": "BYTE_ARRAY",
+          "TypeLength": 0,
+          "RepetitionType": "REQUIRED",
+          "ConvertedType": "convertedtype=UTF8",
+          "LogicalType": "logicaltype=STRING",
+          "Scale": 0,
+          "Precision": 0,
+          "FieldID": 0,
+          "Encodings": [
+            "PLAIN",
+            "RLE"
+          ],
+          "CompressedSize": 69,
+          "UncompressedSize": 67,
+          "NumValues": 1,
+          "NullCount": 0,
+          "MaxValue": "grant_hill_2",
+          "MinValue": "grant_hill_2",
+          "IsMaxValueExact": true,
+          "IsMinValueExact": true,
+          "FileOffset": 160,
+          "DataPageOffset": 160,
+          "OffsetIndexOffset": 573,
+          "OffsetIndexLength": 15,
+          "ColumnIndexOffset": 429,
+          "ColumnIndexLength": 39,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 12
+          },
+          "CompressionCodec": "SNAPPY"
+        }
+      ]
+    },
+    {
+      "NumRows": 1,
+      "TotalByteSize": 113,
+      "Columns": [
+        {
+          "PathInSchema": [
+            "shoe_brand"
+          ],
+          "Type": "BYTE_ARRAY",
+          "TypeLength": 0,
+          "RepetitionType": "REQUIRED",
+          "ConvertedType": "convertedtype=UTF8",
+          "LogicalType": "logicaltype=STRING",
+          "Scale": 0,
+          "Precision": 0,
+          "FieldID": 0,
+          "Encodings": [
+            "PLAIN",
+            "RLE"
+          ],
+          "CompressedSize": 66,
+          "UncompressedSize": 64,
+          "NumValues": 1,
+          "NullCount": 0,
+          "MaxValue": "steph_curry",
+          "MinValue": "steph_curry",
+          "IsMaxValueExact": true,
+          "IsMinValueExact": true,
+          "FileOffset": 229,
+          "DataPageOffset": 229,
+          "OffsetIndexOffset": 588,
+          "OffsetIndexLength": 15,
+          "ColumnIndexOffset": 468,
+          "ColumnIndexLength": 37,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 11
+          },
+          "CompressionCodec": "SNAPPY"
+        },
+        {
+          "PathInSchema": [
+            "shoe_name"
+          ],
+          "Type": "BYTE_ARRAY",
+          "TypeLength": 0,
+          "RepetitionType": "REQUIRED",
+          "ConvertedType": "convertedtype=UTF8",
+          "LogicalType": "logicaltype=STRING",
+          "Scale": 0,
+          "Precision": 0,
+          "FieldID": 0,
+          "Encodings": [
+            "PLAIN",
+            "RLE"
+          ],
+          "CompressedSize": 51,
+          "UncompressedSize": 49,
+          "NumValues": 1,
+          "NullCount": 0,
+          "MaxValue": "curry7",
+          "MinValue": "curry7",
+          "IsMaxValueExact": true,
+          "IsMinValueExact": true,
+          "FileOffset": 295,
+          "DataPageOffset": 295,
+          "OffsetIndexOffset": 603,
+          "OffsetIndexLength": 14,
+          "ColumnIndexOffset": 505,
+          "ColumnIndexLength": 27,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 6
+          },
+          "CompressionCodec": "SNAPPY"
+        }
+      ]
+    }
+  ]
+}
