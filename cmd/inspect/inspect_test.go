@@ -2,7 +2,9 @@ package inspect
 
 import (
 	"context"
+	"encoding/json"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -197,6 +199,10 @@ func TestInspect(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, URI: "good.parquet", RowGroup: new(999), ColumnChunk: new(0)},
 			errMsg: "row group index 999 out of range",
 		},
+		"column-chunk/page-index-past-eof": {
+			cmd:    Cmd{ReadOption: rOpt, URI: "page-index-past-eof.parquet", RowGroup: new(0), ColumnChunk: new(0)},
+			errMsg: "index at offset 346 with length 1073741824 exceeds file size 871",
+		},
 		// page level
 		"page/good-page-0": {
 			cmd:    Cmd{ReadOption: rOpt, URI: "good.parquet", RowGroup: new(0), ColumnChunk: new(0), Page: new(0)},
@@ -365,6 +371,29 @@ func TestInspect(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Not parallel, so the allocation count covers this command alone.
+func TestInspectPageIndexPastEOF(t *testing.T) {
+	cmd := Cmd{URI: "../../testdata/page-index-past-eof.parquet", RowGroup: new(0), ColumnChunk: new(0), Page: new(0)}
+	var runErr error
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	stdout, stderr := testutils.CaptureStdoutStderr(func() {
+		runErr = cmd.Run(context.Background())
+	})
+	runtime.ReadMemStats(&after)
+	require.NoError(t, runErr)
+	require.Empty(t, stderr)
+
+	// The offset index is optional for page inspection, so the page still reads without it.
+	var page struct {
+		Values []string `json:"values"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(stdout), &page))
+	require.Equal(t, []string{"nike"}, page.Values)
+	// The index claims 1 GiB; it must be rejected rather than allocated.
+	require.Less(t, after.TotalAlloc-before.TotalAlloc, uint64(64<<20))
 }
 
 func TestInspectEncrypted(t *testing.T) {

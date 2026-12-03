@@ -28,10 +28,13 @@ var shoes = []Shoe{
 }
 
 func main() {
+	// Lengths past the end of the file once made readers allocate them before reading.
+	const pastEOF = 1 << 30
 	fixtures := []struct {
 		name           string
 		magic          string
 		rowGroupPerRow bool
+		footerLen      uint32 // stored in place of the real footer length when set
 		patch          func(*parquet.FileMetaData)
 	}{
 		{name: "bad-footer-magic.parquet", magic: "XXXX", patch: func(*parquet.FileMetaData) {}},
@@ -47,6 +50,12 @@ func main() {
 		{name: "corrupt-column-path.parquet", magic: "PAR1", rowGroupPerRow: true, patch: func(md *parquet.FileMetaData) {
 			md.RowGroups[1].Columns[1].MetaData.PathInSchema = []string{"shoeWname"}
 		}},
+		{name: "footer-length-past-eof.parquet", magic: "PAR1", footerLen: pastEOF, patch: func(*parquet.FileMetaData) {}},
+		{name: "page-index-past-eof.parquet", magic: "PAR1", patch: func(md *parquet.FileMetaData) {
+			column := md.RowGroups[0].Columns[0]
+			column.ColumnIndexLength = new(int32(pastEOF))
+			column.OffsetIndexLength = new(int32(pastEOF))
+		}},
 	}
 
 	for _, f := range fixtures {
@@ -54,7 +63,7 @@ func main() {
 			fmt.Println("write error:", err)
 			return
 		}
-		if err := patchFooter(f.name, f.magic, f.patch); err != nil {
+		if err := patchFooter(f.name, f.magic, f.footerLen, f.patch); err != nil {
 			fmt.Println("patch error:", err)
 			return
 		}
@@ -93,7 +102,7 @@ func writeBase(path string, rowGroupPerRow bool) error {
 }
 
 // patchFooter rewrites the Thrift footer through patch and ends the file with magic.
-func patchFooter(path, magic string, patch func(*parquet.FileMetaData)) error {
+func patchFooter(path, magic string, storedLen uint32, patch func(*parquet.FileMetaData)) error {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -121,10 +130,13 @@ func patchFooter(path, magic string, patch func(*parquet.FileMetaData)) error {
 		return err
 	}
 
+	if storedLen == 0 {
+		storedLen = uint32(out.Len())
+	}
 	var result bytes.Buffer
 	result.Write(data[:footerStart])
 	result.Write(out.Bytes())
-	result.Write(binary.LittleEndian.AppendUint32(nil, uint32(out.Len())))
+	result.Write(binary.LittleEndian.AppendUint32(nil, storedLen))
 	result.WriteString(magic)
 	return os.WriteFile(path, result.Bytes(), 0o644)
 }
