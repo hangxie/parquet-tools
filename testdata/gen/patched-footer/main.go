@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"log"
 	"os"
 
 	"github.com/apache/thrift/lib/go/thrift"
@@ -60,12 +61,10 @@ func main() {
 
 	for _, f := range fixtures {
 		if err := writeBase(f.name, f.rowGroupPerRow); err != nil {
-			fmt.Println("write error:", err)
-			return
+			log.Fatalln("write error:", err)
 		}
 		if err := patchFooter(f.name, f.magic, f.footerLen, f.patch); err != nil {
-			fmt.Println("patch error:", err)
-			return
+			log.Fatalln("patch error:", err)
 		}
 		fmt.Println("Generated", f.name)
 	}

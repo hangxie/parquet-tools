@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"log"
 	"os"
 
 	"github.com/apache/thrift/lib/go/thrift"
@@ -25,12 +26,10 @@ func main() {
 	const outFile = "unknown-type.parquet"
 
 	if err := writeBase(outFile); err != nil {
-		fmt.Println("write error:", err)
-		return
+		log.Fatalln("write error:", err)
 	}
 	if err := patchUnknownLogicalType(outFile, "unknown_col"); err != nil {
-		fmt.Println("patch error:", err)
-		return
+		log.Fatalln("patch error:", err)
 	}
 	fmt.Println("Generated", outFile)
 }

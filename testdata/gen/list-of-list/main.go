@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 	"os"
 
 	"github.com/hangxie/parquet-go/v3/parquet"
@@ -65,12 +66,14 @@ func main() {
 			}
 		}
 		if err = pw.WriteWithContext(context.Background(), rec); err != nil {
-			fmt.Println("Write error", err)
+			log.Fatalln("Write error", err)
 		}
 	}
 	if err = pw.WriteStopWithContext(context.Background()); err != nil {
 		fmt.Println("WriteStop error", err)
 		os.Exit(1)
 	}
-	_ = fw.Close()
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }

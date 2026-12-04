@@ -8,7 +8,7 @@ SHELL:=/bin/bash
 gen:  ## Generate all test parquet files
 	@for SRC in */main.go; do \
 		echo === $$(dirname $${SRC}) ===; \
-		(cd $$(dirname $${SRC}) && go run .); \
+		(cd $$(dirname $${SRC}) && go run .) || exit 1; \
 	done
 
 	@# gen in Java

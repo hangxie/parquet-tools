@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"log"
 
 	"github.com/hangxie/parquet-go/v3/parquet"
 	"github.com/hangxie/parquet-go/v3/source/local"
@@ -27,8 +27,7 @@ func good() {
 
 	fw, err := local.NewLocalFileWriter("csv-good.parquet")
 	if err != nil {
-		fmt.Println("Can't create local file", err)
-		return
+		log.Fatalln("Can't create local file", err)
 	}
 
 	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Student),
@@ -36,17 +35,21 @@ func good() {
 		writer.WithCompressionCodec(parquet.CompressionCodec_GZIP),
 	)
 	if err != nil {
-		fmt.Println("Can't create parquet writer", err)
-		return
+		log.Fatalln("Can't create parquet writer", err)
 	}
 
-	_ = pw.WriteWithContext(context.Background(), Student{123, "John Doe", 30, 98.2, false})
-	_ = pw.WriteWithContext(context.Background(), Student{123, "Jane Doe", 25, 98.7, true})
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		fmt.Println("WriteStop error", err)
-		return
+	if err := pw.WriteWithContext(context.Background(), Student{123, "John Doe", 30, 98.2, false}); err != nil {
+		log.Fatalln("Write error", err)
 	}
-	_ = fw.Close()
+	if err := pw.WriteWithContext(context.Background(), Student{123, "Jane Doe", 25, 98.7, true}); err != nil {
+		log.Fatalln("Write error", err)
+	}
+	if err = pw.WriteStopWithContext(context.Background()); err != nil {
+		log.Fatalln("WriteStop error", err)
+	}
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }
 
 func optional() {
@@ -60,8 +63,7 @@ func optional() {
 
 	fw, err := local.NewLocalFileWriter("csv-optional.parquet")
 	if err != nil {
-		fmt.Println("Can't create local file", err)
-		return
+		log.Fatalln("Can't create local file", err)
 	}
 
 	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Student),
@@ -69,17 +71,21 @@ func optional() {
 		writer.WithCompressionCodec(parquet.CompressionCodec_GZIP),
 	)
 	if err != nil {
-		fmt.Println("Can't create parquet writer", err)
-		return
+		log.Fatalln("Can't create parquet writer", err)
 	}
 
-	_ = pw.WriteWithContext(context.Background(), Student{123, "John Doe", 30, nil, false})
-	_ = pw.WriteWithContext(context.Background(), Student{123, "Jane Doe", 25, nil, true})
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		fmt.Println("WriteStop error", err)
-		return
+	if err := pw.WriteWithContext(context.Background(), Student{123, "John Doe", 30, nil, false}); err != nil {
+		log.Fatalln("Write error", err)
 	}
-	_ = fw.Close()
+	if err := pw.WriteWithContext(context.Background(), Student{123, "Jane Doe", 25, nil, true}); err != nil {
+		log.Fatalln("Write error", err)
+	}
+	if err = pw.WriteStopWithContext(context.Background()); err != nil {
+		log.Fatalln("WriteStop error", err)
+	}
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }
 
 func repeated() {
@@ -93,8 +99,7 @@ func repeated() {
 
 	fw, err := local.NewLocalFileWriter("csv-repeated.parquet")
 	if err != nil {
-		fmt.Println("Can't create local file", err)
-		return
+		log.Fatalln("Can't create local file", err)
 	}
 
 	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Student),
@@ -102,17 +107,21 @@ func repeated() {
 		writer.WithCompressionCodec(parquet.CompressionCodec_GZIP),
 	)
 	if err != nil {
-		fmt.Println("Can't create parquet writer", err)
-		return
+		log.Fatalln("Can't create parquet writer", err)
 	}
 
-	_ = pw.WriteWithContext(context.Background(), Student{123, "John Doe", 30, []float32{}, false})
-	_ = pw.WriteWithContext(context.Background(), Student{123, "Jane Doe", 25, []float32{98.1, 99.2}, true})
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		fmt.Println("WriteStop error", err)
-		return
+	if err := pw.WriteWithContext(context.Background(), Student{123, "John Doe", 30, []float32{}, false}); err != nil {
+		log.Fatalln("Write error", err)
 	}
-	_ = fw.Close()
+	if err := pw.WriteWithContext(context.Background(), Student{123, "Jane Doe", 25, []float32{98.1, 99.2}, true}); err != nil {
+		log.Fatalln("Write error", err)
+	}
+	if err = pw.WriteStopWithContext(context.Background()); err != nil {
+		log.Fatalln("WriteStop error", err)
+	}
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }
 
 func nested() {
@@ -126,8 +135,7 @@ func nested() {
 
 	fw, err := local.NewLocalFileWriter("csv-nested.parquet")
 	if err != nil {
-		fmt.Println("Can't create local file", err)
-		return
+		log.Fatalln("Can't create local file", err)
 	}
 
 	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Student),
@@ -135,15 +143,19 @@ func nested() {
 		writer.WithCompressionCodec(parquet.CompressionCodec_GZIP),
 	)
 	if err != nil {
-		fmt.Println("Can't create parquet writer", err)
-		return
+		log.Fatalln("Can't create parquet writer", err)
 	}
 
-	_ = pw.WriteWithContext(context.Background(), Student{123, "John Doe", 30, []float32{}, false})
-	_ = pw.WriteWithContext(context.Background(), Student{123, "Jane Doe", 25, []float32{98.4, 99.3}, true})
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		fmt.Println("WriteStop error", err)
-		return
+	if err := pw.WriteWithContext(context.Background(), Student{123, "John Doe", 30, []float32{}, false}); err != nil {
+		log.Fatalln("Write error", err)
 	}
-	_ = fw.Close()
+	if err := pw.WriteWithContext(context.Background(), Student{123, "Jane Doe", 25, []float32{98.4, 99.3}, true}); err != nil {
+		log.Fatalln("Write error", err)
+	}
+	if err = pw.WriteStopWithContext(context.Background()); err != nil {
+		log.Fatalln("WriteStop error", err)
+	}
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }

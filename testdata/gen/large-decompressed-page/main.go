@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"log"
 
 	"github.com/hangxie/parquet-go/v3/parquet"
 	"github.com/hangxie/parquet-go/v3/source/local"
@@ -20,8 +20,7 @@ func main() {
 
 	fw, err := local.NewLocalFileWriter(path)
 	if err != nil {
-		fmt.Printf("Can't create file: %v", err)
-		return
+		log.Fatalf("Can't create file: %v", err)
 	}
 
 	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Record),
@@ -31,8 +30,7 @@ func main() {
 		writer.WithPageSize(512*1024*1024),
 	)
 	if err != nil {
-		fmt.Printf("Can't create writer: %v", err)
-		return
+		log.Fatalf("Can't create writer: %v", err)
 	}
 
 	// 3.5M values of 79 bytes plus a 4-byte length each come to about 290 MB.
@@ -40,13 +38,13 @@ func main() {
 	value := "this value repeats in every row so the page compresses to almost nothing at all"
 	for range numRecords {
 		if err = pw.WriteWithContext(context.Background(), Record{Value: value}); err != nil {
-			fmt.Printf("Write error: %v", err)
-			return
+			log.Fatalf("Write error: %v", err)
 		}
 	}
 	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		fmt.Printf("WriteStop error: %v", err)
-		return
+		log.Fatalf("WriteStop error: %v", err)
 	}
-	_ = fw.Close()
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }

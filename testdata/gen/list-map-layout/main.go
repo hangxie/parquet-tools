@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 
@@ -82,12 +83,12 @@ func main() {
 	}
 }
 
-func write(name string) error {
+func write(name string) (err error) {
 	fw, err := local.NewLocalFileWriter(name)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = fw.Close() }()
+	defer func() { err = errors.Join(err, fw.Close()) }()
 	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Row),
 		writer.WithCompressionCodec(parquet.CompressionCodec_UNCOMPRESSED),
 	)

@@ -16,19 +16,19 @@ type Dummy struct {
 func main() {
 	fw, err := local.NewLocalFileWriter("empty.parquet")
 	if err != nil {
-		log.Println("Can't create file", err)
-		return
+		log.Fatalln("Can't create file", err)
 	}
 	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Dummy),
 		writer.WithNP(4),
 		writer.WithCompressionCodec(parquet.CompressionCodec_UNCOMPRESSED),
 	)
 	if err != nil {
-		log.Println("Can't create parquet writer", err)
-		return
+		log.Fatalln("Can't create parquet writer", err)
 	}
 	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		log.Println("WriteStop error", err)
+		log.Fatalln("WriteStop error", err)
 	}
-	_ = fw.Close()
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }
