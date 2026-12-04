@@ -1,0 +1,23 @@
+{
+  "page": {
+    "index": 0,
+    "offset": 160,
+    "type": "DATA_PAGE",
+    "compressedSize": 18,
+    "uncompressedSize": 16,
+    "numValues": 1,
+    "encoding": "PLAIN",
+    "definitionLevelEncoding": "RLE",
+    "repetitionLevelEncoding": "RLE",
+    "statistics": {
+      "isMaxValueExact": true,
+      "isMinValueExact": true,
+      "maxValue": "grant_hill_2",
+      "minValue": "grant_hill_2",
+      "nullCount": 0
+    }
+  },
+  "values": [
+    "grant_hill_2"
+  ]
+}

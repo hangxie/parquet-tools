@@ -113,6 +113,7 @@ func TestCmd(t *testing.T) {
 				require.Equal(t, tc.rowCount, rowCount)
 
 				require.True(t, testutils.HasSameSchema(tc.cmd.Source[0], tc.cmd.URI))
+				require.Empty(t, testutils.ChunkPathMismatches(t, tc.cmd.URI))
 			})
 		}
 	})
@@ -135,6 +136,25 @@ func TestCmd(t *testing.T) {
 		expected := testutils.LoadExpected(t, "../../testdata/golden/cat-non-finite.jsonl")
 		require.Equal(t, expected+expected, stdout)
 		require.True(t, testutils.HasSameSchema(source, cmd.URI))
+	})
+
+	// Both sources hold good.parquet's rows. Their second row's chunks store a corrupt path in one and
+	// swapped paths in the other, which a reader matching chunks by stored path fails on or swaps.
+	t.Run("column-paths", func(t *testing.T) {
+		rOpt := pio.ReadOption{}
+		for _, name := range []string{"corrupt-column-path.parquet", "swapped-column-paths.parquet"} {
+			t.Run(name, func(t *testing.T) {
+				source := filepath.Join("../../testdata", name)
+				cmd := Cmd{ReadOption: rOpt, ReadPageSize: 10, Source: []string{source, source}, URI: filepath.Join(t.TempDir(), name)}
+				require.NoError(t, cmd.Run(context.Background()))
+
+				stdout := testutils.CommandStdout(t, cat.Cmd{ReadOption: rOpt, ReadPageSize: 1000, SampleRatio: 1.0, Format: "jsonl", URI: cmd.URI})
+				expected := testutils.LoadExpected(t, "../../testdata/golden/cat-good-jsonl.jsonl")
+				require.Equal(t, expected+expected, stdout)
+				require.Empty(t, testutils.ChunkPathMismatches(t, cmd.URI))
+				require.True(t, testutils.HasSameSchema(source, cmd.URI))
+			})
+		}
 	})
 
 	// The writer schema comes from the schema renderers, so every LIST and MAP layout

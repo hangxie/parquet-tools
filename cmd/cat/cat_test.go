@@ -214,6 +214,15 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "good.parquet"},
 			golden: "cat-good-json.json",
 		},
+		// These hold good.parquet's rows, one per row group; the second row group's chunks store a bad path.
+		"corrupt-column-path": {
+			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "corrupt-column-path.parquet"},
+			golden: "cat-good-json.json",
+		},
+		"swapped-column-paths": {
+			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "swapped-column-paths.parquet"},
+			golden: "cat-good-json.json",
+		},
 		"limit-0": {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "good.parquet"},
 			golden: "cat-good-json.json",

@@ -129,6 +129,27 @@ func TestCmd(t *testing.T) {
 				goldenSchema: "../../testdata/golden/retype-schema.json",
 				goldenData:   "../../testdata/golden/retype-data.json",
 			},
+			// These hold good.parquet's rows; the second row group's chunks store a bad path.
+			"corrupt-column-path": {
+				cmd: Cmd{
+					ReadOption:   rOpt,
+					ReadPageSize: 100,
+					Source:       "../../testdata/corrupt-column-path.parquet",
+					URI:          resultFile,
+				},
+				goldenSchema: "../../testdata/golden/retype-schema-column-paths.json",
+				goldenData:   "../../testdata/golden/cat-good-json.json",
+			},
+			"swapped-column-paths": {
+				cmd: Cmd{
+					ReadOption:   rOpt,
+					ReadPageSize: 100,
+					Source:       "../../testdata/swapped-column-paths.parquet",
+					URI:          resultFile,
+				},
+				goldenSchema: "../../testdata/golden/retype-schema-column-paths.json",
+				goldenData:   "../../testdata/golden/cat-good-json.json",
+			},
 			"variant-to-string": {
 				cmd: Cmd{
 					VariantToString: true,
@@ -205,6 +226,7 @@ func TestCmd(t *testing.T) {
 				})
 				require.Equal(t, testutils.LoadExpected(t, tc.goldenData), stdout)
 				require.Equal(t, "", stderr)
+				require.Empty(t, testutils.ChunkPathMismatches(t, resultFile))
 
 				stdout, stderr = testutils.CaptureStdoutStderr(func() {
 					cmd := schema.Cmd{

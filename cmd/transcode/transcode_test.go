@@ -271,6 +271,7 @@ func testCmdGood(t *testing.T) {
 
 			// Verify schema structure remains the same
 			require.True(t, testutils.HasSameSchema(cmd.Source, cmd.URI))
+			require.Empty(t, testutils.ChunkPathMismatches(t, cmd.URI))
 		})
 	}
 }
@@ -288,10 +289,15 @@ func testCmdVerifyData(t *testing.T) {
 	testCases := map[string]struct {
 		source     string
 		sameSchema bool
+		golden     string
 	}{
-		"good": {"good.parquet", true},
+		"good": {"good.parquet", true, "cat-good-json.json"},
 		// The writer renames LIST wrappers to list and annotates by converted type.
-		"list-map-layout": {"list-map-layout.parquet", false},
+		"list-map-layout": {"list-map-layout.parquet", false, ""},
+		// Both hold good.parquet's rows. Their second row's chunks store a corrupt path in one and
+		// swapped paths in the other, which a reader matching chunks by stored path fails on or swaps.
+		"corrupt-column-path":  {"corrupt-column-path.parquet", true, "cat-good-json.json"},
+		"swapped-column-paths": {"swapped-column-paths.parquet", true, "cat-good-json.json"},
 	}
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
@@ -324,7 +330,11 @@ func testCmdVerifyData(t *testing.T) {
 			})
 
 			require.Equal(t, originalOutput, transcodedOutput)
+			if tc.golden != "" {
+				require.Equal(t, testutils.LoadExpected(t, "../../testdata/golden/"+tc.golden), transcodedOutput)
+			}
 			require.Equal(t, tc.sameSchema, testutils.HasSameSchema(cmd.Source, cmd.URI))
+			require.Empty(t, testutils.ChunkPathMismatches(t, cmd.URI))
 		})
 	}
 }

@@ -142,6 +142,7 @@ func TestCmd(t *testing.T) {
 					_ = reader.PFile.Close()
 
 					require.True(t, testutils.HasSameSchema(cmd.URI, filepath.Join(tempDir, file.Name())))
+					require.Empty(t, testutils.ChunkPathMismatches(t, filepath.Join(tempDir, file.Name())))
 				}
 			}
 		})
@@ -208,6 +209,37 @@ func TestCmd(t *testing.T) {
 		}
 
 		require.Equal(t, testutils.LoadExpected(t, "../../testdata/golden/cat-non-finite.jsonl"), merged)
+	})
+
+	// Both sources hold good.parquet's rows. Their second row's chunks store a corrupt path in one and
+	// swapped paths in the other, which a reader matching chunks by stored path fails on or swaps.
+	t.Run("column-paths", func(t *testing.T) {
+		for _, source := range []string{"corrupt-column-path.parquet", "swapped-column-paths.parquet"} {
+			t.Run(source, func(t *testing.T) {
+				tempDir := t.TempDir()
+				splitCmd := Cmd{
+					ReadOption:   pio.ReadOption{},
+					ReadPageSize: 1000,
+					URI:          filepath.Join("../../testdata", source),
+					RecordCount:  1,
+					NameFormat:   filepath.Join(tempDir, "ut-%d.parquet"),
+				}
+				require.NoError(t, splitCmd.Run(context.Background()))
+
+				files, err := os.ReadDir(tempDir)
+				require.NoError(t, err)
+				require.Len(t, files, 3)
+
+				var rows string
+				for _, file := range files {
+					target := filepath.Join(tempDir, file.Name())
+					rows += testutils.CommandStdout(t, cat.Cmd{ReadOption: pio.ReadOption{}, ReadPageSize: 1000, SampleRatio: 1.0, Format: "jsonl", URI: target})
+					require.Empty(t, testutils.ChunkPathMismatches(t, target))
+					require.True(t, testutils.HasSameSchema(splitCmd.URI, target))
+				}
+				require.Equal(t, testutils.LoadExpected(t, "../../testdata/golden/cat-good-jsonl.jsonl"), rows)
+			})
+		}
 	})
 }
 

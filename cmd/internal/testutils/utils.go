@@ -4,11 +4,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/hangxie/parquet-go/v3/reader"
+	"github.com/hangxie/parquet-go/v3/source/local"
 
 	pio "github.com/hangxie/parquet-tools/io"
 	pschema "github.com/hangxie/parquet-tools/schema"
@@ -98,6 +104,64 @@ func CommandStdout(t *testing.T, cmd runnableCommand) string {
 		}
 	})
 	return stdout
+}
+
+// ChunkPathMismatches lists every column chunk whose stored path is not the schema leaf at its position.
+func ChunkPathMismatches(t *testing.T, fileName string) []string {
+	t.Helper()
+
+	// Opened without parquet-tools' reader, which replaces the stored paths with positional ones.
+	src, err := local.NewLocalFileReader(fileName)
+	if err != nil {
+		t.Fatal("cannot open parquet file:", fileName, "because of:", err.Error())
+	}
+	pr, err := reader.NewParquetReaderWithContext(t.Context(), src, nil)
+	if err != nil {
+		_ = src.Close()
+		t.Fatal("cannot read parquet footer:", fileName, "because of:", err.Error())
+	}
+	defer func() {
+		_ = pr.ReadStopWithContext(t.Context())
+		_ = src.Close()
+	}()
+
+	leaves := schemaLeafPaths(pr.Footer.Schema)
+	var mismatches []string
+	for rg, rowGroup := range pr.Footer.RowGroups {
+		if len(rowGroup.Columns) != len(leaves) {
+			mismatches = append(mismatches, fmt.Sprintf("row group %d has %d column chunks for %d leaves", rg, len(rowGroup.Columns), len(leaves)))
+			continue
+		}
+		for i, column := range rowGroup.Columns {
+			if stored := column.GetMetaData().GetPathInSchema(); !slices.Equal(stored, leaves[i]) {
+				mismatches = append(mismatches, fmt.Sprintf("row group %d column %d stores %v for leaf %v", rg, i, stored, leaves[i]))
+			}
+		}
+	}
+	return mismatches
+}
+
+// schemaLeafPaths lists the path of every leaf in a flattened schema, in order.
+func schemaLeafPaths(schema []*parquet.SchemaElement) [][]string {
+	var paths [][]string
+	next := 1
+	var walk func(parent []string, children int32)
+	walk = func(parent []string, children int32) {
+		for range children {
+			element := schema[next]
+			next++
+			path := append(slices.Clone(parent), element.GetName())
+			if element.IsSetNumChildren() {
+				walk(path, element.GetNumChildren())
+			} else {
+				paths = append(paths, path)
+			}
+		}
+	}
+	if len(schema) > 0 {
+		walk(nil, schema[0].GetNumChildren())
+	}
+	return paths
 }
 
 func ParquetFooterMagic(t *testing.T, fileName string) string {

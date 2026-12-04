@@ -1602,6 +1602,8 @@ In addition to decoded values, `meta` reports footer-level, row-group, column-ch
 > [!TIP]
 > `PathInSchema` uses field name from parquet file, same as `cat` command.
 
+A row group's column chunks follow the schema's leaves in order, so every command reads each chunk as the leaf at its position, and `meta` reports it under that leaf's path, even when the path the chunk stores is corrupt or names another column. Up to v1.58.3, a corrupt stored path failed `meta`, `cat`, `split`, `merge`, `transcode`, `retype`, and `inspect --page`, and two swapped paths printed each column's values under the other's name.
+
 Use `--skip-page-encoding` to skip reading page encoding information. This can speed up the command for remote files as it avoids reading page headers for each column.
 
 #### Show Meta Data
