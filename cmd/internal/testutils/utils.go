@@ -62,6 +62,15 @@ func CaptureStdoutStderr(f func()) (string, string) {
 	rErr, wErr, _ := os.Pipe()
 	os.Stdout = wOut
 	os.Stderr = wErr
+	// Deferred, so the real streams come back even when f calls t.FailNow or panics.
+	defer func() {
+		os.Stdout = savedStdout
+		os.Stderr = savedStderr
+		_ = wOut.Close()
+		_ = wErr.Close()
+		_ = rOut.Close()
+		_ = rErr.Close()
+	}()
 
 	stdoutChan := make(chan []byte, 1)
 	stderrChan := make(chan []byte, 1)
@@ -77,15 +86,7 @@ func CaptureStdoutStderr(f func()) (string, string) {
 	f()
 	_ = wOut.Close()
 	_ = wErr.Close()
-	stdout := <-stdoutChan
-	stderr := <-stderrChan
-	_ = rOut.Close()
-	_ = rErr.Close()
-
-	os.Stdout = savedStdout
-	os.Stderr = savedStderr
-
-	return string(stdout), string(stderr)
+	return string(<-stdoutChan), string(<-stderrChan)
 }
 
 func CommandStdout(t *testing.T, cmd runnableCommand) string {
