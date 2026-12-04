@@ -51,6 +51,11 @@ func main() {
 		{name: "corrupt-column-path.parquet", magic: "PAR1", rowGroupPerRow: true, patch: func(md *parquet.FileMetaData) {
 			md.RowGroups[1].Columns[1].MetaData.PathInSchema = []string{"shoeWname"}
 		}},
+		// Readers that match chunks by stored path read each column's data for the other.
+		{name: "swapped-column-paths.parquet", magic: "PAR1", rowGroupPerRow: true, patch: func(md *parquet.FileMetaData) {
+			a, b := md.RowGroups[1].Columns[0].MetaData, md.RowGroups[1].Columns[1].MetaData
+			a.PathInSchema, b.PathInSchema = b.PathInSchema, a.PathInSchema
+		}},
 		{name: "footer-length-past-eof.parquet", magic: "PAR1", footerLen: pastEOF, patch: func(*parquet.FileMetaData) {}},
 		{name: "page-index-past-eof.parquet", magic: "PAR1", patch: func(md *parquet.FileMetaData) {
 			column := md.RowGroups[0].Columns[0]

@@ -209,6 +209,11 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, URI: "corrupt-column-path.parquet"},
 			golden: "meta-corrupt-column-path-raw.json",
 		},
+		// Chunks are reported under the leaf at their position, not the path they store.
+		"swapped-column-paths": {
+			cmd:    Cmd{ReadOption: rOpt, URI: "swapped-column-paths.parquet"},
+			golden: "meta-corrupt-column-path-raw.json",
+		},
 		"raw": {
 			cmd:    Cmd{ReadOption: rOpt, URI: "good.parquet"},
 			golden: "meta-good-raw.json",

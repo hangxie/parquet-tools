@@ -93,7 +93,7 @@ echo "Updating golden files..."
 # ============================================================================
 echo "  cat command..."
 
-# cat-good-json.json
+# cat-good-json.json (corrupt-column-path.parquet and swapped-column-paths.parquet hold the same rows and share it)
 $PT cat --format json "$TESTDATA_DIR/good.parquet" | format_json > "$GOLDEN_DIR/cat-good-json.json"
 
 # cat-good-json-limit-2.json
@@ -102,7 +102,7 @@ $PT cat --format json --limit 2 "$TESTDATA_DIR/good.parquet" | format_json > "$G
 # cat-good-json-skip-2.json
 $PT cat --format json --skip 2 "$TESTDATA_DIR/good.parquet" | format_json > "$GOLDEN_DIR/cat-good-json-skip-2.json"
 
-# cat-good-jsonl.jsonl
+# cat-good-jsonl.jsonl (also what split and merge must write from corrupt-column-path.parquet and swapped-column-paths.parquet)
 $PT cat --format jsonl "$TESTDATA_DIR/good.parquet" | format_jsonl > "$GOLDEN_DIR/cat-good-jsonl.jsonl"
 
 # cat-good-csv.txt
@@ -328,7 +328,7 @@ $PT meta "$TESTDATA_DIR/sorting-col.parquet" | format_json > "$GOLDEN_DIR/meta-s
 # meta-all-types-raw.json
 $PT meta "$TESTDATA_DIR/all-types.parquet" | format_json > "$GOLDEN_DIR/meta-all-types-raw.json"
 
-# meta-corrupt-column-path-raw.json
+# meta-corrupt-column-path-raw.json (swapped-column-paths.parquet shares it)
 $PT meta "$TESTDATA_DIR/corrupt-column-path.parquet" | format_json > "$GOLDEN_DIR/meta-corrupt-column-path-raw.json"
 
 # meta-geospatial-raw.json
@@ -462,6 +462,9 @@ $PT inspect --row-group 0 --column-chunk 0 --page 1 "$TESTDATA_DIR/dict-page.par
 # inspect-row-group-rg1-cc0-pg0.json
 $PT inspect --row-group 1 --column-chunk 0 --page 0 "$TESTDATA_DIR/row-group.parquet" | format_json > "$GOLDEN_DIR/inspect-row-group-rg1-cc0-pg0.json"
 
+# inspect-column-paths-rg1-cc1-pg0.json (swapped-column-paths.parquet shares it)
+$PT inspect --row-group 1 --column-chunk 1 --page 0 "$TESTDATA_DIR/corrupt-column-path.parquet" | format_json > "$GOLDEN_DIR/inspect-column-paths-rg1-cc1-pg0.json"
+
 # inspect-data-page-v2-rg0-cc0-pg0.json
 $PT inspect --row-group 0 --column-chunk 0 --page 0 "$TESTDATA_DIR/data-page-v2.parquet" | format_json > "$GOLDEN_DIR/inspect-data-page-v2-rg0-cc0-pg0.json"
 
@@ -541,6 +544,11 @@ $PT schema --format json "$RETYPE_OUTPUT" | format_json > "$GOLDEN_DIR/retype-sc
 
 # retype-data.json (no retype, original data)
 $PT cat --format json "$RETYPE_OUTPUT" | format_json > "$GOLDEN_DIR/retype-data.json"
+rm -f "$RETYPE_OUTPUT"
+
+# retype-schema-column-paths.json (no retype; swapped-column-paths.parquet shares it, and both share cat-good-json.json for data)
+$PT retype --source "$TESTDATA_DIR/corrupt-column-path.parquet" "$RETYPE_OUTPUT"
+$PT schema --format json "$RETYPE_OUTPUT" | format_json > "$GOLDEN_DIR/retype-schema-column-paths.json"
 rm -f "$RETYPE_OUTPUT"
 
 # retype-schema-int96-to-timestamp.json and retype-data-int96-to-timestamp.json

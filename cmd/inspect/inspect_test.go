@@ -220,6 +220,15 @@ func TestInspect(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, URI: "row-group.parquet", RowGroup: new(1), ColumnChunk: new(0), Page: new(0)},
 			golden: "inspect-row-group-rg1-cc0-pg0.json",
 		},
+		// The second row group's chunks store a bad path, which must not decide whose values the page shows.
+		"page/corrupt-column-path-rg1-page-0": {
+			cmd:    Cmd{ReadOption: rOpt, URI: "corrupt-column-path.parquet", RowGroup: new(1), ColumnChunk: new(1), Page: new(0)},
+			golden: "inspect-column-paths-rg1-cc1-pg0.json",
+		},
+		"page/swapped-column-paths-rg1-page-0": {
+			cmd:    Cmd{ReadOption: rOpt, URI: "swapped-column-paths.parquet", RowGroup: new(1), ColumnChunk: new(1), Page: new(0)},
+			golden: "inspect-column-paths-rg1-cc1-pg0.json",
+		},
 		"page/data-page-v2-page-0": {
 			cmd:    Cmd{ReadOption: rOpt, URI: "data-page-v2.parquet", RowGroup: new(0), ColumnChunk: new(0), Page: new(0)},
 			golden: "inspect-data-page-v2-rg0-cc0-pg0.json",

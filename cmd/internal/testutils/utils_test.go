@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -75,5 +76,26 @@ func TestCaptureStdoutStderrLargeOutput(t *testing.T) {
 	}
 	if stderr != wantStderr {
 		t.Fatalf("captured stderr length = %d, want %d", len(stderr), len(wantStderr))
+	}
+}
+
+func TestChunkPathMismatches(t *testing.T) {
+	testCases := map[string][]string{
+		"good.parquet":            nil,
+		"list-map-layout.parquet": nil,
+		"corrupt-column-path.parquet": {
+			"row group 1 column 1 stores [shoeWname] for leaf [shoe_name]",
+		},
+		"swapped-column-paths.parquet": {
+			"row group 1 column 0 stores [shoe_name] for leaf [shoe_brand]",
+			"row group 1 column 1 stores [shoe_brand] for leaf [shoe_name]",
+		},
+	}
+	for name, want := range testCases {
+		t.Run(name, func(t *testing.T) {
+			if got := ChunkPathMismatches(t, "../../../testdata/"+name); !slices.Equal(got, want) {
+				t.Fatalf("ChunkPathMismatches() = %q, want %q", got, want)
+			}
+		})
 	}
 }
