@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"log"
 
 	"github.com/hangxie/parquet-go/v3/parquet"
 	"github.com/hangxie/parquet-go/v3/source/local"
@@ -17,8 +17,7 @@ type Shoe struct {
 func main() {
 	fw, err := local.NewLocalFileWriter("dict-page.parquet")
 	if err != nil {
-		fmt.Println("Can't create local file", err)
-		return
+		log.Fatalln("Can't create local file", err)
 	}
 
 	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Shoe),
@@ -26,8 +25,7 @@ func main() {
 		writer.WithCompressionCodec(parquet.CompressionCodec_GZIP),
 	)
 	if err != nil {
-		fmt.Println("Can't create parquet writer", err)
-		return
+		log.Fatalln("Can't create parquet writer", err)
 	}
 
 	// Create records with repeating brand values to benefit from dictionary encoding
@@ -39,14 +37,14 @@ func main() {
 			ShoeName:  shoe,
 		}
 		if err = pw.WriteWithContext(context.Background(), shoe); err != nil {
-			fmt.Println("Write error", err)
-			return
+			log.Fatalln("Write error", err)
 		}
 	}
 
 	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		fmt.Println("WriteStop error", err)
-		return
+		log.Fatalln("WriteStop error", err)
 	}
-	_ = fw.Close()
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }

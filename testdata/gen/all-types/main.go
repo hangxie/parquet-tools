@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/hangxie/parquet-go/v3/parquet"
@@ -85,8 +86,7 @@ type AllTypes struct {
 func main() {
 	fw, err := local.NewLocalFileWriter("all-types.parquet")
 	if err != nil {
-		fmt.Println("Can't create local file", err)
-		return
+		log.Fatalln("Can't create local file", err)
 	}
 
 	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(AllTypes),
@@ -96,8 +96,7 @@ func main() {
 		writer.WithCompressionCodec(parquet.CompressionCodec_SNAPPY),
 	)
 	if err != nil {
-		fmt.Println("Can't create parquet writer", err)
-		return
+		log.Fatalln("Can't create parquet writer", err)
 	}
 	decimals := []int32{0, 1, 22, 333, 4444, 0, -1, -22, -333, -4444}
 	interval := make([]byte, 4)
@@ -186,12 +185,13 @@ func main() {
 		}
 
 		if err = pw.WriteWithContext(context.Background(), value); err != nil {
-			fmt.Println("Write error", err)
+			log.Fatalln("Write error", err)
 		}
 	}
 	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		fmt.Println("WriteStop error", err)
-		return
+		log.Fatalln("WriteStop error", err)
 	}
-	_ = fw.Close()
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }

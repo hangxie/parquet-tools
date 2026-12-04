@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
-	"fmt"
+	"log"
 	"math"
 
 	"github.com/hangxie/parquet-go/v3/parquet"
@@ -20,8 +20,7 @@ type Geospatial struct {
 func main() {
 	fw, err := local.NewLocalFileWriter("geospatial.parquet")
 	if err != nil {
-		fmt.Println("Can't create local file", err)
-		return
+		log.Fatalln("Can't create local file", err)
 	}
 
 	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Geospatial),
@@ -31,8 +30,7 @@ func main() {
 		writer.WithCompressionCodec(parquet.CompressionCodec_SNAPPY),
 	)
 	if err != nil {
-		fmt.Println("Can't create parquet writer", err)
-		return
+		log.Fatalln("Can't create parquet writer", err)
 	}
 	for i := range 10 {
 		var geom, geog []byte
@@ -82,14 +80,15 @@ func main() {
 		}
 
 		if err = pw.WriteWithContext(context.Background(), value); err != nil {
-			fmt.Println("Write error", err)
+			log.Fatalln("Write error", err)
 		}
 	}
 	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		fmt.Println("WriteStop error", err)
-		return
+		log.Fatalln("WriteStop error", err)
 	}
-	_ = fw.Close()
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }
 
 // wkbPoint returns a little-endian WKB for POINT(lon, lat)

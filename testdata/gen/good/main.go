@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 
 	"github.com/hangxie/parquet-go/v3/parquet"
 	"github.com/hangxie/parquet-go/v3/source/local"
@@ -39,12 +40,16 @@ func writeFile(filename string, codec parquet.CompressionCodec) error {
 	}
 
 	for _, s := range shoes {
-		_ = pw.WriteWithContext(context.Background(), s)
+		if err = pw.WriteWithContext(context.Background(), s); err != nil {
+			return fmt.Errorf("write error for %s: %w", filename, err)
+		}
 	}
 	if err = pw.WriteStopWithContext(context.Background()); err != nil {
 		return fmt.Errorf("WriteStop error for %s: %w", filename, err)
 	}
-	_ = fw.Close()
+	if err = fw.Close(); err != nil {
+		return fmt.Errorf("close error for %s: %w", filename, err)
+	}
 	return nil
 }
 
@@ -59,8 +64,7 @@ func main() {
 
 	for _, f := range files {
 		if err := writeFile(f.name, f.codec); err != nil {
-			fmt.Println(err)
-			return
+			log.Fatalln(err)
 		}
 	}
 }

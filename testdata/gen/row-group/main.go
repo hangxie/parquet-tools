@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"log"
 	"strconv"
 
 	"github.com/hangxie/parquet-go/v3/parquet"
@@ -18,8 +18,7 @@ type Something struct {
 func main() {
 	fw, err := local.NewLocalFileWriter("row-group.parquet")
 	if err != nil {
-		fmt.Println("Can't create local file", err)
-		return
+		log.Fatalln("Can't create local file", err)
 	}
 
 	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Something),
@@ -29,16 +28,18 @@ func main() {
 		writer.WithCompressionCodec(parquet.CompressionCodec_GZIP),
 	)
 	if err != nil {
-		fmt.Println("Can't create parquet writer", err)
-		return
+		log.Fatalln("Can't create parquet writer", err)
 	}
 
 	for i := range 20 {
-		_ = pw.WriteWithContext(context.Background(), Something{"the brand is: " + strconv.Itoa(i), "the name is: " + strconv.Itoa(i)})
+		if err := pw.WriteWithContext(context.Background(), Something{"the brand is: " + strconv.Itoa(i), "the name is: " + strconv.Itoa(i)}); err != nil {
+			log.Fatalln("Write error", err)
+		}
 	}
 	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		fmt.Println("WriteStop error", err)
-		return
+		log.Fatalln("WriteStop error", err)
 	}
-	_ = fw.Close()
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }

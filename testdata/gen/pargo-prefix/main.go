@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 	"os"
 
 	"github.com/hangxie/parquet-go/v3/parquet"
@@ -69,14 +70,16 @@ func main() {
 		}
 
 		if err = pw.WriteWithContext(context.Background(), value); err != nil {
-			fmt.Println("Write error", err)
+			log.Fatalln("Write error", err)
 		}
 	}
 	if err = pw.WriteStopWithContext(context.Background()); err != nil {
 		fmt.Println("WriteStop error", err)
 		os.Exit(1)
 	}
-	_ = fw.Close()
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 
 	// "flat" parquet file for cat command's CSV/TSV tests
 	fw, err = local.NewLocalFileWriter("pargo-prefix-flat.parquet")
@@ -94,12 +97,20 @@ func main() {
 		os.Exit(1)
 	}
 
-	_ = pw.WriteWithContext(context.Background(), Shoe{"nike", "air_griffey"})
-	_ = pw.WriteWithContext(context.Background(), Shoe{"fila", "grant_hill_2"})
-	_ = pw.WriteWithContext(context.Background(), Shoe{"steph_curry", "curry7"})
+	if err := pw.WriteWithContext(context.Background(), Shoe{"nike", "air_griffey"}); err != nil {
+		log.Fatalln("Write error", err)
+	}
+	if err := pw.WriteWithContext(context.Background(), Shoe{"fila", "grant_hill_2"}); err != nil {
+		log.Fatalln("Write error", err)
+	}
+	if err := pw.WriteWithContext(context.Background(), Shoe{"steph_curry", "curry7"}); err != nil {
+		log.Fatalln("Write error", err)
+	}
 	if err = pw.WriteStopWithContext(context.Background()); err != nil {
 		fmt.Println("WriteStop error", err)
 		os.Exit(1)
 	}
-	_ = fw.Close()
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }

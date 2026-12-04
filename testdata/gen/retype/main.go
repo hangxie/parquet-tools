@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/hangxie/parquet-go/v3/parquet"
@@ -88,8 +89,7 @@ type RetypeTest struct {
 func main() {
 	fw, err := local.NewLocalFileWriter("retype.parquet")
 	if err != nil {
-		fmt.Println("Can't create local file", err)
-		return
+		log.Fatalln("Can't create local file", err)
 	}
 
 	pw, err := writer.NewParquetWriterWithContext(
@@ -101,8 +101,7 @@ func main() {
 		writer.WithDataPageVersion(2),
 	)
 	if err != nil {
-		fmt.Println("Can't create parquet writer", err)
-		return
+		log.Fatalln("Can't create parquet writer", err)
 	}
 
 	for i := range 3 {
@@ -233,13 +232,14 @@ func main() {
 		_ = mapValueBsonStr
 
 		if err = pw.WriteWithContext(context.Background(), value); err != nil {
-			fmt.Println("Write error", err)
+			log.Fatalln("Write error", err)
 		}
 	}
 
 	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		fmt.Println("WriteStop error", err)
-		return
+		log.Fatalln("WriteStop error", err)
 	}
-	_ = fw.Close()
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }

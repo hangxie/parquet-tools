@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"log"
 
 	"github.com/hangxie/parquet-go/v3/parquet"
 	"github.com/hangxie/parquet-go/v3/source/local"
@@ -17,8 +17,7 @@ type Shoe struct {
 func main() {
 	fw, err := local.NewLocalFileWriter("crc32.parquet")
 	if err != nil {
-		fmt.Println("Can't create local file", err)
-		return
+		log.Fatalln("Can't create local file", err)
 	}
 
 	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Shoe),
@@ -28,16 +27,22 @@ func main() {
 		writer.WithWriteCRC(true),
 	)
 	if err != nil {
-		fmt.Println("Can't create parquet writer", err)
-		return
+		log.Fatalln("Can't create parquet writer", err)
 	}
 
-	_ = pw.WriteWithContext(context.Background(), Shoe{"nike", "air_griffey"})
-	_ = pw.WriteWithContext(context.Background(), Shoe{"fila", "grant_hill_2"})
-	_ = pw.WriteWithContext(context.Background(), Shoe{"steph_curry", "curry7"})
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		fmt.Println("WriteStop error", err)
-		return
+	if err := pw.WriteWithContext(context.Background(), Shoe{"nike", "air_griffey"}); err != nil {
+		log.Fatalln("Write error", err)
 	}
-	_ = fw.Close()
+	if err := pw.WriteWithContext(context.Background(), Shoe{"fila", "grant_hill_2"}); err != nil {
+		log.Fatalln("Write error", err)
+	}
+	if err := pw.WriteWithContext(context.Background(), Shoe{"steph_curry", "curry7"}); err != nil {
+		log.Fatalln("Write error", err)
+	}
+	if err = pw.WriteStopWithContext(context.Background()); err != nil {
+		log.Fatalln("WriteStop error", err)
+	}
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }

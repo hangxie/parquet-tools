@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"log"
 
 	"github.com/hangxie/parquet-go/v3/parquet"
 	"github.com/hangxie/parquet-go/v3/source/local"
@@ -24,8 +24,7 @@ type Row struct {
 func main() {
 	fw, err := local.NewLocalFileWriter("optional-fields.parquet")
 	if err != nil {
-		fmt.Println("Can't create local file", err)
-		return
+		log.Fatalln("Can't create local file", err)
 	}
 
 	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Row),
@@ -33,22 +32,29 @@ func main() {
 		writer.WithCompressionCodec(parquet.CompressionCodec_GZIP),
 	)
 	if err != nil {
-		fmt.Println("Can't create parquet writer", err)
-		return
+		log.Fatalln("Can't create parquet writer", err)
 	}
 
-	_ = pw.WriteWithContext(context.Background(), Row{nil, nil, nil, nil})
-	_ = pw.WriteWithContext(context.Background(), Row{
-		Field1: toPtr([]string{"val1", "val2"}),
-		Field2: toPtr(map[string]string{"val1": "val2"}),
-		Field3: toPtr(SubStruct{Foo: "bar"}),
-		Field4: toPtr(types.StrIntToBinary("123", "BigEndian", 12, true)),
-	})
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		fmt.Println("WriteStop error", err)
-		return
+	rows := []Row{
+		{nil, nil, nil, nil},
+		{
+			Field1: toPtr([]string{"val1", "val2"}),
+			Field2: toPtr(map[string]string{"val1": "val2"}),
+			Field3: toPtr(SubStruct{Foo: "bar"}),
+			Field4: toPtr(types.StrIntToBinary("123", "BigEndian", 12, true)),
+		},
 	}
-	_ = fw.Close()
+	for _, row := range rows {
+		if err = pw.WriteWithContext(context.Background(), row); err != nil {
+			log.Fatalln("Write error", err)
+		}
+	}
+	if err = pw.WriteStopWithContext(context.Background()); err != nil {
+		log.Fatalln("WriteStop error", err)
+	}
+	if err = fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }
 
 func toPtr[T any](val T) *T {

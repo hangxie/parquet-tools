@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 	"os"
 
 	"github.com/hangxie/parquet-go/v3/source/local"
@@ -31,5 +32,7 @@ func main() {
 		fmt.Println("WriteStop error", err)
 		os.Exit(1)
 	}
-	_ = fw.Close()
+	if err := fw.Close(); err != nil {
+		log.Fatalln("Close error", err)
+	}
 }
