@@ -43,6 +43,7 @@ func TestCmd(t *testing.T) {
 	t.Run("good", testCmdGood)
 	t.Run("verify-data", testCmdVerifyData)
 	t.Run("verify-non-finite", testCmdVerifyNonFinite)
+	t.Run("verify-signed-zero", testCmdVerifySignedZero)
 	t.Run("compression-level", testCmdCompressionLevel)
 	t.Run("schema-modification", testCmdSchemaModification)
 	t.Run("page-sizes", testCmdPageSizes)
@@ -386,6 +387,34 @@ func testCmdVerifyNonFinite(t *testing.T) {
 	require.Equal(t, testutils.LoadExpected(t, "../../testdata/golden/cat-non-finite.json"), sourceOutput)
 	require.Equal(t, sourceOutput, targetOutput)
 	require.True(t, testutils.HasSameSchema(cmd.Source, cmd.URI))
+}
+
+// Up to v1.58.4, a float dictionary kept only the first sign of zero it saw.
+func testCmdVerifySignedZero(t *testing.T) {
+	rOpt := pio.ReadOption{}
+	tempDir := t.TempDir()
+	source := filepath.Join(tempDir, "plain.parquet")
+	pw, err := pio.NewJSONWriter(context.Background(), source, pio.WriteOption{CompressionCodec: "SNAPPY", DataPageVersion: 1},
+		`{"Tag":"name=root","Fields":[{"Tag":"name=D, type=DOUBLE, encoding=PLAIN"},{"Tag":"name=F, type=FLOAT, encoding=PLAIN"}]}`)
+	require.NoError(t, err)
+	for _, row := range []string{`{"D":0.0,"F":0.0}`, `{"D":-0.0,"F":-0.0}`} {
+		require.NoError(t, pw.WriteWithContext(context.Background(), []byte(row)))
+	}
+	require.NoError(t, pio.FinishWrite(context.Background(), &pw.ParquetWriter, source))
+
+	cmd := Cmd{
+		ReadOption:    rOpt,
+		WriteOption:   pio.WriteOption{CompressionCodec: "SNAPPY", DataPageVersion: 1},
+		ReadPageSize:  100,
+		Source:        source,
+		URI:           filepath.Join(tempDir, "dictionary.parquet"),
+		FieldEncoding: []string{"D=RLE_DICTIONARY", "F=RLE_DICTIONARY"},
+	}
+	require.NoError(t, cmd.Run(context.Background()))
+
+	cat := transcodeTestCatCmd(cmd.URI, rOpt)
+	cat.Format = "jsonl"
+	require.Equal(t, "{\"D\":0,\"F\":0}\n{\"D\":-0,\"F\":-0}\n", testutils.CommandStdout(t, cat))
 }
 
 func testCmdCompressionLevel(t *testing.T) {

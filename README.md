@@ -1043,6 +1043,8 @@ Parquet supports various encodings for different data types. Encoding can be spe
 > Encodings must be compatible with the field type. Specifying an incompatible encoding will result in an error.
 >
 > Dictionary encoding on a `BOOLEAN` column is rejected because Arrow-based readers cannot decode it; use `RLE` or `PLAIN` instead. Earlier versions wrote such files without complaint, and `parquet-tools` still reads them.
+>
+> A dictionary-encoded `FLOAT` or `DOUBLE` column keeps both `0` and `-0`. Up to v1.58.4, it stored whichever sign a row group's dictionary saw first for both, wherever `import`, `transcode`, `merge`, `split`, or `retype` wrote it.
 
 ### Geo Data Type Support
 
