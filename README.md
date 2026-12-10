@@ -1436,6 +1436,8 @@ $ parquet-tools row-count /tmp/csv.parquet
 10
 ```
 
+Each row must have one field per schema column, or the import fails and names both counts, such as `CSV row field count: got 1, want 2`. Up to v1.58.4, `import` panicked when every row had too many fields, and failed only after reading every row when each had too few.
+
 #### Import from JSON
 
 ```bash
