@@ -1388,6 +1388,22 @@ func TestImportInvalidJSONSchema(t *testing.T) {
 	}
 }
 
+// Up to v1.58.4, a float dictionary kept only the first sign of zero it saw.
+func TestCmdSignedZeroDictionary(t *testing.T) {
+	dir := t.TempDir()
+	schemaPath, sourcePath := filepath.Join(dir, "schema.json"), filepath.Join(dir, "source.jsonl")
+	schema := `{"Tag":"name=root","Fields":[{"Tag":"name=D, type=DOUBLE, encoding=RLE_DICTIONARY"},{"Tag":"name=F, type=FLOAT, encoding=RLE_DICTIONARY"}]}`
+	source := "{\"D\":0.0,\"F\":0.0}\n{\"D\":-0.0,\"F\":-0.0}\n{\"D\":1.5,\"F\":-0.0}\n"
+	require.NoError(t, os.WriteFile(schemaPath, []byte(schema), 0o600))
+	require.NoError(t, os.WriteFile(sourcePath, []byte(source), 0o600))
+	cmd := Cmd{Format: "jsonl", Schema: schemaPath, Source: sourcePath, URI: filepath.Join(dir, "output.parquet")}
+	require.NoError(t, cmd.Run(context.Background()))
+
+	cat := importTestCatCmd(cmd.URI, pio.ReadOption{})
+	cat.Format = "jsonl"
+	require.Equal(t, "{\"D\":0,\"F\":0}\n{\"D\":-0,\"F\":-0}\n{\"D\":1.5,\"F\":-0}\n", testutils.CommandStdout(t, cat))
+}
+
 // Up to v1.58.4, rows that were all too long panicked, and rows that were all too short failed only at the end.
 func TestCmdCSVFieldCount(t *testing.T) {
 	schema := "name=A, type=INT32\nname=B, type=BYTE_ARRAY, convertedtype=UTF8"
