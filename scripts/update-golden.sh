@@ -198,6 +198,9 @@ $PT cat --format jsonl "$TESTDATA_DIR/non-finite.parquet" | format_jsonl > "$GOL
 # cat-case-colliding-columns.json (also what split, merge, transcode and retype must write from it)
 $PT cat --format json "$TESTDATA_DIR/case-colliding-columns.parquet" | format_json > "$GOLDEN_DIR/cat-case-colliding-columns.json"
 
+# cat-variant-layouts.json (also what split, merge, transcode and import must write from it)
+$PT cat --format json "$TESTDATA_DIR/variant-layouts.parquet" | format_json > "$GOLDEN_DIR/cat-variant-layouts.json"
+
 # cat-zero-column.json
 $PT cat --format json --skip 1 "$TESTDATA_DIR/zero-column.parquet" | format_json > "$GOLDEN_DIR/cat-zero-column.json"
 
@@ -590,6 +593,12 @@ rm -f "$RETYPE_OUTPUT"
 $PT retype --variant-to-string --source "$TESTDATA_DIR/all-types.parquet" "$RETYPE_OUTPUT"
 $PT schema --format json "$RETYPE_OUTPUT" | format_json > "$GOLDEN_DIR/retype-all-types-variant-to-string-schema.json"
 $PT cat --format json "$RETYPE_OUTPUT" | format_json > "$GOLDEN_DIR/retype-all-types-variant-to-string-data.json"
+rm -f "$RETYPE_OUTPUT"
+
+# retype-variant-layouts-variant-to-string-schema.json and retype-variant-layouts-variant-to-string-data.json
+$PT retype --variant-to-string --source "$TESTDATA_DIR/variant-layouts.parquet" "$RETYPE_OUTPUT"
+$PT schema --format json "$RETYPE_OUTPUT" | format_json > "$GOLDEN_DIR/retype-variant-layouts-variant-to-string-schema.json"
+$PT cat --format json "$RETYPE_OUTPUT" | format_json > "$GOLDEN_DIR/retype-variant-layouts-variant-to-string-data.json"
 rm -f "$RETYPE_OUTPUT"
 
 # retype-all-types-uuid-to-string-schema.json and retype-all-types-uuid-to-string-data.json

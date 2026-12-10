@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -242,32 +243,61 @@ func TestCmd(t *testing.T) {
 		}
 	})
 
-	// Sibling columns shoe_brand and Shoe_brand share one Go name; up to v1.58.4 opening the file panicked.
-	t.Run("case-colliding-columns", func(t *testing.T) {
-		tempDir := t.TempDir()
-		splitCmd := Cmd{
-			ReadOption:   pio.ReadOption{},
-			ReadPageSize: 1000,
-			URI:          "../../testdata/case-colliding-columns.parquet",
-			RecordCount:  1,
-			NameFormat:   filepath.Join(tempDir, "ut-%d.parquet"),
-		}
-		require.NoError(t, splitCmd.Run(context.Background()))
+	// Up to v1.58.4, opening case-colliding-columns.parquet panicked, and variant-layouts.parquet failed
+	// to read its LIST and MAP of VARIANT and to write its OPTIONAL VARIANT.
+	t.Run("read-back", func(t *testing.T) {
+		for _, source := range []string{"case-colliding-columns.parquet", "variant-layouts.parquet"} {
+			t.Run(source, func(t *testing.T) {
+				tempDir := t.TempDir()
+				splitCmd := Cmd{
+					ReadOption:   pio.ReadOption{},
+					ReadPageSize: 1000,
+					URI:          filepath.Join("../../testdata", source),
+					RecordCount:  1,
+					NameFormat:   filepath.Join(tempDir, "ut-%d.parquet"),
+				}
+				require.NoError(t, splitCmd.Run(context.Background()))
 
-		files, err := os.ReadDir(tempDir)
-		require.NoError(t, err)
-		require.Len(t, files, 3)
+				files, err := os.ReadDir(tempDir)
+				require.NoError(t, err)
 
-		catCmd := cat.Cmd{ReadOption: pio.ReadOption{}, ReadPageSize: 1000, SampleRatio: 1.0, Format: "jsonl", URI: splitCmd.URI}
-		expected := testutils.CommandStdout(t, catCmd)
-		var rows string
-		for _, file := range files {
-			catCmd.URI = filepath.Join(tempDir, file.Name())
-			rows += testutils.CommandStdout(t, catCmd)
-			require.True(t, testutils.HasSameSchema(splitCmd.URI, catCmd.URI))
+				catCmd := cat.Cmd{ReadOption: pio.ReadOption{}, ReadPageSize: 1000, SampleRatio: 1.0, Format: "jsonl", URI: splitCmd.URI}
+				expected := testutils.CommandStdout(t, catCmd)
+				require.Len(t, files, strings.Count(expected, "\n"))
+				var rows string
+				for _, file := range files {
+					catCmd.URI = filepath.Join(tempDir, file.Name())
+					rows += testutils.CommandStdout(t, catCmd)
+					require.True(t, testutils.HasSameSchema(splitCmd.URI, catCmd.URI))
+				}
+				require.Equal(t, expected, rows)
+			})
 		}
-		require.Equal(t, expected, rows)
 	})
+}
+
+// cat prints an absent VARIANT and one that encodes null alike, so compare the stored levels and bytes.
+func TestCmdVariantNulls(t *testing.T) {
+	tempDir := t.TempDir()
+	splitCmd := Cmd{
+		ReadOption:   pio.ReadOption{},
+		ReadPageSize: 1000,
+		URI:          "../../testdata/variant-layouts.parquet",
+		RecordCount:  2,
+		NameFormat:   filepath.Join(tempDir, "ut-%d.parquet"),
+	}
+	require.NoError(t, splitCmd.Run(context.Background()))
+
+	files, err := os.ReadDir(tempDir)
+	require.NoError(t, err)
+	require.Len(t, files, 3)
+	got := map[string][]string{}
+	for _, file := range files {
+		for path, entries := range testutils.RawColumns(t, filepath.Join(tempDir, file.Name())) {
+			got[path] = append(got[path], entries...)
+		}
+	}
+	require.Equal(t, testutils.RawColumns(t, splitCmd.URI), got)
 }
 
 var (

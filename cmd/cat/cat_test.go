@@ -228,6 +228,11 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "case-colliding-columns.parquet"},
 			golden: "cat-case-colliding-columns.json",
 		},
+		// Up to v1.58.4, a LIST or MAP of VARIANT failed and an absent group holding a VARIANT printed as present.
+		"variant-layouts": {
+			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "variant-layouts.parquet"},
+			golden: "cat-variant-layouts.json",
+		},
 		"limit-0": {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "good.parquet"},
 			golden: "cat-good-json.json",

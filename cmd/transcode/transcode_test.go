@@ -58,6 +58,7 @@ func TestCmd(t *testing.T) {
 	t.Run("decrypt-encrypted", testCmdDecryptEncrypted)
 	t.Run("encrypt-writer", testCmdEncryptWriter)
 	t.Run("encrypt-writer-errors", testCmdEncryptWriterErrors)
+	t.Run("verify-variant-nulls", testCmdVerifyVariantNulls)
 }
 
 func testCmdError(t *testing.T) {
@@ -300,6 +301,8 @@ func testCmdVerifyData(t *testing.T) {
 		"swapped-column-paths": {"swapped-column-paths.parquet", true, "cat-good-json.json"},
 		// Sibling columns shoe_brand and Shoe_brand share one Go name; up to v1.58.4 opening the file panicked.
 		"case-colliding-columns": {"case-colliding-columns.parquet", true, "cat-case-colliding-columns.json"},
+		// Up to v1.58.4, an OPTIONAL VARIANT failed to write, and a LIST or MAP of VARIANT to read.
+		"variant-layouts": {"variant-layouts.parquet", true, "cat-variant-layouts.json"},
 	}
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
@@ -2033,4 +2036,17 @@ func TestCmdFailureLeavesNoReadableOutput(t *testing.T) {
 	require.FileExists(t, uri)
 	_, err := pio.NewParquetFileReader(context.Background(), uri, pio.ReadOption{})
 	require.Error(t, err, "partial output must not open as Parquet")
+}
+
+// cat prints an absent VARIANT and one that encodes null alike, so compare the stored levels and bytes.
+func testCmdVerifyVariantNulls(t *testing.T) {
+	cmd := Cmd{
+		ReadOption:   pio.ReadOption{},
+		WriteOption:  pio.WriteOption{CompressionCodec: "ZSTD", DataPageVersion: 1},
+		ReadPageSize: 100,
+		Source:       "../../testdata/variant-layouts.parquet",
+		URI:          filepath.Join(t.TempDir(), "variant-layouts.parquet"),
+	}
+	require.NoError(t, cmd.Run(context.Background()))
+	require.Equal(t, testutils.RawColumns(t, cmd.Source), testutils.RawColumns(t, cmd.URI))
 }

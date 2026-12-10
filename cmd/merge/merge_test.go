@@ -157,18 +157,36 @@ func TestCmd(t *testing.T) {
 		}
 	})
 
-	// Sibling columns shoe_brand and Shoe_brand share one Go name; up to v1.58.4 opening the file panicked.
-	t.Run("case-colliding-columns", func(t *testing.T) {
+	// Up to v1.58.4, opening case-colliding-columns.parquet panicked, and variant-layouts.parquet failed
+	// to read its LIST and MAP of VARIANT and to write its OPTIONAL VARIANT.
+	t.Run("read-back", func(t *testing.T) {
 		rOpt := pio.ReadOption{}
-		source := "../../testdata/case-colliding-columns.parquet"
-		cmd := Cmd{ReadOption: rOpt, ReadPageSize: 10, Source: []string{source, source}, URI: filepath.Join(t.TempDir(), "merged.parquet")}
+		for _, name := range []string{"case-colliding-columns.parquet", "variant-layouts.parquet"} {
+			t.Run(name, func(t *testing.T) {
+				source := filepath.Join("../../testdata", name)
+				cmd := Cmd{ReadOption: rOpt, ReadPageSize: 10, Source: []string{source, source}, URI: filepath.Join(t.TempDir(), name)}
+				require.NoError(t, cmd.Run(context.Background()))
+
+				catCmd := cat.Cmd{ReadOption: rOpt, ReadPageSize: 1000, SampleRatio: 1.0, Format: "jsonl", URI: source}
+				expected := testutils.CommandStdout(t, catCmd)
+				catCmd.URI = cmd.URI
+				require.Equal(t, expected+expected, testutils.CommandStdout(t, catCmd))
+				require.True(t, testutils.HasSameSchema(source, cmd.URI))
+			})
+		}
+	})
+
+	// cat prints an absent VARIANT and one that encodes null alike, so compare the stored levels and bytes.
+	t.Run("variant-nulls", func(t *testing.T) {
+		source := "../../testdata/variant-layouts.parquet"
+		cmd := Cmd{ReadOption: pio.ReadOption{}, ReadPageSize: 10, Source: []string{source, source}, URI: filepath.Join(t.TempDir(), "merged.parquet")}
 		require.NoError(t, cmd.Run(context.Background()))
 
-		catCmd := cat.Cmd{ReadOption: rOpt, ReadPageSize: 1000, SampleRatio: 1.0, Format: "jsonl", URI: source}
-		expected := testutils.CommandStdout(t, catCmd)
-		catCmd.URI = cmd.URI
-		require.Equal(t, expected+expected, testutils.CommandStdout(t, catCmd))
-		require.True(t, testutils.HasSameSchema(source, cmd.URI))
+		want := testutils.RawColumns(t, source)
+		for path, entries := range want {
+			want[path] = slices.Concat(entries, entries)
+		}
+		require.Equal(t, want, testutils.RawColumns(t, cmd.URI))
 	})
 
 	// The writer schema comes from the schema renderers, so every LIST and MAP layout

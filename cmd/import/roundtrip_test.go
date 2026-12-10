@@ -181,3 +181,38 @@ func roundTripTranscode(t *testing.T, imported string, expected []map[string]any
 		})
 	}
 }
+
+// Up to v1.58.4, a null element in a LIST of VARIANT failed the import, and the imported LIST and
+// MAP of VARIANT failed to read back.
+func TestCmdVariantRoundTrip(t *testing.T) {
+	const schema = `{"Tag":"name=root","Fields":[
+		{"Tag":"name=id, type=INT32"},
+		{"Tag":"name=optional, type=VARIANT, logicaltype=VARIANT, repetitiontype=OPTIONAL"},
+		{"Tag":"name=group, repetitiontype=OPTIONAL","Fields":[
+			{"Tag":"name=v, type=VARIANT, logicaltype=VARIANT, repetitiontype=OPTIONAL"}]},
+		{"Tag":"name=list, type=LIST, repetitiontype=OPTIONAL","Fields":[
+			{"Tag":"name=element, type=VARIANT, logicaltype=VARIANT, repetitiontype=OPTIONAL"}]},
+		{"Tag":"name=map, type=MAP, repetitiontype=OPTIONAL","Fields":[
+			{"Tag":"name=key, type=BYTE_ARRAY, convertedtype=UTF8"},
+			{"Tag":"name=value, type=VARIANT, logicaltype=VARIANT, repetitiontype=OPTIONAL"}]}]}`
+	// The rows of variant-layouts.parquet.
+	expected := testutils.LoadExpected(t, "../../testdata/golden/cat-variant-layouts.json")
+	var rows []json.RawMessage
+	require.NoError(t, json.Unmarshal([]byte(expected), &rows))
+	lines := make([]string, len(rows))
+	for i, row := range rows {
+		lines[i] = string(row)
+	}
+
+	for format, source := range map[string]string{"json": expected, "jsonl": strings.Join(lines, "\n") + "\n"} {
+		t.Run(format, func(t *testing.T) {
+			dir := t.TempDir()
+			schemaPath, sourcePath := filepath.Join(dir, "schema.json"), filepath.Join(dir, "input."+format)
+			require.NoError(t, os.WriteFile(schemaPath, []byte(schema), 0o600))
+			require.NoError(t, os.WriteFile(sourcePath, []byte(source), 0o600))
+			cmd := Cmd{Format: format, Schema: schemaPath, Source: sourcePath, URI: filepath.Join(dir, "output.parquet")}
+			require.NoError(t, cmd.Run(context.Background()))
+			require.JSONEq(t, expected, roundTripCat(t, cmd.URI))
+		})
+	}
+}

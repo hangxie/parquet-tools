@@ -172,6 +172,18 @@ func TestCmd(t *testing.T) {
 				goldenSchema: "../../testdata/golden/retype-all-types-variant-to-string-schema.json",
 				goldenData:   "../../testdata/golden/retype-all-types-variant-to-string-data.json",
 			},
+			// Up to v1.58.4, a LIST or MAP of VARIANT failed to read, and an absent group holding one came back present.
+			"variant-layouts-to-string": {
+				cmd: Cmd{
+					VariantToString: true,
+					ReadOption:      rOpt,
+					ReadPageSize:    100,
+					Source:          "../../testdata/variant-layouts.parquet",
+					URI:             resultFile,
+				},
+				goldenSchema: "../../testdata/golden/retype-variant-layouts-variant-to-string-schema.json",
+				goldenData:   "../../testdata/golden/retype-variant-layouts-variant-to-string-data.json",
+			},
 			"repeated-to-list": {
 				cmd: Cmd{
 					RepeatedToList: true,
@@ -1359,4 +1371,14 @@ func TestCmdFailureLeavesNoReadableOutput(t *testing.T) {
 	require.FileExists(t, uri)
 	_, err := pio.NewParquetFileReader(context.Background(), uri, pio.ReadOption{})
 	require.Error(t, err, "partial output must not open as Parquet")
+}
+
+// Up to v1.58.4, retype failed to write an OPTIONAL VARIANT. cat prints an absent VARIANT and one that
+// encodes null alike, so compare the stored levels and bytes.
+func TestCmdKeepsVariant(t *testing.T) {
+	source := "../../testdata/variant-layouts.parquet"
+	cmd := Cmd{ReadOption: pio.ReadOption{}, ReadPageSize: 100, Source: source, URI: filepath.Join(t.TempDir(), "variant-layouts.parquet")}
+	require.NoError(t, cmd.Run(context.Background()))
+	require.True(t, testutils.HasSameSchema(source, cmd.URI))
+	require.Equal(t, testutils.RawColumns(t, source), testutils.RawColumns(t, cmd.URI))
 }

@@ -1,0 +1,67 @@
+[
+  {
+    "group": {
+      "v": {
+        "b": [
+          1,
+          2
+        ]
+      }
+    },
+    "id": 1,
+    "list": [
+      {
+        "x": 1
+      },
+      "s",
+      null
+    ],
+    "map": {
+      "k": {
+        "y": true
+      }
+    },
+    "optional": {
+      "a": 1
+    }
+  },
+  {
+    "group": null,
+    "id": 2,
+    "list": null,
+    "map": null,
+    "optional": null
+  },
+  {
+    "group": {
+      "v": null
+    },
+    "id": 3,
+    "list": [],
+    "map": {},
+    "optional": null
+  },
+  {
+    "group": {
+      "v": null
+    },
+    "id": 4,
+    "list": [
+      null,
+      null
+    ],
+    "map": {
+      "null": null
+    },
+    "optional": null
+  },
+  {
+    "group": null,
+    "id": 5,
+    "list": null,
+    "map": {
+      "absent": null
+    },
+    "optional": null
+  }
+]
