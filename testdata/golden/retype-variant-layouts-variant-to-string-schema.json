@@ -1,0 +1,38 @@
+{
+  "Tag": "name=parquet_go_root, inname=Parquet_go_root",
+  "Fields": [
+    {
+      "Tag": "name=id, inname=Id, type=INT32, encoding=PLAIN, compression=SNAPPY"
+    },
+    {
+      "Tag": "name=optional, inname=Optional, type=BYTE_ARRAY, convertedtype=UTF8, logicaltype=STRING, repetitiontype=OPTIONAL, encoding=PLAIN, compression=SNAPPY"
+    },
+    {
+      "Tag": "name=group, inname=Group, repetitiontype=OPTIONAL",
+      "Fields": [
+        {
+          "Tag": "name=v, inname=V, type=BYTE_ARRAY, convertedtype=UTF8, logicaltype=STRING, repetitiontype=OPTIONAL, encoding=PLAIN, compression=SNAPPY"
+        }
+      ]
+    },
+    {
+      "Tag": "name=list, inname=List, type=LIST, repetitiontype=OPTIONAL",
+      "Fields": [
+        {
+          "Tag": "name=element, inname=Element, type=BYTE_ARRAY, convertedtype=UTF8, logicaltype=STRING, repetitiontype=OPTIONAL, encoding=PLAIN, compression=SNAPPY"
+        }
+      ]
+    },
+    {
+      "Tag": "name=map, inname=Map, type=MAP, repetitiontype=OPTIONAL",
+      "Fields": [
+        {
+          "Tag": "name=key, inname=Key, type=BYTE_ARRAY, convertedtype=UTF8, logicaltype=STRING, encoding=PLAIN, compression=SNAPPY"
+        },
+        {
+          "Tag": "name=value, inname=Value, type=BYTE_ARRAY, convertedtype=UTF8, logicaltype=STRING, repetitiontype=OPTIONAL, encoding=PLAIN, compression=SNAPPY"
+        }
+      ]
+    }
+  ]
+}

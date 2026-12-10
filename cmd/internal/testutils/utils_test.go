@@ -79,6 +79,38 @@ func TestCaptureStdoutStderrLargeOutput(t *testing.T) {
 	}
 }
 
+func TestRawColumns(t *testing.T) {
+	columns := RawColumns(t, "../../../testdata/variant-layouts.parquet")
+	if len(columns) != 10 {
+		t.Fatalf("RawColumns() has %d columns, want 10", len(columns))
+	}
+	// Row 4 stores VARIANTs that encode null (0x00) where rows 2, 3 and 5 store none.
+	testCases := map[string][]string{
+		"id": {"r0 d0 1", "r0 d0 2", "r0 d0 3", "r0 d0 4", "r0 d0 5"},
+		"optional.value": {
+			`r0 d1 "\x02\x01\x00\x00\t\x18\x01\x00\x00\x00\x00\x00\x00\x00"`, "r0 d0 <nil>", "r0 d0 <nil>", `r0 d1 "\x00"`, "r0 d0 <nil>",
+		},
+		"group.v.value": {
+			`r0 d2 "\x02\x01\x00\x00\x17\x03\x02\x00\t\x12\x18\x01\x00\x00\x00\x00\x00\x00\x00\x18\x02\x00\x00\x00\x00\x00\x00\x00"`,
+			"r0 d0 <nil>", "r0 d1 <nil>", `r0 d2 "\x00"`, "r0 d0 <nil>",
+		},
+		"list.list.element.value": {
+			`r0 d3 "\x02\x01\x00\x00\t\x18\x01\x00\x00\x00\x00\x00\x00\x00"`, `r1 d3 "\x05s"`, "r1 d2 <nil>",
+			"r0 d0 <nil>", "r0 d1 <nil>", "r0 d2 <nil>", `r1 d3 "\x00"`, "r0 d0 <nil>",
+		},
+		"map.key_value.value.value": {
+			`r0 d3 "\x02\x01\x00\x00\x01\x04"`, "r0 d0 <nil>", "r0 d1 <nil>", `r0 d3 "\x00"`, "r0 d2 <nil>",
+		},
+	}
+	for path, want := range testCases {
+		t.Run(path, func(t *testing.T) {
+			if got := columns[path]; !slices.Equal(got, want) {
+				t.Fatalf("RawColumns()[%q] = %q, want %q", path, got, want)
+			}
+		})
+	}
+}
+
 func TestChunkPathMismatches(t *testing.T) {
 	testCases := map[string][]string{
 		"good.parquet":            nil,

@@ -110,21 +110,7 @@ func CommandStdout(t *testing.T, cmd runnableCommand) string {
 func ChunkPathMismatches(t *testing.T, fileName string) []string {
 	t.Helper()
 
-	// Opened without parquet-tools' reader, which replaces the stored paths with positional ones.
-	src, err := local.NewLocalFileReader(fileName)
-	if err != nil {
-		t.Fatal("cannot open parquet file:", fileName, "because of:", err.Error())
-	}
-	pr, err := reader.NewParquetReaderWithContext(t.Context(), src, nil)
-	if err != nil {
-		_ = src.Close()
-		t.Fatal("cannot read parquet footer:", fileName, "because of:", err.Error())
-	}
-	defer func() {
-		_ = pr.ReadStopWithContext(t.Context())
-		_ = src.Close()
-	}()
-
+	pr := openAsStored(t, fileName)
 	leaves := schemaLeafPaths(pr.Footer.Schema)
 	var mismatches []string
 	for rg, rowGroup := range pr.Footer.RowGroups {
@@ -206,4 +192,45 @@ func LoadExpected(t *testing.T, fileName string) string {
 		}
 	}
 	return result.String()
+}
+
+// RawColumns lists, per leaf path, every stored entry as its repetition level, definition level and value.
+func RawColumns(t *testing.T, fileName string) map[string][]string {
+	t.Helper()
+
+	pr := openAsStored(t, fileName)
+	columns := map[string][]string{}
+	for i, path := range schemaLeafPaths(pr.Footer.Schema) {
+		values, rls, dls, err := pr.ReadColumnByIndexWithContext(t.Context(), int64(i), pr.GetNumRows())
+		if err != nil {
+			t.Fatal("cannot read column:", strings.Join(path, "."), "because of:", err.Error())
+		}
+		entries := make([]string, len(values))
+		for j, value := range values {
+			entries[j] = fmt.Sprintf("r%d d%d %#v", rls[j], dls[j], value)
+		}
+		columns[strings.Join(path, ".")] = entries
+	}
+	return columns
+}
+
+// openAsStored opens fileName without parquet-tools' reader, which renames the footer schema to Go names and
+// replaces stored chunk paths with positional ones, and closes it when the test ends.
+func openAsStored(t *testing.T, fileName string) *reader.ParquetReader {
+	t.Helper()
+
+	src, err := local.NewLocalFileReader(fileName)
+	if err != nil {
+		t.Fatal("cannot open parquet file:", fileName, "because of:", err.Error())
+	}
+	pr, err := reader.NewParquetReaderWithContext(t.Context(), src, nil)
+	if err != nil {
+		_ = src.Close()
+		t.Fatal("cannot read parquet footer:", fileName, "because of:", err.Error())
+	}
+	t.Cleanup(func() {
+		_ = pr.ReadStopWithContext(context.Background())
+		_ = src.Close()
+	})
+	return pr
 }

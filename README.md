@@ -1127,6 +1127,15 @@ Similarly, in the JSON schema format, the internal `metadata` and `value` fields
 }
 ```
 
+A `VARIANT` column can be OPTIONAL, sit inside an optional group, or be the element of a LIST or the value of a MAP, and every command reads and writes it there. An absent group prints as `null`, even when it holds a `VARIANT`. `cat` also prints an absent `VARIANT` and one that encodes `null` alike, but the commands that rewrite a file keep the two apart, and `retype --variant-to-string` writes the second as the string `"null"`. Up to v1.58.4:
+
+* `cat` and every other command that reads rows failed on a LIST or MAP of `VARIANT`.
+* `import` failed on a `null` element in a LIST of `VARIANT`.
+* `transcode`, `merge`, `split`, and `retype` failed to write an OPTIONAL `VARIANT`, unless `retype --variant-to-string` turned it into a string.
+* An absent group holding a `VARIANT` printed as a present group whose `VARIANT` was `null`.
+
+A `VARIANT` that is itself REPEATED, rather than the element of a LIST, fails to read. Up to v1.58.4, it printed wrong values.
+
 #### Advanced: Fine-Grained Compression
 
 When using the `any` type (Logical View), any encoding or compression settings applied to the field are inherited by both underlying `metadata` and `value` columns.
