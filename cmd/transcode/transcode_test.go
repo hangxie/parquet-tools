@@ -298,6 +298,8 @@ func testCmdVerifyData(t *testing.T) {
 		// swapped paths in the other, which a reader matching chunks by stored path fails on or swaps.
 		"corrupt-column-path":  {"corrupt-column-path.parquet", true, "cat-good-json.json"},
 		"swapped-column-paths": {"swapped-column-paths.parquet", true, "cat-good-json.json"},
+		// Sibling columns shoe_brand and Shoe_brand share one Go name; up to v1.58.4 opening the file panicked.
+		"case-colliding-columns": {"case-colliding-columns.parquet", true, "cat-case-colliding-columns.json"},
 	}
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {

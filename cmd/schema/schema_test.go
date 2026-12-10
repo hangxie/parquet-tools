@@ -115,6 +115,15 @@ func TestCmd(t *testing.T) {
 			cmd:    schema.Cmd{ReadOption: rOpt, Format: "json", URI: "map-key-types.parquet"},
 			golden: "schema-map-key-types-json.json",
 		},
+		// Sibling columns shoe_brand and Shoe_brand share one Go name, so one gets a numeric suffix.
+		"case-colliding-columns-json": {
+			cmd:    schema.Cmd{ReadOption: rOpt, Format: "json", URI: "case-colliding-columns.parquet"},
+			golden: "schema-case-colliding-columns-json.json",
+		},
+		"case-colliding-columns-go": {
+			cmd:    schema.Cmd{ReadOption: rOpt, Format: "go", URI: "case-colliding-columns.parquet"},
+			golden: "schema-case-colliding-columns-go.txt",
+		},
 		"go-list-map-layout": {
 			cmd:    schema.Cmd{ReadOption: rOpt, Format: "go", URI: "list-map-layout.parquet"},
 			golden: "schema-list-map-layout-go.txt",

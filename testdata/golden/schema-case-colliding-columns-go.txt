@@ -1,0 +1,4 @@
+type Parquet_go_root struct {
+	Shoe_brand_1 string `parquet:"name=shoe_brand, type=BYTE_ARRAY, convertedtype=UTF8, logicaltype=STRING, encoding=PLAIN, compression=SNAPPY"`
+	Shoe_brand   string `parquet:"name=Shoe_brand, type=BYTE_ARRAY, convertedtype=UTF8, logicaltype=STRING, encoding=PLAIN, compression=SNAPPY"`
+}

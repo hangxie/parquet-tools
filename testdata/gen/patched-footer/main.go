@@ -56,6 +56,13 @@ func main() {
 			a, b := md.RowGroups[1].Columns[0].MetaData, md.RowGroups[1].Columns[1].MetaData
 			a.PathInSchema, b.PathInSchema = b.PathInSchema, a.PathInSchema
 		}},
+		// Sibling names that differ only in case, as case-sensitive writers such as Spark allow.
+		{name: "case-colliding-columns.parquet", magic: "PAR1", patch: func(md *parquet.FileMetaData) {
+			md.Schema[2].Name = "Shoe_brand"
+			for _, rg := range md.RowGroups {
+				rg.Columns[1].MetaData.PathInSchema = []string{"Shoe_brand"}
+			}
+		}},
 		{name: "footer-length-past-eof.parquet", magic: "PAR1", footerLen: pastEOF, patch: func(*parquet.FileMetaData) {}},
 		{name: "page-index-past-eof.parquet", magic: "PAR1", patch: func(md *parquet.FileMetaData) {
 			column := md.RowGroups[0].Columns[0]

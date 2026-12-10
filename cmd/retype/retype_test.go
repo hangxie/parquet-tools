@@ -150,6 +150,17 @@ func TestCmd(t *testing.T) {
 				goldenSchema: "../../testdata/golden/retype-schema-column-paths.json",
 				goldenData:   "../../testdata/golden/cat-good-json.json",
 			},
+			// Sibling columns shoe_brand and Shoe_brand share one Go name; up to v1.58.4 opening the file panicked.
+			"case-colliding-columns": {
+				cmd: Cmd{
+					ReadOption:   rOpt,
+					ReadPageSize: 100,
+					Source:       "../../testdata/case-colliding-columns.parquet",
+					URI:          resultFile,
+				},
+				goldenSchema: "../../testdata/golden/schema-case-colliding-columns-json.json",
+				goldenData:   "../../testdata/golden/cat-case-colliding-columns.json",
+			},
 			"variant-to-string": {
 				cmd: Cmd{
 					VariantToString: true,

@@ -214,6 +214,11 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, URI: "swapped-column-paths.parquet"},
 			golden: "meta-corrupt-column-path-raw.json",
 		},
+		// Sibling columns shoe_brand and Shoe_brand share one Go name.
+		"case-colliding-columns": {
+			cmd:    Cmd{ReadOption: rOpt, URI: "case-colliding-columns.parquet"},
+			golden: "meta-case-colliding-columns-raw.json",
+		},
 		"raw": {
 			cmd:    Cmd{ReadOption: rOpt, URI: "good.parquet"},
 			golden: "meta-good-raw.json",
