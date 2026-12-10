@@ -164,9 +164,6 @@ func (n goStructNode) String() (string, error) {
 	switch {
 	case isVariant:
 		typeStr = "any"
-		if typePrefix == "*" {
-			typePrefix = ""
-		}
 	case n.isList():
 		typeStr, err = n.asList()
 	case n.isMap():

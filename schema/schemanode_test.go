@@ -2050,7 +2050,7 @@ func TestGoStructMiscEdgeCases(t *testing.T) {
 		require.Equal(t, "", snakeToCamel(""))
 	})
 
-	t.Run("String OPTIONAL VARIANT clears pointer prefix", func(t *testing.T) {
+	t.Run("String OPTIONAL VARIANT keeps pointer prefix", func(t *testing.T) {
 		optionalRT := parquet.FieldRepetitionType_OPTIONAL
 		node := goStructNode{SchemaNode: SchemaNode{
 			SchemaElement: parquet.SchemaElement{
@@ -2062,7 +2062,7 @@ func TestGoStructMiscEdgeCases(t *testing.T) {
 		}}
 		result, err := node.String()
 		require.NoError(t, err)
-		require.Equal(t, "any", result) // typePrefix would have been "*" but cleared
+		require.Equal(t, "*any", result)
 	})
 
 	t.Run("getStructTags MAP with LIST key", func(t *testing.T) {
