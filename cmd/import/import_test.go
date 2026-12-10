@@ -1388,6 +1388,30 @@ func TestImportInvalidJSONSchema(t *testing.T) {
 	}
 }
 
+// Up to v1.58.4, rows that were all too long panicked, and rows that were all too short failed only at the end.
+func TestCmdCSVFieldCount(t *testing.T) {
+	schema := "name=A, type=INT32\nname=B, type=BYTE_ARRAY, convertedtype=UTF8"
+	testCases := map[string]struct {
+		source string
+		errMsg string
+	}{
+		"every-row-short": {source: "1\n2\n", errMsg: "CSV row field count: got 1, want 2"},
+		"every-row-long":  {source: "1,a,x\n2,b,y\n", errMsg: "CSV row field count: got 3, want 2"},
+		// The CSV reader holds every row to the first row's count.
+		"later-row-differs": {source: "1,a\n2\n", errMsg: "record on line 2: wrong number of fields"},
+	}
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			schemaPath, sourcePath := filepath.Join(dir, "schema"), filepath.Join(dir, "source.csv")
+			require.NoError(t, os.WriteFile(schemaPath, []byte(schema), 0o600))
+			require.NoError(t, os.WriteFile(sourcePath, []byte(tc.source), 0o600))
+			cmd := Cmd{Format: "csv", Schema: schemaPath, Source: sourcePath, URI: filepath.Join(dir, "output.parquet")}
+			require.ErrorContains(t, cmd.Run(context.Background()), tc.errMsg)
+		})
+	}
+}
+
 func TestCmdFailureLeavesNoReadableOutput(t *testing.T) {
 	wOpt := pio.WriteOption{CompressionCodec: "SNAPPY", PageSize: 1024 * 1024, RowGroupSize: 128 * 1024 * 1024}
 	testCases := map[string]struct {
