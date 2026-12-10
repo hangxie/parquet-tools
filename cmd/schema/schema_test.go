@@ -124,6 +124,11 @@ func TestCmd(t *testing.T) {
 			cmd:    schema.Cmd{ReadOption: rOpt, Format: "go", URI: "case-colliding-columns.parquet"},
 			golden: "schema-case-colliding-columns-go.txt",
 		},
+		// An OPTIONAL VARIANT is a pointer, also as a LIST element or MAP value.
+		"variant-layouts-go": {
+			cmd:    schema.Cmd{ReadOption: rOpt, Format: "go", URI: "variant-layouts.parquet"},
+			golden: "schema-variant-layouts-go.txt",
+		},
 		"go-list-map-layout": {
 			cmd:    schema.Cmd{ReadOption: rOpt, Format: "go", URI: "list-map-layout.parquet"},
 			golden: "schema-list-map-layout-go.txt",

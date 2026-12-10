@@ -1109,7 +1109,7 @@ Physically, a `VARIANT` field must be a group (struct) containing two required b
 
 **Go Structs:**
 
-`parquet-tools` generates `any` for `VARIANT` columns, allowing seamless decoding of the semi-structured data:
+`parquet-tools` generates `any` for `VARIANT` columns, or `*any` for an OPTIONAL one, allowing seamless decoding of the semi-structured data:
 
 ```go
 type MyRecord struct {
@@ -1855,7 +1855,7 @@ A group shows as `type=LIST` or `type=MAP` when either its converted type or its
 
 **VARIANT Logical Type:**
 
-The `VARIANT` logical type is generated as `any` in the Go struct format. You can also define your own struct to have more control over compression and encoding. See [Variant Data Type Support](#variant-data-type-support) for more details.
+The `VARIANT` logical type is generated as `any` in the Go struct format, or `*any` when OPTIONAL, which tells an absent value from a `null` one and keeps a LIST element or MAP value OPTIONAL. Up to v1.58.4, an OPTIONAL `VARIANT` was generated as `any`, so a struct with such a LIST element or MAP value could not read the file it came from. You can also define your own struct to have more control over compression and encoding. See [Variant Data Type Support](#variant-data-type-support) for more details.
 
 **Encoding Tag:**
 

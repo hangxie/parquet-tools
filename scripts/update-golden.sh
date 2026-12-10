@@ -224,6 +224,9 @@ $PT schema --format json "$TESTDATA_DIR/case-colliding-columns.parquet" | format
 # schema-case-colliding-columns-go.txt
 $PT schema --format go "$TESTDATA_DIR/case-colliding-columns.parquet" > "$GOLDEN_DIR/schema-case-colliding-columns-go.txt"
 
+# schema-variant-layouts-go.txt
+$PT schema --format go "$TESTDATA_DIR/variant-layouts.parquet" > "$GOLDEN_DIR/schema-variant-layouts-go.txt"
+
 # schema-all-types-go.txt
 $PT schema --format go "$TESTDATA_DIR/all-types.parquet" > "$GOLDEN_DIR/schema-all-types-go.txt"
 

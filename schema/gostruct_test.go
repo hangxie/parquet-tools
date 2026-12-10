@@ -384,3 +384,20 @@ func TestGoStructMapKeyShapes(t *testing.T) {
 		})
 	}
 }
+
+func TestGoStructVariant(t *testing.T) {
+	pr, err := pio.NewParquetFileReader(t.Context(), "../testdata/variant-layouts.parquet", pio.ReadOption{})
+	require.NoError(t, err)
+	defer func() { _ = pr.PFile.Close() }()
+	root, err := NewSchemaTree(t.Context(), pr, SchemaOption{})
+	require.NoError(t, err)
+	src, err := goStructNode{SchemaNode: *root}.String()
+	require.NoError(t, err)
+	_, err = types.Eval(token.NewFileSet(), nil, token.NoPos, src)
+	require.NoError(t, err)
+
+	// A pointer tells an absent VARIANT from a present null, and marks a LIST element or MAP value OPTIONAL.
+	for _, want := range []string{"Optional *any ", "V *any ", "List *[]*any ", "Map *map[string]*any "} {
+		require.Contains(t, src, want)
+	}
+}
