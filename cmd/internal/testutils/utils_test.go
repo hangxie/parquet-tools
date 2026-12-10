@@ -3,6 +3,7 @@ package testutils
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"runtime"
 	"slices"
@@ -127,6 +128,37 @@ func TestChunkPathMismatches(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			if got := ChunkPathMismatches(t, "../../../testdata/"+name); !slices.Equal(got, want) {
 				t.Fatalf("ChunkPathMismatches() = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestTimeAnnotations(t *testing.T) {
+	testCases := map[string]map[string]string{
+		"good.parquet": {},
+		"legacy-time-types.parquet": {
+			"timestamp_millis": "TIMESTAMP_MILLIS / none",
+			"timestamp_micros": "TIMESTAMP_MICROS / none",
+			"time_millis":      "TIME_MILLIS / none",
+			"time_micros":      "TIME_MICROS / none",
+		},
+		"all-types.parquet": {
+			"TimeMillis":       "TIME_MILLIS / TIME(MILLIS, local)",
+			"TimeMillis2":      "TIME_MILLIS / TIME(MILLIS, UTC)",
+			"TimeMicros":       "TIME_MICROS / TIME(MICROS, local)",
+			"TimeMicros2":      "TIME_MICROS / TIME(MICROS, local)",
+			"TimeNanos2":       "none / TIME(NANOS, local)",
+			"TimestampMillis":  "TIMESTAMP_MILLIS / TIMESTAMP(MILLIS, local)",
+			"TimestampMillis2": "TIMESTAMP_MILLIS / TIMESTAMP(MILLIS, UTC)",
+			"TimestampMicros":  "TIMESTAMP_MICROS / TIMESTAMP(MICROS, local)",
+			"TimestampMicros2": "TIMESTAMP_MICROS / TIMESTAMP(MICROS, local)",
+			"TimestampNanos2":  "none / TIMESTAMP(NANOS, local)",
+		},
+	}
+	for name, want := range testCases {
+		t.Run(name, func(t *testing.T) {
+			if got := TimeAnnotations(t, "../../../testdata/"+name); !maps.Equal(got, want) {
+				t.Fatalf("TimeAnnotations() = %q, want %q", got, want)
 			}
 		})
 	}

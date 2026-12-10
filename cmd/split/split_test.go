@@ -243,10 +243,11 @@ func TestCmd(t *testing.T) {
 		}
 	})
 
-	// Up to v1.58.4, opening case-colliding-columns.parquet panicked, and variant-layouts.parquet failed
-	// to read its LIST and MAP of VARIANT and to write its OPTIONAL VARIANT.
+	// Up to v1.58.4, opening case-colliding-columns.parquet panicked, variant-layouts.parquet failed
+	// to read its LIST and MAP of VARIANT and to write its OPTIONAL VARIANT, and legacy-time-types.parquet
+	// was written with local times. The last gains logical types, so its schema differs.
 	t.Run("read-back", func(t *testing.T) {
-		for _, source := range []string{"case-colliding-columns.parquet", "variant-layouts.parquet"} {
+		for source, sameSchema := range map[string]bool{"case-colliding-columns.parquet": true, "variant-layouts.parquet": true, "legacy-time-types.parquet": false} {
 			t.Run(source, func(t *testing.T) {
 				tempDir := t.TempDir()
 				splitCmd := Cmd{
@@ -264,11 +265,16 @@ func TestCmd(t *testing.T) {
 				catCmd := cat.Cmd{ReadOption: pio.ReadOption{}, ReadPageSize: 1000, SampleRatio: 1.0, Format: "jsonl", URI: splitCmd.URI}
 				expected := testutils.CommandStdout(t, catCmd)
 				require.Len(t, files, strings.Count(expected, "\n"))
+				wantTimes := testutils.TimeAnnotations(t, splitCmd.URI)
+				if source == "legacy-time-types.parquet" {
+					wantTimes = testutils.LegacyTimeTypesWritten
+				}
 				var rows string
 				for _, file := range files {
 					catCmd.URI = filepath.Join(tempDir, file.Name())
 					rows += testutils.CommandStdout(t, catCmd)
-					require.True(t, testutils.HasSameSchema(splitCmd.URI, catCmd.URI))
+					require.Equal(t, sameSchema, testutils.HasSameSchema(splitCmd.URI, catCmd.URI))
+					require.Equal(t, wantTimes, testutils.TimeAnnotations(t, catCmd.URI))
 				}
 				require.Equal(t, expected, rows)
 			})

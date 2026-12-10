@@ -161,6 +161,17 @@ func TestCmd(t *testing.T) {
 				goldenSchema: "../../testdata/golden/schema-case-colliding-columns-json.json",
 				goldenData:   "../../testdata/golden/cat-case-colliding-columns.json",
 			},
+			// Times annotated by converted type alone gain a UTC-adjusted logical type; up to v1.58.4 a local one.
+			"legacy-time-types": {
+				cmd: Cmd{
+					ReadOption:   rOpt,
+					ReadPageSize: 100,
+					Source:       "../../testdata/legacy-time-types.parquet",
+					URI:          resultFile,
+				},
+				goldenSchema: "../../testdata/golden/retype-schema-legacy-time-types.json",
+				goldenData:   "../../testdata/golden/cat-legacy-time-types.json",
+			},
 			"variant-to-string": {
 				cmd: Cmd{
 					VariantToString: true,
