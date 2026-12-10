@@ -80,11 +80,11 @@ func TestCmd(t *testing.T) {
 			},
 			"csv-source": {
 				Cmd{WriteOption: wOpt, Source: "../../testdata/json.source", Format: "csv", Schema: "../../testdata/csv.schema", SkipHeader: false, URI: filepath.Join(tempDir, "dummy")},
-				`parse BOOLEAN "["`,
+				`CSV row field count: got 1, want 39`,
 			},
 			"csv-malformed": {
 				Cmd{WriteOption: wOpt, Source: "../../testdata/csv-malformed.source", Format: "csv", Schema: "../../testdata/csv.schema", SkipHeader: false, URI: filepath.Join(tempDir, "dummy")},
-				`parse BOOLEAN "valid"`,
+				`CSV row field count: got 2, want 39`,
 			},
 			"csv-target": {
 				Cmd{WriteOption: wOpt, Source: "../../testdata/csv.source", Format: "csv", Schema: "../../testdata/csv.schema", SkipHeader: false, URI: "s3://target"},
@@ -334,8 +334,8 @@ func TestCmdJSONDuplicateProperties(t *testing.T) {
 		errMsg string
 	}{
 		"initial-upper":      {row: `{"Name":"a","Group":{"Id":1}}`, want: `[{"name":"a","group":{"id":1}}]`},
-		"top-level-clash":    {row: `{"name":"a","Name":"b"}`, errMsg: `JSON properties "Name" and "name" both map to field root.name`},
-		"nested-level-clash": {row: `{"name":"a","group":{"id":1,"Id":2}}`, errMsg: `JSON properties "Id" and "id" both map to field root.group.id`},
+		"top-level-clash":    {row: `{"name":"a","Name":"b"}`, errMsg: `JSON properties "Name" and "name" both map to field name`},
+		"nested-level-clash": {row: `{"name":"a","group":{"id":1,"Id":2}}`, errMsg: `JSON properties "Id" and "id" both map to field group.id`},
 	}
 	for name, tc := range testCases {
 		for _, format := range []string{"json", "jsonl"} {
@@ -1396,7 +1396,7 @@ func TestCmdFailureLeavesNoReadableOutput(t *testing.T) {
 		source string
 		errMsg string
 	}{
-		"csv-bad-row":      {"csv", "csv.schema", "csv-malformed.source", `parse BOOLEAN "valid"`},
+		"csv-bad-row":      {"csv", "csv.schema", "csv-malformed.source", `CSV row field count: got 2, want 39`},
 		"json-write-stop":  {"json", "json.schema", "json.bad-source", "failed to end write"},
 		"jsonl-write-stop": {"jsonl", "json.schema", "jsonl.source", "failed to end write"},
 		"jsonl-bad-line":   {"jsonl", "jsonl.schema", "csv.source", "invalid JSON string"},

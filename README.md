@@ -849,7 +849,7 @@ Parquet itself sets no such limits, so a valid file with very large pages or val
 
 ```bash
 $ parquet-tools cat --format jsonl testdata/delta-byte-array-bomb.parquet
-parquet-tools: error: failed to cat: read by number: fetch column data: read rows: read page: read data page body: read data page values: byte array of 524288 bytes exceeds remaining batch budget of 262144 bytes under the 268435456-byte limit (see --max-decoded-batch-bytes)
+parquet-tools: error: failed to cat: read by number: fetch column data: reader cursor is invalid; reset required: column value: read rows: read page: read data page body: read data page values: byte array of 524288 bytes exceeds remaining batch budget of 262144 bytes under the 268435456-byte limit (see --max-decoded-batch-bytes)
 ```
 
 Each flag takes a byte count, `0` for the default, or `-1` to disable the limit, which is unsafe for files you do not trust. Write `-1` with an equals sign so it is not taken for a flag:
@@ -1396,7 +1396,7 @@ With the default `--value-mode interpreted`, values in CSV and JSON/JSONL are ex
 > [!NOTE]
 > For `VARIANT` type, see [Variant Data Type Support](#variant-data-type-support) for more details on the required structure.
 
-A `TIMESTAMP` column with `isAdjustedToUTC=false` holds local wall-clock time. `cat`, `meta`, and `inspect` print it without a zone, such as `2024-01-15T10:30:00.123`, and `import` accepts that form. An offset or `Z` in the input is dropped, keeping the wall-clock fields: `2024-01-15T10:30:00-07:00` is stored as `2024-01-15T10:30:00.000`. A UTC-adjusted column converts the same input to `2024-01-15T17:30:00.000Z` and requires a zone. Up to v1.58.3, local timestamps printed with a trailing `Z`, `import` converted an offset to UTC before storing it, and input without a zone failed. MILLIS and MICROS values outside 1678 through 2262 also printed as wrapped dates.
+A `TIMESTAMP` column with `isAdjustedToUTC=false` holds local wall-clock time. `cat`, `meta`, and `inspect` print it without a zone, such as `2024-01-15T10:30:00.123`, and `import` accepts that form. An offset or `Z` in the input is dropped, keeping the wall-clock fields: `2024-01-15T10:30:00-07:00` is stored as `2024-01-15T10:30:00.000`. A UTC-adjusted column converts the same input to `2024-01-15T17:30:00.000Z`, and takes input without a zone as UTC. Up to v1.58.3, local timestamps printed with a trailing `Z`, `import` converted an offset to UTC before storing it, and input without a zone failed. MILLIS and MICROS values outside 1678 through 2262 also printed as wrapped dates. v1.58.4 still rejected input without a zone for a UTC-adjusted column.
 
 `import` accepts timestamp text for years `0000` through `9999` only. MILLIS and MICROS columns can hold dates outside that range, and `cat` prints them, but to import one, give the tick count in the column's unit instead, such as `"253402300800000"` for `10000-01-01T00:00:00.000Z` in a MILLIS column.
 

@@ -153,7 +153,7 @@ func TestInspect(t *testing.T) {
 		},
 		"column-chunk/encrypted-columns-no-key": {
 			cmd:    Cmd{ReadOption: pio.ReadOption{FooterKey: encFooterKey}, URI: "encrypted-columns.parquet", RowGroup: new(0), ColumnChunk: new(4)},
-			errMsg: "decryption key required for column schema.float_field",
+			errMsg: "decryption key required for column float_field",
 		},
 		"column-chunk/dict-page-col-0": {
 			cmd:    Cmd{ReadOption: rOpt, URI: "dict-page.parquet", RowGroup: new(0), ColumnChunk: new(0)},
