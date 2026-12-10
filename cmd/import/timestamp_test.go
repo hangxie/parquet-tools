@@ -68,10 +68,16 @@ func TestCmdTimestampWallClock(t *testing.T) {
 			utc:   "2023-07-01T00:00:00.123Z",
 			want:  `[{"Local":"2023-07-01T00:00:00.123","Utc":"2023-07-01T00:00:00.123Z"}]`,
 		},
+		// A UTC-adjusted column takes input without a zone as UTC.
 		"no-zone-utc": {
-			local:  "2023-07-01T00:00:00",
-			utc:    "2023-07-01T00:00:00",
-			errMsg: `parse TIMESTAMP_MILLIS "2023-07-01T00:00:00"`,
+			local: "2023-07-01T00:00:00",
+			utc:   "2023-07-01T00:00:00",
+			want:  `[{"Local":"2023-07-01T00:00:00.000","Utc":"2023-07-01T00:00:00.000Z"}]`,
+		},
+		"not-rfc3339": {
+			local:  "2023-07-01 00:00:00",
+			utc:    "2023-07-01 00:00:00",
+			errMsg: `parse TIMESTAMP_MILLIS "2023-07-01 00:00:00"`,
 		},
 	}
 	for name, tc := range testCases {
