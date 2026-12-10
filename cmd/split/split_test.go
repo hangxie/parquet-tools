@@ -241,6 +241,33 @@ func TestCmd(t *testing.T) {
 			})
 		}
 	})
+
+	// Sibling columns shoe_brand and Shoe_brand share one Go name; up to v1.58.4 opening the file panicked.
+	t.Run("case-colliding-columns", func(t *testing.T) {
+		tempDir := t.TempDir()
+		splitCmd := Cmd{
+			ReadOption:   pio.ReadOption{},
+			ReadPageSize: 1000,
+			URI:          "../../testdata/case-colliding-columns.parquet",
+			RecordCount:  1,
+			NameFormat:   filepath.Join(tempDir, "ut-%d.parquet"),
+		}
+		require.NoError(t, splitCmd.Run(context.Background()))
+
+		files, err := os.ReadDir(tempDir)
+		require.NoError(t, err)
+		require.Len(t, files, 3)
+
+		catCmd := cat.Cmd{ReadOption: pio.ReadOption{}, ReadPageSize: 1000, SampleRatio: 1.0, Format: "jsonl", URI: splitCmd.URI}
+		expected := testutils.CommandStdout(t, catCmd)
+		var rows string
+		for _, file := range files {
+			catCmd.URI = filepath.Join(tempDir, file.Name())
+			rows += testutils.CommandStdout(t, catCmd)
+			require.True(t, testutils.HasSameSchema(splitCmd.URI, catCmd.URI))
+		}
+		require.Equal(t, expected, rows)
+	})
 }
 
 var (

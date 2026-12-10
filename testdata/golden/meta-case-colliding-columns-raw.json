@@ -1,0 +1,88 @@
+{
+  "Version": 1,
+  "NumRows": 3,
+  "NumRowGroups": 1,
+  "CreatedBy": "github.com/hangxie/parquet-go/v3",
+  "ColumnOrders": [
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER"
+  ],
+  "RowGroups": [
+    {
+      "NumRows": 3,
+      "TotalByteSize": 330,
+      "Columns": [
+        {
+          "PathInSchema": [
+            "shoe_brand"
+          ],
+          "Type": "BYTE_ARRAY",
+          "TypeLength": 0,
+          "RepetitionType": "REQUIRED",
+          "ConvertedType": "convertedtype=UTF8",
+          "LogicalType": "logicaltype=STRING",
+          "Scale": 0,
+          "Precision": 0,
+          "FieldID": 0,
+          "Encodings": [
+            "PLAIN",
+            "RLE"
+          ],
+          "CompressedSize": 156,
+          "UncompressedSize": 150,
+          "NumValues": 3,
+          "NullCount": 0,
+          "MaxValue": "steph_curry",
+          "MinValue": "fila",
+          "IsMaxValueExact": true,
+          "IsMinValueExact": true,
+          "FileOffset": 4,
+          "DataPageOffset": 4,
+          "OffsetIndexOffset": 488,
+          "OffsetIndexLength": 31,
+          "ColumnIndexOffset": 346,
+          "ColumnIndexLength": 61,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 19
+          },
+          "CompressionCodec": "SNAPPY"
+        },
+        {
+          "PathInSchema": [
+            "Shoe_brand"
+          ],
+          "Type": "BYTE_ARRAY",
+          "TypeLength": 0,
+          "RepetitionType": "REQUIRED",
+          "ConvertedType": "convertedtype=UTF8",
+          "LogicalType": "logicaltype=STRING",
+          "Scale": 0,
+          "Precision": 0,
+          "FieldID": 0,
+          "Encodings": [
+            "PLAIN",
+            "RLE"
+          ],
+          "CompressedSize": 186,
+          "UncompressedSize": 180,
+          "NumValues": 3,
+          "NullCount": 0,
+          "MaxValue": "grant_hill_2",
+          "MinValue": "air_griffey",
+          "IsMaxValueExact": true,
+          "IsMinValueExact": true,
+          "FileOffset": 160,
+          "DataPageOffset": 160,
+          "OffsetIndexOffset": 519,
+          "OffsetIndexLength": 34,
+          "ColumnIndexOffset": 407,
+          "ColumnIndexLength": 81,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 29
+          },
+          "CompressionCodec": "SNAPPY"
+        }
+      ]
+    }
+  ]
+}

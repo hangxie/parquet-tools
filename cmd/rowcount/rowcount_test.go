@@ -50,6 +50,17 @@ func TestCmd(t *testing.T) {
 		})
 		require.Equal(t, "3\n", stdout)
 	})
+
+	// Up to v1.58.4, opening a file whose sibling columns differ only in case panicked.
+	t.Run("case-colliding-columns", func(t *testing.T) {
+		cmd := &Cmd{}
+		cmd.URI = "../../testdata/case-colliding-columns.parquet"
+
+		stdout, _ := testutils.CaptureStdoutStderr(func() {
+			require.Nil(t, cmd.Run(context.Background()))
+		})
+		require.Equal(t, "3\n", stdout)
+	})
 }
 
 func TestCmdInvalidFooter(t *testing.T) {

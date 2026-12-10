@@ -195,6 +195,9 @@ $PT cat --format json "$TESTDATA_DIR/non-finite.parquet" | format_json > "$GOLDE
 # cat-non-finite.jsonl
 $PT cat --format jsonl "$TESTDATA_DIR/non-finite.parquet" | format_jsonl > "$GOLDEN_DIR/cat-non-finite.jsonl"
 
+# cat-case-colliding-columns.json (also what split, merge, transcode and retype must write from it)
+$PT cat --format json "$TESTDATA_DIR/case-colliding-columns.parquet" | format_json > "$GOLDEN_DIR/cat-case-colliding-columns.json"
+
 # cat-zero-column.json
 $PT cat --format json --skip 1 "$TESTDATA_DIR/zero-column.parquet" | format_json > "$GOLDEN_DIR/cat-zero-column.json"
 
@@ -211,6 +214,12 @@ $PT schema --format raw "$TESTDATA_DIR/all-types.parquet" | format_json > "$GOLD
 
 # schema-all-types-json.json
 $PT schema --format json "$TESTDATA_DIR/all-types.parquet" | format_json > "$GOLDEN_DIR/schema-all-types-json.json"
+
+# schema-case-colliding-columns-json.json
+$PT schema --format json "$TESTDATA_DIR/case-colliding-columns.parquet" | format_json > "$GOLDEN_DIR/schema-case-colliding-columns-json.json"
+
+# schema-case-colliding-columns-go.txt
+$PT schema --format go "$TESTDATA_DIR/case-colliding-columns.parquet" > "$GOLDEN_DIR/schema-case-colliding-columns-go.txt"
 
 # schema-all-types-go.txt
 $PT schema --format go "$TESTDATA_DIR/all-types.parquet" > "$GOLDEN_DIR/schema-all-types-go.txt"
@@ -330,6 +339,9 @@ $PT meta "$TESTDATA_DIR/all-types.parquet" | format_json > "$GOLDEN_DIR/meta-all
 
 # meta-corrupt-column-path-raw.json (swapped-column-paths.parquet shares it)
 $PT meta "$TESTDATA_DIR/corrupt-column-path.parquet" | format_json > "$GOLDEN_DIR/meta-corrupt-column-path-raw.json"
+
+# meta-case-colliding-columns-raw.json
+$PT meta "$TESTDATA_DIR/case-colliding-columns.parquet" | format_json > "$GOLDEN_DIR/meta-case-colliding-columns-raw.json"
 
 # meta-geospatial-raw.json
 $PT meta "$TESTDATA_DIR/geospatial.parquet" | format_json > "$GOLDEN_DIR/meta-geospatial-raw.json"
