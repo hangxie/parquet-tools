@@ -127,6 +127,67 @@ func ChunkPathMismatches(t *testing.T, fileName string) []string {
 	return mismatches
 }
 
+// TimeAnnotations describes every TIME or TIMESTAMP column by name as "<converted type> / <logical type>",
+// with "none" for a missing one, so a test pins the unit and UTC adjustment a writer gave each column.
+func TimeAnnotations(t *testing.T, fileName string) map[string]string {
+	t.Helper()
+
+	annotations := map[string]string{}
+	for _, element := range openAsStored(t, fileName).Footer.Schema {
+		converted := "none"
+		if element.IsSetConvertedType() {
+			switch ct := element.GetConvertedType(); ct {
+			case parquet.ConvertedType_TIME_MILLIS, parquet.ConvertedType_TIME_MICROS,
+				parquet.ConvertedType_TIMESTAMP_MILLIS, parquet.ConvertedType_TIMESTAMP_MICROS:
+				converted = ct.String()
+			}
+		}
+		logical := "none"
+		if lt := element.GetLogicalType(); lt != nil {
+			switch {
+			case lt.IsSetTIME():
+				logical = fmt.Sprintf("TIME(%s, %s)", timeUnitName(lt.TIME.Unit), utcName(lt.TIME.IsAdjustedToUTC))
+			case lt.IsSetTIMESTAMP():
+				logical = fmt.Sprintf("TIMESTAMP(%s, %s)", timeUnitName(lt.TIMESTAMP.Unit), utcName(lt.TIMESTAMP.IsAdjustedToUTC))
+			}
+		}
+		if converted != "none" || logical != "none" {
+			annotations[element.GetName()] = converted + " / " + logical
+		}
+	}
+	return annotations
+}
+
+// LegacyTimeTypesWritten is TimeAnnotations of legacy-time-types.parquet once a command rewrites it:
+// each converted type beside a UTC-adjusted logical type of its unit.
+var LegacyTimeTypesWritten = map[string]string{
+	"timestamp_millis": "TIMESTAMP_MILLIS / TIMESTAMP(MILLIS, UTC)",
+	"timestamp_micros": "TIMESTAMP_MICROS / TIMESTAMP(MICROS, UTC)",
+	"time_millis":      "TIME_MILLIS / TIME(MILLIS, UTC)",
+	"time_micros":      "TIME_MICROS / TIME(MICROS, UTC)",
+}
+
+func timeUnitName(unit *parquet.TimeUnit) string {
+	switch {
+	case unit == nil:
+		return "no unit"
+	case unit.IsSetMILLIS():
+		return "MILLIS"
+	case unit.IsSetMICROS():
+		return "MICROS"
+	case unit.IsSetNANOS():
+		return "NANOS"
+	}
+	return "unknown unit"
+}
+
+func utcName(adjusted bool) string {
+	if adjusted {
+		return "UTC"
+	}
+	return "local"
+}
+
 // schemaLeafPaths lists the path of every leaf in a flattened schema, in order.
 func schemaLeafPaths(schema []*parquet.SchemaElement) [][]string {
 	var paths [][]string

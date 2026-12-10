@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"reflect"
 
 	"github.com/apache/thrift/lib/go/thrift"
 	"github.com/hangxie/parquet-go/v3/parquet"
@@ -22,10 +23,25 @@ type Shoe struct {
 	ShoeName  string `parquet:"name=shoe_name, type=BYTE_ARRAY, convertedtype=UTF8"`
 }
 
-var shoes = []Shoe{
-	{"nike", "air_griffey"},
-	{"fila", "grant_hill_2"},
-	{"steph_curry", "curry7"},
+var shoes = []any{
+	Shoe{"nike", "air_griffey"},
+	Shoe{"fila", "grant_hill_2"},
+	Shoe{"steph_curry", "curry7"},
+}
+
+// LegacyTimes holds times as writers before the logical type annotated them, by converted type alone.
+type LegacyTimes struct {
+	TimestampMillis int64 `parquet:"name=timestamp_millis, type=INT64, convertedtype=TIMESTAMP_MILLIS"`
+	TimestampMicros int64 `parquet:"name=timestamp_micros, type=INT64, convertedtype=TIMESTAMP_MICROS"`
+	TimeMillis      int32 `parquet:"name=time_millis, type=INT32, convertedtype=TIME_MILLIS"`
+	TimeMicros      int64 `parquet:"name=time_micros, type=INT64, convertedtype=TIME_MICROS"`
+}
+
+var legacyTimes = []any{
+	// 2024-01-15T10:30:00.123456Z and 10:30:00.123456
+	LegacyTimes{1705314600123, 1705314600123456, 37800123, 37800123456},
+	// 1969-12-31T23:59:59.999999Z and 23:59:59.999999
+	LegacyTimes{-1, -1, 86399999, 86399999999},
 }
 
 func main() {
@@ -34,6 +50,7 @@ func main() {
 	fixtures := []struct {
 		name           string
 		magic          string
+		rows           []any // shoes when nil
 		rowGroupPerRow bool
 		footerLen      uint32 // stored in place of the real footer length when set
 		patch          func(*parquet.FileMetaData)
@@ -63,6 +80,12 @@ func main() {
 				rg.Columns[1].MetaData.PathInSchema = []string{"Shoe_brand"}
 			}
 		}},
+		// The legacy converted types stand for UTC-adjusted values, so dropping the logical type keeps their meaning.
+		{name: "legacy-time-types.parquet", magic: "PAR1", rows: legacyTimes, patch: func(md *parquet.FileMetaData) {
+			for _, se := range md.Schema {
+				se.LogicalType = nil
+			}
+		}},
 		{name: "footer-length-past-eof.parquet", magic: "PAR1", footerLen: pastEOF, patch: func(*parquet.FileMetaData) {}},
 		{name: "page-index-past-eof.parquet", magic: "PAR1", patch: func(md *parquet.FileMetaData) {
 			column := md.RowGroups[0].Columns[0]
@@ -72,7 +95,10 @@ func main() {
 	}
 
 	for _, f := range fixtures {
-		if err := writeBase(f.name, f.rowGroupPerRow); err != nil {
+		if f.rows == nil {
+			f.rows = shoes
+		}
+		if err := writeBase(f.name, f.rows, f.rowGroupPerRow); err != nil {
 			log.Fatalln("write error:", err)
 		}
 		if err := patchFooter(f.name, f.magic, f.footerLen, f.patch); err != nil {
@@ -82,22 +108,22 @@ func main() {
 	}
 }
 
-func writeBase(path string, rowGroupPerRow bool) error {
+func writeBase(path string, rows []any, rowGroupPerRow bool) error {
 	fw, err := local.NewLocalFileWriter(path)
 	if err != nil {
 		return err
 	}
 	pw, err := writer.NewParquetWriterWithContext(
 		context.Background(),
-		fw, new(Shoe),
+		fw, reflect.New(reflect.TypeOf(rows[0])).Interface(),
 		writer.WithCompressionCodec(parquet.CompressionCodec_SNAPPY),
 	)
 	if err != nil {
 		_ = fw.Close()
 		return err
 	}
-	for _, s := range shoes {
-		if err := pw.WriteWithContext(context.Background(), s); err != nil {
+	for _, row := range rows {
+		if err := pw.WriteWithContext(context.Background(), row); err != nil {
 			return err
 		}
 		if rowGroupPerRow {

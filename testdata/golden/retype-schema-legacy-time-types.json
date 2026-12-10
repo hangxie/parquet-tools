@@ -1,0 +1,17 @@
+{
+  "Tag": "name=parquet_go_root, inname=Parquet_go_root",
+  "Fields": [
+    {
+      "Tag": "name=timestamp_millis, inname=Timestamp_millis, type=INT64, convertedtype=TIMESTAMP_MILLIS, logicaltype=TIMESTAMP, logicaltype.isadjustedtoutc=true, logicaltype.unit=MILLIS, encoding=PLAIN, compression=SNAPPY"
+    },
+    {
+      "Tag": "name=timestamp_micros, inname=Timestamp_micros, type=INT64, convertedtype=TIMESTAMP_MICROS, logicaltype=TIMESTAMP, logicaltype.isadjustedtoutc=true, logicaltype.unit=MICROS, encoding=PLAIN, compression=SNAPPY"
+    },
+    {
+      "Tag": "name=time_millis, inname=Time_millis, type=INT32, convertedtype=TIME_MILLIS, logicaltype=TIME, logicaltype.isadjustedtoutc=true, logicaltype.unit=MILLIS, encoding=PLAIN, compression=SNAPPY"
+    },
+    {
+      "Tag": "name=time_micros, inname=Time_micros, type=INT64, convertedtype=TIME_MICROS, logicaltype=TIME, logicaltype.isadjustedtoutc=true, logicaltype.unit=MICROS, encoding=PLAIN, compression=SNAPPY"
+    }
+  ]
+}

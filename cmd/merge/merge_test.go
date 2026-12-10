@@ -157,11 +157,12 @@ func TestCmd(t *testing.T) {
 		}
 	})
 
-	// Up to v1.58.4, opening case-colliding-columns.parquet panicked, and variant-layouts.parquet failed
-	// to read its LIST and MAP of VARIANT and to write its OPTIONAL VARIANT.
+	// Up to v1.58.4, opening case-colliding-columns.parquet panicked, variant-layouts.parquet failed
+	// to read its LIST and MAP of VARIANT and to write its OPTIONAL VARIANT, and legacy-time-types.parquet
+	// was written with local times. The last gains logical types, so its schema differs.
 	t.Run("read-back", func(t *testing.T) {
 		rOpt := pio.ReadOption{}
-		for _, name := range []string{"case-colliding-columns.parquet", "variant-layouts.parquet"} {
+		for name, sameSchema := range map[string]bool{"case-colliding-columns.parquet": true, "variant-layouts.parquet": true, "legacy-time-types.parquet": false} {
 			t.Run(name, func(t *testing.T) {
 				source := filepath.Join("../../testdata", name)
 				cmd := Cmd{ReadOption: rOpt, ReadPageSize: 10, Source: []string{source, source}, URI: filepath.Join(t.TempDir(), name)}
@@ -171,7 +172,12 @@ func TestCmd(t *testing.T) {
 				expected := testutils.CommandStdout(t, catCmd)
 				catCmd.URI = cmd.URI
 				require.Equal(t, expected+expected, testutils.CommandStdout(t, catCmd))
-				require.True(t, testutils.HasSameSchema(source, cmd.URI))
+				require.Equal(t, sameSchema, testutils.HasSameSchema(source, cmd.URI))
+				wantTimes := testutils.TimeAnnotations(t, source)
+				if name == "legacy-time-types.parquet" {
+					wantTimes = testutils.LegacyTimeTypesWritten
+				}
+				require.Equal(t, wantTimes, testutils.TimeAnnotations(t, cmd.URI))
 			})
 		}
 	})

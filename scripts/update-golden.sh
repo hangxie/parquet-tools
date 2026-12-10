@@ -201,6 +201,9 @@ $PT cat --format json "$TESTDATA_DIR/case-colliding-columns.parquet" | format_js
 # cat-variant-layouts.json (also what split, merge, transcode and import must write from it)
 $PT cat --format json "$TESTDATA_DIR/variant-layouts.parquet" | format_json > "$GOLDEN_DIR/cat-variant-layouts.json"
 
+# cat-legacy-time-types.json (also what split, merge, transcode and retype must write from it)
+$PT cat --format json "$TESTDATA_DIR/legacy-time-types.parquet" | format_json > "$GOLDEN_DIR/cat-legacy-time-types.json"
+
 # cat-zero-column.json
 $PT cat --format json --skip 1 "$TESTDATA_DIR/zero-column.parquet" | format_json > "$GOLDEN_DIR/cat-zero-column.json"
 
@@ -567,6 +570,11 @@ rm -f "$RETYPE_OUTPUT"
 # retype-schema-column-paths.json (no retype; swapped-column-paths.parquet shares it, and both share cat-good-json.json for data)
 $PT retype --source "$TESTDATA_DIR/corrupt-column-path.parquet" "$RETYPE_OUTPUT"
 $PT schema --format json "$RETYPE_OUTPUT" | format_json > "$GOLDEN_DIR/retype-schema-column-paths.json"
+rm -f "$RETYPE_OUTPUT"
+
+# retype-schema-legacy-time-types.json (no retype; data shares cat-legacy-time-types.json)
+$PT retype --source "$TESTDATA_DIR/legacy-time-types.parquet" "$RETYPE_OUTPUT"
+$PT schema --format json "$RETYPE_OUTPUT" | format_json > "$GOLDEN_DIR/retype-schema-legacy-time-types.json"
 rm -f "$RETYPE_OUTPUT"
 
 # retype-schema-int96-to-timestamp.json and retype-data-int96-to-timestamp.json

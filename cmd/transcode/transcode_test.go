@@ -303,6 +303,8 @@ func testCmdVerifyData(t *testing.T) {
 		"case-colliding-columns": {"case-colliding-columns.parquet", true, "cat-case-colliding-columns.json"},
 		// Up to v1.58.4, an OPTIONAL VARIANT failed to write, and a LIST or MAP of VARIANT to read.
 		"variant-layouts": {"variant-layouts.parquet", true, "cat-variant-layouts.json"},
+		// Times annotated by converted type alone gain a UTC-adjusted logical type; up to v1.58.4 a local one.
+		"legacy-time-types": {"legacy-time-types.parquet", false, "cat-legacy-time-types.json"},
 	}
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
@@ -340,6 +342,12 @@ func testCmdVerifyData(t *testing.T) {
 			}
 			require.Equal(t, tc.sameSchema, testutils.HasSameSchema(cmd.Source, cmd.URI))
 			require.Empty(t, testutils.ChunkPathMismatches(t, cmd.URI))
+			// Only legacy-time-types.parquet gains logical types; every other fixture keeps its annotations.
+			wantTimes := testutils.TimeAnnotations(t, cmd.Source)
+			if tc.source == "legacy-time-types.parquet" {
+				wantTimes = testutils.LegacyTimeTypesWritten
+			}
+			require.Equal(t, wantTimes, testutils.TimeAnnotations(t, cmd.URI))
 		})
 	}
 }

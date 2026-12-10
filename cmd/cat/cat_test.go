@@ -233,6 +233,11 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "variant-layouts.parquet"},
 			golden: "cat-variant-layouts.json",
 		},
+		// Times annotated by converted type alone are UTC-adjusted.
+		"legacy-time-types": {
+			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "legacy-time-types.parquet"},
+			golden: "cat-legacy-time-types.json",
+		},
 		"limit-0": {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "good.parquet"},
 			golden: "cat-good-json.json",

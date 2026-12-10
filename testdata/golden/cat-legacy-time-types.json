@@ -1,0 +1,14 @@
+[
+  {
+    "time_micros": "10:30:00.123456",
+    "time_millis": "10:30:00.123",
+    "timestamp_micros": "2024-01-15T10:30:00.123456Z",
+    "timestamp_millis": "2024-01-15T10:30:00.123Z"
+  },
+  {
+    "time_micros": "23:59:59.999999",
+    "time_millis": "23:59:59.999",
+    "timestamp_micros": "1969-12-31T23:59:59.999999Z",
+    "timestamp_millis": "1969-12-31T23:59:59.999Z"
+  }
+]
