@@ -6,8 +6,8 @@ import (
 	"maps"
 	"reflect"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/types"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	pschema "github.com/hangxie/parquet-tools/schema"
@@ -106,15 +106,15 @@ var RuleRegistry = map[RuleID]*RetypeRule{
 	RuleInt96ToTimestamp: {
 		Name: "int96-to-timestamp",
 		MatchSchema: func(node, parent *pschema.SchemaNode) bool {
-			return node.Type != nil && *node.Type == parquet.Type_INT96
+			return node.Type != nil && *node.Type == format.Type_INT96
 		},
 		TransformSchema: func(node *pschema.SchemaNode) {
-			node.Type = new(parquet.Type_INT64)
-			node.LogicalType = &parquet.LogicalType{
-				TIMESTAMP: &parquet.TimestampType{
+			node.Type = new(format.Type_INT64)
+			node.LogicalType = &format.LogicalType{
+				TIMESTAMP: &format.TimestampType{
 					IsAdjustedToUTC: true,
-					Unit: &parquet.TimeUnit{
-						NANOS: &parquet.NanoSeconds{},
+					Unit: &format.TimeUnit{
+						NANOS: &format.NanoSeconds{},
 					},
 				},
 			}
@@ -137,8 +137,8 @@ var RuleRegistry = map[RuleID]*RetypeRule{
 		},
 		TransformSchema: func(node *pschema.SchemaNode) {
 			// Remove BSON logical type, making it a plain BYTE_ARRAY (string)
-			node.LogicalType = &parquet.LogicalType{
-				STRING: &parquet.StringType{},
+			node.LogicalType = &format.LogicalType{
+				STRING: &format.StringType{},
 			}
 			node.ConvertedType = nil
 		},
@@ -159,8 +159,8 @@ var RuleRegistry = map[RuleID]*RetypeRule{
 		},
 		TransformSchema: func(node *pschema.SchemaNode) {
 			// Remove JSON logical type, making it a plain BYTE_ARRAY (string)
-			node.LogicalType = &parquet.LogicalType{
-				STRING: &parquet.StringType{},
+			node.LogicalType = &format.LogicalType{
+				STRING: &format.StringType{},
 			}
 			node.ConvertedType = nil
 		},
@@ -173,7 +173,7 @@ var RuleRegistry = map[RuleID]*RetypeRule{
 			return node.LogicalType != nil && node.LogicalType.IsSetFLOAT16()
 		},
 		TransformSchema: func(node *pschema.SchemaNode) {
-			node.Type = new(parquet.Type_FLOAT)
+			node.Type = new(format.Type_FLOAT)
 			node.LogicalType = nil
 			node.TypeLength = nil
 		},
@@ -185,7 +185,7 @@ var RuleRegistry = map[RuleID]*RetypeRule{
 			if len(s) != 2 {
 				return nil, fmt.Errorf("float16 requires 2 bytes, got %d", len(s))
 			}
-			return types.ConvertFloat16LogicalValue(s), nil
+			return parquet.ConvertFloat16LogicalValue(s), nil
 		},
 		TargetType: reflect.TypeFor[float32](),
 		InputKind:  reflect.String,
@@ -197,11 +197,11 @@ var RuleRegistry = map[RuleID]*RetypeRule{
 		},
 		TransformSchema: func(node *pschema.SchemaNode) {
 			// Remove VARIANT logical type, making it a plain BYTE_ARRAY (string)
-			node.Type = new(parquet.Type_BYTE_ARRAY)
-			node.LogicalType = &parquet.LogicalType{
-				STRING: &parquet.StringType{},
+			node.Type = new(format.Type_BYTE_ARRAY)
+			node.LogicalType = &format.LogicalType{
+				STRING: &format.StringType{},
 			}
-			node.ConvertedType = new(parquet.ConvertedType_UTF8)
+			node.ConvertedType = new(format.ConvertedType_UTF8)
 		},
 		ConvertData: func(value any) (any, error) {
 			jsonData, err := json.Marshal(value)
@@ -220,11 +220,11 @@ var RuleRegistry = map[RuleID]*RetypeRule{
 		},
 		TransformSchema: func(node *pschema.SchemaNode) {
 			// Remove UUID logical type, making it a plain BYTE_ARRAY (string)
-			node.Type = new(parquet.Type_BYTE_ARRAY)
-			node.LogicalType = &parquet.LogicalType{
-				STRING: &parquet.StringType{},
+			node.Type = new(format.Type_BYTE_ARRAY)
+			node.LogicalType = &format.LogicalType{
+				STRING: &format.StringType{},
 			}
-			node.ConvertedType = new(parquet.ConvertedType_UTF8)
+			node.ConvertedType = new(format.ConvertedType_UTF8)
 			node.TypeLength = nil
 		},
 		ConvertData: func(value any) (any, error) {
@@ -249,13 +249,13 @@ var RuleRegistry = map[RuleID]*RetypeRule{
 				if parent.LogicalType != nil && (parent.LogicalType.IsSetMAP() || parent.LogicalType.IsSetLIST()) {
 					return false
 				}
-				if parent.ConvertedType != nil && (*parent.ConvertedType == parquet.ConvertedType_MAP || *parent.ConvertedType == parquet.ConvertedType_LIST) {
+				if parent.ConvertedType != nil && (*parent.ConvertedType == format.ConvertedType_MAP || *parent.ConvertedType == format.ConvertedType_LIST) {
 					return false
 				}
 			}
 
-			return node.RepetitionType != nil && *node.RepetitionType == parquet.FieldRepetitionType_REPEATED &&
-				(node.ConvertedType == nil || *node.ConvertedType != parquet.ConvertedType_LIST) &&
+			return node.RepetitionType != nil && *node.RepetitionType == format.FieldRepetitionType_REPEATED &&
+				(node.ConvertedType == nil || *node.ConvertedType != format.ConvertedType_LIST) &&
 				(node.LogicalType == nil || !node.LogicalType.IsSetLIST()) &&
 				(node.LogicalType == nil || !node.LogicalType.IsSetMAP())
 		},
@@ -267,11 +267,11 @@ var RuleRegistry = map[RuleID]*RetypeRule{
 			// Create element node (copy of original primitive)
 			// Element is REQUIRED (not OPTIONAL) to match parquet-go's expected LIST structure
 			element := &pschema.SchemaNode{
-				SchemaElement: parquet.SchemaElement{
+				SchemaElement: format.SchemaElement{
 					Name:           "element",
 					Type:           node.Type,
 					TypeLength:     node.TypeLength,
-					RepetitionType: new(parquet.FieldRepetitionType_REQUIRED),
+					RepetitionType: new(format.FieldRepetitionType_REQUIRED),
 					ConvertedType:  node.ConvertedType,
 					Scale:          node.Scale,
 					Precision:      node.Precision,
@@ -288,9 +288,9 @@ var RuleRegistry = map[RuleID]*RetypeRule{
 
 			// Create list node (repeated group)
 			list := &pschema.SchemaNode{
-				SchemaElement: parquet.SchemaElement{
+				SchemaElement: format.SchemaElement{
 					Name:           "list",
-					RepetitionType: new(parquet.FieldRepetitionType_REPEATED),
+					RepetitionType: new(format.FieldRepetitionType_REPEATED),
 				},
 				Children:   []*pschema.SchemaNode{element},
 				InNamePath: append(inPath, "List"),
@@ -300,9 +300,9 @@ var RuleRegistry = map[RuleID]*RetypeRule{
 			// Transform original node to LIST Group
 			node.Type = nil
 			node.TypeLength = nil
-			node.RepetitionType = new(parquet.FieldRepetitionType_REQUIRED)
-			node.ConvertedType = new(parquet.ConvertedType_LIST)
-			node.LogicalType = &parquet.LogicalType{LIST: &parquet.ListType{}}
+			node.RepetitionType = new(format.FieldRepetitionType_REQUIRED)
+			node.ConvertedType = new(format.ConvertedType_LIST)
+			node.LogicalType = &format.LogicalType{LIST: &format.ListType{}}
 			node.Children = []*pschema.SchemaNode{list}
 
 			// Clear leaf properties from the group node
@@ -376,7 +376,7 @@ func applyRule(s, parent *pschema.SchemaNode, match func(node, parent *pschema.S
 
 // int96ToNanos converts an INT96 encoded string to nanoseconds since epoch.
 func int96ToNanos(value string) (any, error) {
-	timestamp, err := types.INT96ToTime(value)
+	timestamp, err := parquet.INT96ToTime(value)
 	if err != nil {
 		return nil, fmt.Errorf("INT96 conversion failed: %w", err)
 	}

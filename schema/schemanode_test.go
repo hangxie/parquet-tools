@@ -1,17 +1,18 @@
 package schema
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"go/format"
+	goformat "go/format"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 	"github.com/stretchr/testify/require"
 
 	pio "github.com/hangxie/parquet-tools/io"
@@ -114,7 +115,7 @@ func TestNewSchemaTree(t *testing.T) {
 		ctx := t.Context()
 		pr, err := pio.NewParquetFileReader(ctx, "../testdata/good.parquet", pio.ReadOption{})
 		require.NoError(t, err)
-		defer pio.CloseParquetFileReader(ctx, pr)
+		defer pio.CloseParquetFileReader(pr)
 		require.NoError(t, pr.PFile.Close())
 
 		_, err = NewSchemaTree(context.Background(), pr, SchemaOption{})
@@ -186,17 +187,16 @@ func TestBuildEncodingMap(t *testing.T) {
 		ctx := t.Context()
 		pr, err := pio.NewParquetFileReader(ctx, "../testdata/good.parquet", pio.ReadOption{})
 		require.NoError(t, err)
-		defer pio.CloseParquetFileReader(ctx, pr)
+		defer pio.CloseParquetFileReader(pr)
 		require.NoError(t, pr.PFile.Close())
 
 		_, err = buildEncodingMap(context.Background(), pr)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "failed to clone file")
+		require.Contains(t, err.Error(), "failed to open reader for column")
 	})
 
 	t.Run("read encoding error propagates", func(t *testing.T) {
-		// Open a valid parquet file, then truncate it so Clone() succeeds
-		// but reading data pages fails
+		// Corrupt the first data page header but keep the footer, which every column reader reads first.
 		tmpFile := t.TempDir() + "/read-error.parquet"
 		data, err := os.ReadFile("../testdata/good.parquet")
 		require.NoError(t, err)
@@ -208,8 +208,11 @@ func TestBuildEncodingMap(t *testing.T) {
 			_ = pr.PFile.Close()
 		}()
 
-		// Truncate the file to corrupt data pages while keeping it openable
-		require.NoError(t, os.Truncate(tmpFile, 4))
+		file, err := os.OpenFile(tmpFile, os.O_WRONLY, 0)
+		require.NoError(t, err)
+		_, err = file.WriteAt(bytes.Repeat([]byte{0xff}, 16), pr.Footer.RowGroups[0].Columns[0].MetaData.DataPageOffset)
+		require.NoError(t, err)
+		require.NoError(t, file.Close())
 
 		_, err = buildEncodingMap(context.Background(), pr)
 		require.Error(t, err)
@@ -264,7 +267,7 @@ func TestSchemaNodeGetPathMap(t *testing.T) {
 		node, found := pathMap[path]
 		require.True(t, found)
 		require.NotNil(t, node)
-		require.Equal(t, path, strings.Join(node.InNamePath[1:], common.ParGoPathDelimiter))
+		require.Equal(t, path, strings.Join(node.InNamePath[1:], parquet.PathDelimiter))
 	}
 
 	// Test some known nested paths from the debug output
@@ -284,7 +287,7 @@ func TestSchemaNodeGetPathMap(t *testing.T) {
 		node, found := pathMap[path]
 		if found { // Only test if it exists (some may not exist in this particular test file)
 			require.NotNil(t, node)
-			require.Equal(t, path, strings.Join(node.InNamePath[1:], common.ParGoPathDelimiter))
+			require.Equal(t, path, strings.Join(node.InNamePath[1:], parquet.PathDelimiter))
 		}
 	}
 
@@ -294,7 +297,7 @@ func TestSchemaNodeGetPathMap(t *testing.T) {
 	// Test that all nodes in the map have valid InNamePath
 	for path, node := range pathMap {
 		require.NotNil(t, node)
-		expectedPath := strings.Join(node.InNamePath[1:], common.ParGoPathDelimiter)
+		expectedPath := strings.Join(node.InNamePath[1:], parquet.PathDelimiter)
 		require.Equal(t, path, expectedPath)
 
 		// Ensure InNamePath is properly set
@@ -354,15 +357,15 @@ func TestSchemaNodeGetInExNameMap(t *testing.T) {
 
 func TestTypeStr(t *testing.T) {
 	// all nil
-	se := parquet.SchemaElement{}
+	se := format.SchemaElement{}
 	require.Equal(t, "STRUCT", typeStr(se))
 
 	// Type only
-	se.Type = new(parquet.Type_FLOAT)
+	se.Type = new(format.Type_FLOAT)
 	require.Equal(t, "FLOAT", typeStr(se))
 
 	// both Type and ConvertedType
-	se.ConvertedType = new(parquet.ConvertedType_DECIMAL)
+	se.ConvertedType = new(format.ConvertedType_DECIMAL)
 	require.Equal(t, "FLOAT", typeStr(se))
 
 	// ConvertedType only
@@ -371,17 +374,17 @@ func TestTypeStr(t *testing.T) {
 }
 
 func TestRepetitionTypeStr(t *testing.T) {
-	require.Equal(t, "REQUIRED", repetitionTypeStr(parquet.SchemaElement{RepetitionType: nil}))
+	require.Equal(t, "REQUIRED", repetitionTypeStr(format.SchemaElement{RepetitionType: nil}))
 
-	testCases := map[string]parquet.FieldRepetitionType{
-		"OPTIONAL": parquet.FieldRepetitionType_OPTIONAL,
-		"REQUIRED": parquet.FieldRepetitionType_REQUIRED,
-		"REPEATED": parquet.FieldRepetitionType_REPEATED,
+	testCases := map[string]format.FieldRepetitionType{
+		"OPTIONAL": format.FieldRepetitionType_OPTIONAL,
+		"REQUIRED": format.FieldRepetitionType_REQUIRED,
+		"REPEATED": format.FieldRepetitionType_REPEATED,
 	}
 
 	for expected, repetitionType := range testCases {
 		t.Run(expected, func(t *testing.T) {
-			require.Equal(t, expected, repetitionTypeStr(parquet.SchemaElement{RepetitionType: &repetitionType}))
+			require.Equal(t, expected, repetitionTypeStr(format.SchemaElement{RepetitionType: &repetitionType}))
 		})
 	}
 }
@@ -390,23 +393,23 @@ func TestTimeUnitToTag(t *testing.T) {
 	require.Equal(t, "", timeUnitToTag(nil))
 
 	testCases := map[string]struct {
-		unit    parquet.TimeUnit
+		unit    format.TimeUnit
 		unitTag string
 	}{
 		"empty-unit": {
-			parquet.TimeUnit{},
+			format.TimeUnit{},
 			"UNKNOWN_UNIT",
 		},
 		"nanos": {
-			parquet.TimeUnit{NANOS: &parquet.NanoSeconds{}},
+			format.TimeUnit{NANOS: &format.NanoSeconds{}},
 			"NANOS",
 		},
 		"micros": {
-			parquet.TimeUnit{MICROS: &parquet.MicroSeconds{}},
+			format.TimeUnit{MICROS: &format.MicroSeconds{}},
 			"MICROS",
 		},
 		"millis": {
-			parquet.TimeUnit{MILLIS: &parquet.MilliSeconds{}},
+			format.TimeUnit{MILLIS: &format.MilliSeconds{}},
 			"MILLIS",
 		},
 	}
@@ -668,7 +671,7 @@ func TestGoStruct(t *testing.T) {
 			}
 
 			require.NoError(t, err)
-			formatted, err := format.Source([]byte(actual))
+			formatted, err := goformat.Source([]byte(actual))
 			require.NoError(t, err)
 
 			expected, _ := os.ReadFile(tc.goldenFile)
@@ -764,10 +767,10 @@ func TestCloneForRenderingPreservesNilChild(t *testing.T) {
 }
 
 func TestCloneForRenderingCopiesMutablePointers(t *testing.T) {
-	typeValue := parquet.Type_BYTE_ARRAY
-	repetitionType := parquet.FieldRepetitionType_OPTIONAL
-	convertedType := parquet.ConvertedType_UTF8
-	root := &SchemaNode{SchemaElement: parquet.SchemaElement{
+	typeValue := format.Type_BYTE_ARRAY
+	repetitionType := format.FieldRepetitionType_OPTIONAL
+	convertedType := format.ConvertedType_UTF8
+	root := &SchemaNode{SchemaElement: format.SchemaElement{
 		Type:           &typeValue,
 		RepetitionType: &repetitionType,
 		ConvertedType:  &convertedType,
@@ -782,7 +785,7 @@ func TestCloneForRenderingCopiesMutablePointers(t *testing.T) {
 }
 
 func TestGetTagMapAllocationsDoNotScaleWithChildren(t *testing.T) {
-	root := &SchemaNode{SchemaElement: parquet.SchemaElement{Name: "root"}}
+	root := &SchemaNode{SchemaElement: format.SchemaElement{Name: "root"}}
 	for range 128 {
 		root.Children = append(root.Children, &SchemaNode{})
 	}
@@ -956,7 +959,7 @@ func TestBuildCompressionCodecMap(t *testing.T) {
 func TestEncodingToString(t *testing.T) {
 	testCases := []struct {
 		name      string
-		encodings []parquet.Encoding
+		encodings []format.Encoding
 		expected  []string
 	}{
 		{
@@ -966,22 +969,22 @@ func TestEncodingToString(t *testing.T) {
 		},
 		{
 			name:      "empty",
-			encodings: []parquet.Encoding{},
+			encodings: []format.Encoding{},
 			expected:  []string{},
 		},
 		{
 			name:      "single",
-			encodings: []parquet.Encoding{parquet.Encoding_PLAIN},
+			encodings: []format.Encoding{format.Encoding_PLAIN},
 			expected:  []string{"PLAIN"},
 		},
 		{
 			name:      "multiple-unsorted",
-			encodings: []parquet.Encoding{parquet.Encoding_RLE, parquet.Encoding_PLAIN},
+			encodings: []format.Encoding{format.Encoding_RLE, format.Encoding_PLAIN},
 			expected:  []string{"PLAIN", "RLE"},
 		},
 		{
 			name:      "multiple-sorted",
-			encodings: []parquet.Encoding{parquet.Encoding_PLAIN, parquet.Encoding_RLE},
+			encodings: []format.Encoding{format.Encoding_PLAIN, format.Encoding_RLE},
 			expected:  []string{"PLAIN", "RLE"},
 		},
 	}
@@ -1123,11 +1126,11 @@ func TestGetAllowedEncodings(t *testing.T) {
 }
 
 func TestIsCompatible(t *testing.T) {
-	int32Type := new(parquet.Type_INT32)
-	fixed := new(parquet.Type_FIXED_LEN_BYTE_ARRAY)
-	ba := new(parquet.Type_BYTE_ARRAY)
-	decimal := new(parquet.ConvertedType_DECIMAL)
-	stringLT := &parquet.LogicalType{STRING: &parquet.StringType{}}
+	int32Type := new(format.Type_INT32)
+	fixed := new(format.Type_FIXED_LEN_BYTE_ARRAY)
+	ba := new(format.Type_BYTE_ARRAY)
+	decimal := new(format.ConvertedType_DECIMAL)
+	stringLT := &format.LogicalType{STRING: &format.StringType{}}
 
 	tests := []struct {
 		name   string
@@ -1137,91 +1140,91 @@ func TestIsCompatible(t *testing.T) {
 	}{
 		// nil handling
 		{"both nil", nil, nil, CompareOption{}, true},
-		{"a nil b non-nil", nil, &SchemaNode{SchemaElement: parquet.SchemaElement{Name: "root"}}, CompareOption{}, false},
-		{"a non-nil b nil", &SchemaNode{SchemaElement: parquet.SchemaElement{Name: "root"}}, nil, CompareOption{}, false},
+		{"a nil b non-nil", nil, &SchemaNode{SchemaElement: format.SchemaElement{Name: "root"}}, CompareOption{}, false},
+		{"a non-nil b nil", &SchemaNode{SchemaElement: format.SchemaElement{Name: "root"}}, nil, CompareOption{}, false},
 
 		// schema element fields
 		{
 			"identical nodes",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type}},
 			CompareOption{},
 			true,
 		},
 		{
 			"different Type",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: new(parquet.Type_FLOAT)}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: new(format.Type_FLOAT)}},
 			CompareOption{},
 			false,
 		},
 		{
 			"nil vs non-nil Type",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f"}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f"}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type}},
 			CompareOption{},
 			false,
 		},
 		{
 			"different TypeLength for FIXED_LEN_BYTE_ARRAY",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: fixed, TypeLength: new(int32(12))}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: fixed, TypeLength: new(int32(16))}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: fixed, TypeLength: new(int32(12))}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: fixed, TypeLength: new(int32(16))}},
 			CompareOption{},
 			false,
 		},
 		{
 			"TypeLength ignored for non-FIXED_LEN_BYTE_ARRAY",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: ba, TypeLength: new(int32(0))}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: ba}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: ba, TypeLength: new(int32(0))}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: ba}},
 			CompareOption{},
 			true,
 		},
 		{
 			"different RepetitionType",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type, RepetitionType: new(parquet.FieldRepetitionType_OPTIONAL)}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type, RepetitionType: new(parquet.FieldRepetitionType_REQUIRED)}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type, RepetitionType: new(format.FieldRepetitionType_OPTIONAL)}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type, RepetitionType: new(format.FieldRepetitionType_REQUIRED)}},
 			CompareOption{},
 			false,
 		},
 		{
 			"different ConvertedType",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", ConvertedType: new(parquet.ConvertedType_LIST)}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", ConvertedType: new(parquet.ConvertedType_DECIMAL)}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", ConvertedType: new(format.ConvertedType_LIST)}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", ConvertedType: new(format.ConvertedType_DECIMAL)}},
 			CompareOption{},
 			false,
 		},
 		{
 			"different Scale for DECIMAL",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type, ConvertedType: decimal, Scale: new(int32(5))}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type, ConvertedType: decimal, Scale: new(int32(10))}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type, ConvertedType: decimal, Scale: new(int32(5))}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type, ConvertedType: decimal, Scale: new(int32(10))}},
 			CompareOption{},
 			false,
 		},
 		{
 			"different Precision for DECIMAL",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type, ConvertedType: decimal, Precision: new(int32(10))}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type, ConvertedType: decimal, Precision: new(int32(20))}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type, ConvertedType: decimal, Precision: new(int32(10))}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type, ConvertedType: decimal, Precision: new(int32(20))}},
 			CompareOption{},
 			false,
 		},
 		{
 			"Scale ignored for non-DECIMAL",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type, Scale: new(int32(0))}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type, Scale: new(int32(0))}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type}},
 			CompareOption{},
 			true,
 		},
 		{
 			"different LogicalType",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: ba, LogicalType: stringLT}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: ba, LogicalType: &parquet.LogicalType{DATE: &parquet.DateType{}}}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: ba, LogicalType: stringLT}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: ba, LogicalType: &format.LogicalType{DATE: &format.DateType{}}}},
 			CompareOption{},
 			false,
 		},
 		{
 			"nil vs non-nil LogicalType",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: ba}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: ba, LogicalType: stringLT}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: ba}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: ba, LogicalType: stringLT}},
 			CompareOption{},
 			false,
 		},
@@ -1229,36 +1232,36 @@ func TestIsCompatible(t *testing.T) {
 		// root name handling
 		{
 			"different Name with CompareRootName",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "alpha", Type: int32Type}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "beta", Type: int32Type}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "alpha", Type: int32Type}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "beta", Type: int32Type}},
 			CompareOption{CompareRootName: true},
 			false,
 		},
 		{
 			"same Name with CompareRootName",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "alpha", Type: int32Type}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "alpha", Type: int32Type}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "alpha", Type: int32Type}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "alpha", Type: int32Type}},
 			CompareOption{CompareRootName: true},
 			true,
 		},
 		{
 			"different root Name ignored by default",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "root1"}, Children: []*SchemaNode{{SchemaElement: parquet.SchemaElement{Name: "field", Type: int32Type}}}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "root2"}, Children: []*SchemaNode{{SchemaElement: parquet.SchemaElement{Name: "field", Type: int32Type}}}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "root1"}, Children: []*SchemaNode{{SchemaElement: format.SchemaElement{Name: "field", Type: int32Type}}}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "root2"}, Children: []*SchemaNode{{SchemaElement: format.SchemaElement{Name: "field", Type: int32Type}}}},
 			CompareOption{},
 			true,
 		},
 		{
 			"different root Name fails with CompareRootName",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "root1"}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "root2"}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "root1"}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "root2"}},
 			CompareOption{CompareRootName: true},
 			false,
 		},
 		{
 			"child name difference detected even without CompareRootName",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "root1"}, Children: []*SchemaNode{{SchemaElement: parquet.SchemaElement{Name: "field", Type: int32Type}}}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "root2"}, Children: []*SchemaNode{{SchemaElement: parquet.SchemaElement{Name: "other", Type: int32Type}}}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "root1"}, Children: []*SchemaNode{{SchemaElement: format.SchemaElement{Name: "field", Type: int32Type}}}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "root2"}, Children: []*SchemaNode{{SchemaElement: format.SchemaElement{Name: "other", Type: int32Type}}}},
 			CompareOption{},
 			false,
 		},
@@ -1266,15 +1269,15 @@ func TestIsCompatible(t *testing.T) {
 		// children
 		{
 			"different child count",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "root"}, Children: []*SchemaNode{{SchemaElement: parquet.SchemaElement{Name: "a", Type: int32Type}}}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "root"}, Children: []*SchemaNode{{SchemaElement: parquet.SchemaElement{Name: "a", Type: int32Type}}, {SchemaElement: parquet.SchemaElement{Name: "b", Type: int32Type}}}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "root"}, Children: []*SchemaNode{{SchemaElement: format.SchemaElement{Name: "a", Type: int32Type}}}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "root"}, Children: []*SchemaNode{{SchemaElement: format.SchemaElement{Name: "a", Type: int32Type}}, {SchemaElement: format.SchemaElement{Name: "b", Type: int32Type}}}},
 			CompareOption{},
 			false,
 		},
 		{
 			"different child at leaf",
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "root"}, Children: []*SchemaNode{{SchemaElement: parquet.SchemaElement{Name: "a", Type: int32Type}}}},
-			&SchemaNode{SchemaElement: parquet.SchemaElement{Name: "root"}, Children: []*SchemaNode{{SchemaElement: parquet.SchemaElement{Name: "a", Type: new(parquet.Type_INT64)}}}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "root"}, Children: []*SchemaNode{{SchemaElement: format.SchemaElement{Name: "a", Type: int32Type}}}},
+			&SchemaNode{SchemaElement: format.SchemaElement{Name: "root"}, Children: []*SchemaNode{{SchemaElement: format.SchemaElement{Name: "a", Type: new(format.Type_INT64)}}}},
 			CompareOption{},
 			false,
 		},
@@ -1288,14 +1291,14 @@ func TestIsCompatible(t *testing.T) {
 
 	// Writer directive tests need field mutation after construction
 	t.Run("different writer directives ignored by default", func(t *testing.T) {
-		a := &SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type}}
+		a := &SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type}}
 		a.Encoding = "PLAIN"
 		a.CompressionCodec = "SNAPPY"
 		a.BloomFilter = "true"
 		a.BloomFilterSize = "1024"
 		a.OmitStats = "true"
 
-		b := &SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type}}
+		b := &SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type}}
 		b.Encoding = "RLE"
 		b.CompressionCodec = "GZIP"
 		b.BloomFilter = "false"
@@ -1335,9 +1338,9 @@ func TestIsCompatible(t *testing.T) {
 
 	for _, tc := range directiveTests {
 		t.Run(tc.name, func(t *testing.T) {
-			a := &SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type}}
+			a := &SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type}}
 			tc.fieldA(a)
-			b := &SchemaNode{SchemaElement: parquet.SchemaElement{Name: "f", Type: int32Type}}
+			b := &SchemaNode{SchemaElement: format.SchemaElement{Name: "f", Type: int32Type}}
 			tc.fieldB(b)
 			require.Equal(t, tc.expect, a.IsCompatible(b, tc.option))
 		})
@@ -1410,35 +1413,35 @@ func TestConvertedTypeString(t *testing.T) {
 		},
 		"no-converted-type": {
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT32),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT32),
 				},
 			},
 			want: "",
 		},
 		"date": {
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type:          parquet.TypePtr(parquet.Type_INT32),
-					ConvertedType: parquet.ConvertedTypePtr(parquet.ConvertedType_DATE),
+				SchemaElement: format.SchemaElement{
+					Type:          format.TypePtr(format.Type_INT32),
+					ConvertedType: format.ConvertedTypePtr(format.ConvertedType_DATE),
 				},
 			},
 			want: "convertedtype=DATE",
 		},
 		"utf8": {
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type:          parquet.TypePtr(parquet.Type_BYTE_ARRAY),
-					ConvertedType: parquet.ConvertedTypePtr(parquet.ConvertedType_UTF8),
+				SchemaElement: format.SchemaElement{
+					Type:          format.TypePtr(format.Type_BYTE_ARRAY),
+					ConvertedType: format.ConvertedTypePtr(format.ConvertedType_UTF8),
 				},
 			},
 			want: "convertedtype=UTF8",
 		},
 		"decimal-with-precision-scale": {
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type:          parquet.TypePtr(parquet.Type_INT32),
-					ConvertedType: parquet.ConvertedTypePtr(parquet.ConvertedType_DECIMAL),
+				SchemaElement: format.SchemaElement{
+					Type:          format.TypePtr(format.Type_INT32),
+					ConvertedType: format.ConvertedTypePtr(format.ConvertedType_DECIMAL),
 					Scale:         new(int32(2)),
 					Precision:     new(int32(10)),
 				},
@@ -1447,10 +1450,10 @@ func TestConvertedTypeString(t *testing.T) {
 		},
 		"fixed-len-decimal-with-length": {
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type:          parquet.TypePtr(parquet.Type_FIXED_LEN_BYTE_ARRAY),
+				SchemaElement: format.SchemaElement{
+					Type:          format.TypePtr(format.Type_FIXED_LEN_BYTE_ARRAY),
 					TypeLength:    new(int32(16)),
-					ConvertedType: parquet.ConvertedTypePtr(parquet.ConvertedType_DECIMAL),
+					ConvertedType: format.ConvertedTypePtr(format.ConvertedType_DECIMAL),
 					Scale:         new(int32(5)),
 					Precision:     new(int32(38)),
 				},
@@ -1478,18 +1481,18 @@ func TestLogicalTypeString(t *testing.T) {
 		},
 		"no-logical-type": {
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT32),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT32),
 				},
 			},
 			want: "",
 		},
 		"string": {
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_BYTE_ARRAY),
-					LogicalType: &parquet.LogicalType{
-						STRING: &parquet.StringType{},
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_BYTE_ARRAY),
+					LogicalType: &format.LogicalType{
+						STRING: &format.StringType{},
 					},
 				},
 			},
@@ -1497,10 +1500,10 @@ func TestLogicalTypeString(t *testing.T) {
 		},
 		"date": {
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT32),
-					LogicalType: &parquet.LogicalType{
-						DATE: &parquet.DateType{},
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT32),
+					LogicalType: &format.LogicalType{
+						DATE: &format.DateType{},
 					},
 				},
 			},
@@ -1508,10 +1511,10 @@ func TestLogicalTypeString(t *testing.T) {
 		},
 		"decimal-with-params": {
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT32),
-					LogicalType: &parquet.LogicalType{
-						DECIMAL: &parquet.DecimalType{
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT32),
+					LogicalType: &format.LogicalType{
+						DECIMAL: &format.DecimalType{
 							Precision: 10,
 							Scale:     2,
 						},
@@ -1522,13 +1525,13 @@ func TestLogicalTypeString(t *testing.T) {
 		},
 		"timestamp-millis": {
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT64),
-					LogicalType: &parquet.LogicalType{
-						TIMESTAMP: &parquet.TimestampType{
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT64),
+					LogicalType: &format.LogicalType{
+						TIMESTAMP: &format.TimestampType{
 							IsAdjustedToUTC: true,
-							Unit: &parquet.TimeUnit{
-								MILLIS: parquet.NewMilliSeconds(),
+							Unit: &format.TimeUnit{
+								MILLIS: format.NewMilliSeconds(),
 							},
 						},
 					},
@@ -1538,10 +1541,10 @@ func TestLogicalTypeString(t *testing.T) {
 		},
 		"integer-signed": {
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT32),
-					LogicalType: &parquet.LogicalType{
-						INTEGER: &parquet.IntType{
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT32),
+					LogicalType: &format.LogicalType{
+						INTEGER: &format.IntType{
 							BitWidth: 32,
 							IsSigned: true,
 						},
@@ -1562,7 +1565,7 @@ func TestLogicalTypeString(t *testing.T) {
 
 func TestDecodeStatistics(t *testing.T) {
 	testCases := map[string]struct {
-		stats   *parquet.Statistics
+		stats   *format.Statistics
 		node    *SchemaNode
 		want    any
 		wantNil bool
@@ -1570,28 +1573,28 @@ func TestDecodeStatistics(t *testing.T) {
 		"nil-stats": {
 			stats: nil,
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT32),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT32),
 				},
 			},
 			wantNil: true,
 		},
 		"empty-value": {
-			stats: &parquet.Statistics{MinValue: []byte{}},
+			stats: &format.Statistics{MinValue: []byte{}},
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT32),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT32),
 				},
 			},
 			wantNil: true,
 		},
 		"geometry": {
-			stats: &parquet.Statistics{MinValue: []byte{1, 2, 3, 4}},
+			stats: &format.Statistics{MinValue: []byte{1, 2, 3, 4}},
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_BYTE_ARRAY),
-					LogicalType: &parquet.LogicalType{
-						GEOMETRY: &parquet.GeometryType{},
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_BYTE_ARRAY),
+					LogicalType: &format.LogicalType{
+						GEOMETRY: &format.GeometryType{},
 					},
 				},
 				UndefinedSortOrder: true,
@@ -1599,12 +1602,12 @@ func TestDecodeStatistics(t *testing.T) {
 			wantNil: true,
 		},
 		"geography": {
-			stats: &parquet.Statistics{MinValue: []byte{1, 2, 3, 4}},
+			stats: &format.Statistics{MinValue: []byte{1, 2, 3, 4}},
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_BYTE_ARRAY),
-					LogicalType: &parquet.LogicalType{
-						GEOGRAPHY: &parquet.GeographyType{},
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_BYTE_ARRAY),
+					LogicalType: &format.LogicalType{
+						GEOGRAPHY: &format.GeographyType{},
 					},
 				},
 				UndefinedSortOrder: true,
@@ -1612,105 +1615,105 @@ func TestDecodeStatistics(t *testing.T) {
 			wantNil: true,
 		},
 		"interval": {
-			stats: &parquet.Statistics{MinValue: []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}},
+			stats: &format.Statistics{MinValue: []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}},
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type:          parquet.TypePtr(parquet.Type_FIXED_LEN_BYTE_ARRAY),
-					ConvertedType: parquet.ConvertedTypePtr(parquet.ConvertedType_INTERVAL),
+				SchemaElement: format.SchemaElement{
+					Type:          format.TypePtr(format.Type_FIXED_LEN_BYTE_ARRAY),
+					ConvertedType: format.ConvertedTypePtr(format.ConvertedType_INTERVAL),
 				},
 				UndefinedSortOrder: true,
 			},
 			wantNil: true,
 		},
 		"byte-array": {
-			stats: &parquet.Statistics{MinValue: []byte("hello")},
+			stats: &format.Statistics{MinValue: []byte("hello")},
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_BYTE_ARRAY),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_BYTE_ARRAY),
 				},
 			},
 			want: "aGVsbG8=", // base64-encoded by ConvertToJSONType for raw byte arrays
 		},
 		"fixed-len-byte-array": {
-			stats: &parquet.Statistics{MinValue: []byte("abcd")},
+			stats: &format.Statistics{MinValue: []byte("abcd")},
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type:       parquet.TypePtr(parquet.Type_FIXED_LEN_BYTE_ARRAY),
+				SchemaElement: format.SchemaElement{
+					Type:       format.TypePtr(format.Type_FIXED_LEN_BYTE_ARRAY),
 					TypeLength: new(int32(4)),
 				},
 			},
 			want: "YWJjZA==", // base64-encoded
 		},
 		"int32": {
-			stats: &parquet.Statistics{MinValue: []byte{9, 0, 0, 0}},
+			stats: &format.Statistics{MinValue: []byte{9, 0, 0, 0}},
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT32),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT32),
 				},
 			},
 			want: int32(9),
 		},
 		"int64": {
-			stats: &parquet.Statistics{MinValue: []byte{9, 0, 0, 0, 0, 0, 0, 0}},
+			stats: &format.Statistics{MinValue: []byte{9, 0, 0, 0, 0, 0, 0, 0}},
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT64),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT64),
 				},
 			},
 			want: int64(9),
 		},
 		"boolean-true": {
-			stats: &parquet.Statistics{MinValue: []byte{1}},
+			stats: &format.Statistics{MinValue: []byte{1}},
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_BOOLEAN),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_BOOLEAN),
 				},
 			},
 			want: true,
 		},
 		"float": {
-			stats: &parquet.Statistics{MinValue: []byte{0, 0, 0, 64}},
+			stats: &format.Statistics{MinValue: []byte{0, 0, 0, 64}},
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_FLOAT),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_FLOAT),
 				},
 			},
 			want: float32(2),
 		},
 		"double": {
-			stats: &parquet.Statistics{MinValue: []byte{0, 0, 0, 0, 0, 0, 0, 64}},
+			stats: &format.Statistics{MinValue: []byte{0, 0, 0, 0, 0, 0, 0, 64}},
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_DOUBLE),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_DOUBLE),
 				},
 			},
 			want: float64(2),
 		},
 		"variant-child-metadata": {
-			stats: &parquet.Statistics{MinValue: []byte{1, 2, 3, 4}},
+			stats: &format.Statistics{MinValue: []byte{1, 2, 3, 4}},
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_BYTE_ARRAY),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_BYTE_ARRAY),
 				},
 				UndefinedSortOrder: true,
 			},
 			wantNil: true,
 		},
 		"variant-child-value": {
-			stats: &parquet.Statistics{MinValue: []byte{5, 6, 7, 8}},
+			stats: &format.Statistics{MinValue: []byte{5, 6, 7, 8}},
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_BYTE_ARRAY),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_BYTE_ARRAY),
 				},
 				UndefinedSortOrder: true,
 			},
 			wantNil: true,
 		},
 		"invalid-data": {
-			stats: &parquet.Statistics{MinValue: []byte{1}},
+			stats: &format.Statistics{MinValue: []byte{1}},
 			node: &SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT32),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT32),
 				},
 			},
 			wantNil: true,
@@ -1730,10 +1733,10 @@ func TestDecodeStatistics(t *testing.T) {
 }
 
 func TestPopulateLeafMetadata(t *testing.T) {
-	int32Type := parquet.Type_INT32
+	int32Type := format.Type_INT32
 	leaf := func(name string) *SchemaNode {
 		return &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: name, Type: &int32Type},
+			SchemaElement: format.SchemaElement{Name: name, Type: &int32Type},
 			InNamePath:    []string{"root", name},
 			ExNamePath:    []string{"root", name},
 		}
@@ -1742,7 +1745,7 @@ func TestPopulateLeafMetadata(t *testing.T) {
 	t.Run("nil encoding map", func(t *testing.T) {
 		node := leaf("col1")
 		root := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "root"},
+			SchemaElement: format.SchemaElement{Name: "root"},
 			Children:      []*SchemaNode{node},
 			InNamePath:    []string{"root"},
 			ExNamePath:    []string{"root"},
@@ -1755,7 +1758,7 @@ func TestPopulateLeafMetadata(t *testing.T) {
 	t.Run("nil compression codec map", func(t *testing.T) {
 		node := leaf("col1")
 		root := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "root"},
+			SchemaElement: format.SchemaElement{Name: "root"},
 			Children:      []*SchemaNode{node},
 			InNamePath:    []string{"root"},
 			ExNamePath:    []string{"root"},
@@ -1768,7 +1771,7 @@ func TestPopulateLeafMetadata(t *testing.T) {
 	t.Run("bloom filter with size zero", func(t *testing.T) {
 		node := leaf("col1")
 		root := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "root"},
+			SchemaElement: format.SchemaElement{Name: "root"},
 			Children:      []*SchemaNode{node},
 			InNamePath:    []string{"root"},
 			ExNamePath:    []string{"root"},
@@ -1787,7 +1790,7 @@ func TestPopulateLeafMetadata(t *testing.T) {
 	t.Run("bloom filter with positive size", func(t *testing.T) {
 		node := leaf("col1")
 		root := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "root"},
+			SchemaElement: format.SchemaElement{Name: "root"},
 			Children:      []*SchemaNode{node},
 			InNamePath:    []string{"root"},
 			ExNamePath:    []string{"root"},
@@ -1806,7 +1809,7 @@ func TestPopulateLeafMetadata(t *testing.T) {
 	t.Run("bloom filter disabled", func(t *testing.T) {
 		node := leaf("col1")
 		root := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "root"},
+			SchemaElement: format.SchemaElement{Name: "root"},
 			Children:      []*SchemaNode{node},
 			InNamePath:    []string{"root"},
 			ExNamePath:    []string{"root"},
@@ -1825,28 +1828,28 @@ func TestPopulateLeafMetadata(t *testing.T) {
 func TestMarkUndefinedSortOrder(t *testing.T) {
 	t.Run("variant children marked", func(t *testing.T) {
 		metadata := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{
+			SchemaElement: format.SchemaElement{
 				Name: "metadata",
-				Type: parquet.TypePtr(parquet.Type_BYTE_ARRAY),
+				Type: format.TypePtr(format.Type_BYTE_ARRAY),
 			},
 		}
 		value := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{
+			SchemaElement: format.SchemaElement{
 				Name: "value",
-				Type: parquet.TypePtr(parquet.Type_BYTE_ARRAY),
+				Type: format.TypePtr(format.Type_BYTE_ARRAY),
 			},
 		}
 		variantNode := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{
+			SchemaElement: format.SchemaElement{
 				Name: "Variant",
-				LogicalType: &parquet.LogicalType{
-					VARIANT: &parquet.VariantType{},
+				LogicalType: &format.LogicalType{
+					VARIANT: &format.VariantType{},
 				},
 			},
 			Children: []*SchemaNode{metadata, value},
 		}
 		root := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "root"},
+			SchemaElement: format.SchemaElement{Name: "root"},
 			Children:      []*SchemaNode{variantNode},
 		}
 
@@ -1860,13 +1863,13 @@ func TestMarkUndefinedSortOrder(t *testing.T) {
 
 	t.Run("non-variant children not marked", func(t *testing.T) {
 		child := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{
+			SchemaElement: format.SchemaElement{
 				Name: "col1",
-				Type: parquet.TypePtr(parquet.Type_INT32),
+				Type: format.TypePtr(format.Type_INT32),
 			},
 		}
 		root := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "root"},
+			SchemaElement: format.SchemaElement{Name: "root"},
 			Children:      []*SchemaNode{child},
 		}
 
@@ -1878,16 +1881,16 @@ func TestMarkUndefinedSortOrder(t *testing.T) {
 
 	t.Run("geometry marked", func(t *testing.T) {
 		node := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{
+			SchemaElement: format.SchemaElement{
 				Name: "geo",
-				Type: parquet.TypePtr(parquet.Type_BYTE_ARRAY),
-				LogicalType: &parquet.LogicalType{
-					GEOMETRY: &parquet.GeometryType{},
+				Type: format.TypePtr(format.Type_BYTE_ARRAY),
+				LogicalType: &format.LogicalType{
+					GEOMETRY: &format.GeometryType{},
 				},
 			},
 		}
 		root := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "root"},
+			SchemaElement: format.SchemaElement{Name: "root"},
 			Children:      []*SchemaNode{node},
 		}
 
@@ -1899,16 +1902,16 @@ func TestMarkUndefinedSortOrder(t *testing.T) {
 
 	t.Run("geography marked", func(t *testing.T) {
 		node := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{
+			SchemaElement: format.SchemaElement{
 				Name: "geo",
-				Type: parquet.TypePtr(parquet.Type_BYTE_ARRAY),
-				LogicalType: &parquet.LogicalType{
-					GEOGRAPHY: &parquet.GeographyType{},
+				Type: format.TypePtr(format.Type_BYTE_ARRAY),
+				LogicalType: &format.LogicalType{
+					GEOGRAPHY: &format.GeographyType{},
 				},
 			},
 		}
 		root := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "root"},
+			SchemaElement: format.SchemaElement{Name: "root"},
 			Children:      []*SchemaNode{node},
 		}
 
@@ -1919,14 +1922,14 @@ func TestMarkUndefinedSortOrder(t *testing.T) {
 
 	t.Run("interval marked", func(t *testing.T) {
 		node := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{
+			SchemaElement: format.SchemaElement{
 				Name:          "interval",
-				Type:          parquet.TypePtr(parquet.Type_FIXED_LEN_BYTE_ARRAY),
-				ConvertedType: parquet.ConvertedTypePtr(parquet.ConvertedType_INTERVAL),
+				Type:          format.TypePtr(format.Type_FIXED_LEN_BYTE_ARRAY),
+				ConvertedType: format.ConvertedTypePtr(format.ConvertedType_INTERVAL),
 			},
 		}
 		root := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "root"},
+			SchemaElement: format.SchemaElement{Name: "root"},
 			Children:      []*SchemaNode{node},
 		}
 
@@ -1937,26 +1940,26 @@ func TestMarkUndefinedSortOrder(t *testing.T) {
 
 	t.Run("nested variant descendants marked", func(t *testing.T) {
 		grandchild := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{
+			SchemaElement: format.SchemaElement{
 				Name: "nested",
-				Type: parquet.TypePtr(parquet.Type_BYTE_ARRAY),
+				Type: format.TypePtr(format.Type_BYTE_ARRAY),
 			},
 		}
 		child := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "inner"},
+			SchemaElement: format.SchemaElement{Name: "inner"},
 			Children:      []*SchemaNode{grandchild},
 		}
 		variantNode := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{
+			SchemaElement: format.SchemaElement{
 				Name: "Variant",
-				LogicalType: &parquet.LogicalType{
-					VARIANT: &parquet.VariantType{},
+				LogicalType: &format.LogicalType{
+					VARIANT: &format.VariantType{},
 				},
 			},
 			Children: []*SchemaNode{child},
 		}
 		root := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "root"},
+			SchemaElement: format.SchemaElement{Name: "root"},
 			Children:      []*SchemaNode{variantNode},
 		}
 
@@ -1968,14 +1971,14 @@ func TestMarkUndefinedSortOrder(t *testing.T) {
 
 	t.Run("unknown marked", func(t *testing.T) {
 		node := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{
+			SchemaElement: format.SchemaElement{
 				Name:        "unknown_col",
-				Type:        parquet.TypePtr(parquet.Type_INT32),
-				LogicalType: &parquet.LogicalType{UNKNOWN: &parquet.NullType{}},
+				Type:        format.TypePtr(format.Type_INT32),
+				LogicalType: &format.LogicalType{UNKNOWN: &format.NullType{}},
 			},
 		}
 		root := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "root"},
+			SchemaElement: format.SchemaElement{Name: "root"},
 			Children:      []*SchemaNode{node},
 		}
 
@@ -1987,11 +1990,11 @@ func TestMarkUndefinedSortOrder(t *testing.T) {
 }
 
 func TestGetTagMapEdgeCases(t *testing.T) {
-	int32Type := parquet.Type_INT32
+	int32Type := format.Type_INT32
 
 	t.Run("empty ExNamePath uses Name", func(t *testing.T) {
 		node := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "myfield", Type: &int32Type},
+			SchemaElement: format.SchemaElement{Name: "myfield", Type: &int32Type},
 			ExNamePath:    []string{},
 			InNamePath:    []string{"root", "myfield"},
 		}
@@ -2001,7 +2004,7 @@ func TestGetTagMapEdgeCases(t *testing.T) {
 
 	t.Run("empty InNamePath has no inname", func(t *testing.T) {
 		node := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "myfield", Type: &int32Type},
+			SchemaElement: format.SchemaElement{Name: "myfield", Type: &int32Type},
 			ExNamePath:    []string{"myfield"},
 			InNamePath:    []string{},
 		}
@@ -2012,7 +2015,7 @@ func TestGetTagMapEdgeCases(t *testing.T) {
 
 	t.Run("writer directives in tagMap", func(t *testing.T) {
 		node := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "field", Type: &int32Type},
+			SchemaElement: format.SchemaElement{Name: "field", Type: &int32Type},
 			ExNamePath:    []string{"field"},
 			InNamePath:    []string{"root", "field"},
 		}
@@ -2028,7 +2031,7 @@ func TestGetTagMapEdgeCases(t *testing.T) {
 	t.Run("STRUCT early return", func(t *testing.T) {
 		// Node with no Type, no LogicalType, no ConvertedType => STRUCT
 		node := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{Name: "mystruct"},
+			SchemaElement: format.SchemaElement{Name: "mystruct"},
 			ExNamePath:    []string{"mystruct"},
 			InNamePath:    []string{"root", "mystruct"},
 		}
@@ -2051,12 +2054,12 @@ func TestGoStructMiscEdgeCases(t *testing.T) {
 	})
 
 	t.Run("String OPTIONAL VARIANT keeps pointer prefix", func(t *testing.T) {
-		optionalRT := parquet.FieldRepetitionType_OPTIONAL
+		optionalRT := format.FieldRepetitionType_OPTIONAL
 		node := goStructNode{SchemaNode: SchemaNode{
-			SchemaElement: parquet.SchemaElement{
+			SchemaElement: format.SchemaElement{
 				RepetitionType: &optionalRT,
-				LogicalType: &parquet.LogicalType{
-					VARIANT: parquet.NewVariantType(),
+				LogicalType: &format.LogicalType{
+					VARIANT: format.NewVariantType(),
 				},
 			},
 		}}
@@ -2066,12 +2069,12 @@ func TestGoStructMiscEdgeCases(t *testing.T) {
 	})
 
 	t.Run("getStructTags MAP with LIST key", func(t *testing.T) {
-		mapCT := parquet.ConvertedType_MAP
-		mapKVCT := parquet.ConvertedType_MAP_KEY_VALUE
-		listCT := parquet.ConvertedType_LIST
-		int32T := parquet.Type_INT32
+		mapCT := format.ConvertedType_MAP
+		mapKVCT := format.ConvertedType_MAP_KEY_VALUE
+		listCT := format.ConvertedType_LIST
+		int32T := format.Type_INT32
 		node := goStructNode{SchemaNode: SchemaNode{
-			SchemaElement: parquet.SchemaElement{
+			SchemaElement: format.SchemaElement{
 				Name:          "mymap",
 				ConvertedType: &mapCT,
 			},
@@ -2079,21 +2082,21 @@ func TestGoStructMiscEdgeCases(t *testing.T) {
 			InNamePath: []string{"root", "mymap"},
 			Children: []*SchemaNode{
 				{
-					SchemaElement: parquet.SchemaElement{
+					SchemaElement: format.SchemaElement{
 						Name:          "key_value",
 						ConvertedType: &mapKVCT,
 					},
 					Children: []*SchemaNode{
 						{
-							SchemaElement: parquet.SchemaElement{
+							SchemaElement: format.SchemaElement{
 								Name:          "key",
 								ConvertedType: &listCT,
 							},
 							Children: []*SchemaNode{
-								{SchemaElement: parquet.SchemaElement{Name: "element", Type: &int32T}},
+								{SchemaElement: format.SchemaElement{Name: "element", Type: &int32T}},
 							},
 						},
-						{SchemaElement: parquet.SchemaElement{Name: "value", Type: &int32T}},
+						{SchemaElement: format.SchemaElement{Name: "value", Type: &int32T}},
 					},
 				},
 			},
@@ -2104,18 +2107,18 @@ func TestGoStructMiscEdgeCases(t *testing.T) {
 }
 
 func TestAsMapEdgeCases(t *testing.T) {
-	mapCT := parquet.ConvertedType_MAP
-	mapKVCT := parquet.ConvertedType_MAP_KEY_VALUE
-	int32T := parquet.Type_INT32
+	mapCT := format.ConvertedType_MAP
+	mapKVCT := format.ConvertedType_MAP_KEY_VALUE
+	int32T := format.Type_INT32
 
-	stringT := parquet.Type_BYTE_ARRAY
-	repeated := parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_REPEATED)
-	node := func(name string, se parquet.SchemaElement, children ...*SchemaNode) *SchemaNode {
+	stringT := format.Type_BYTE_ARRAY
+	repeated := format.FieldRepetitionTypePtr(format.FieldRepetitionType_REPEATED)
+	node := func(name string, se format.SchemaElement, children ...*SchemaNode) *SchemaNode {
 		se.Name = name
 		return &SchemaNode{SchemaElement: se, InNamePath: []string{name}, Children: children}
 	}
-	key := node("Key", parquet.SchemaElement{Type: &stringT})
-	value := node("Value", parquet.SchemaElement{Type: &int32T})
+	key := node("Key", format.SchemaElement{Type: &stringT})
+	value := node("Value", format.SchemaElement{Type: &int32T})
 
 	// parquet-go reads a MAP as a Go map only under the Key_value/Key/Value names, so
 	// anything else renders as the struct the reader returns.
@@ -2124,28 +2127,28 @@ func TestAsMapEdgeCases(t *testing.T) {
 		expected string
 	}{
 		"key-value": {
-			node("Mymap", parquet.SchemaElement{ConvertedType: &mapCT},
-				node("Key_value", parquet.SchemaElement{ConvertedType: &mapKVCT, RepetitionType: repeated}, key, value)),
+			node("Mymap", format.SchemaElement{ConvertedType: &mapCT},
+				node("Key_value", format.SchemaElement{ConvertedType: &mapKVCT, RepetitionType: repeated}, key, value)),
 			"map[string]int32",
 		},
 		"key-value-without-MAP_KEY_VALUE": {
-			node("Mymap", parquet.SchemaElement{ConvertedType: &mapCT},
-				node("Key_value", parquet.SchemaElement{RepetitionType: repeated}, key, value)),
+			node("Mymap", format.SchemaElement{ConvertedType: &mapCT},
+				node("Key_value", format.SchemaElement{RepetitionType: repeated}, key, value)),
 			"map[string]int32",
 		},
 		"entries-name": {
-			node("Mymap", parquet.SchemaElement{ConvertedType: &mapCT},
-				node("Entries", parquet.SchemaElement{RepetitionType: repeated}, key, value)),
+			node("Mymap", format.SchemaElement{ConvertedType: &mapCT},
+				node("Entries", format.SchemaElement{RepetitionType: repeated}, key, value)),
 			"struct {\nEntries []struct {\nKey string `parquet:\"name=Key, type=BYTE_ARRAY\"`\n" +
 				"Value int32 `parquet:\"name=Value, type=INT32\"`\n} `parquet:\"name=Entries, type=STRUCT, repetitiontype=REPEATED\"`\n}",
 		},
 		"MAP_KEY_VALUE-with-fewer-than-two-children": {
-			node("Mymap", parquet.SchemaElement{ConvertedType: &mapCT},
-				node("Key_value", parquet.SchemaElement{ConvertedType: &mapKVCT, RepetitionType: repeated})),
+			node("Mymap", format.SchemaElement{ConvertedType: &mapCT},
+				node("Key_value", format.SchemaElement{ConvertedType: &mapKVCT, RepetitionType: repeated})),
 			"struct {\nKey_value []struct {\n} `parquet:\"name=Key_value, type=STRUCT, repetitiontype=REPEATED\"`\n}",
 		},
 		"without-key-value-layer": {
-			node("Mymap", parquet.SchemaElement{ConvertedType: &mapCT}, key),
+			node("Mymap", format.SchemaElement{ConvertedType: &mapCT}, key),
 			"struct {\nKey string `parquet:\"name=Key, type=BYTE_ARRAY\"`\n}",
 		},
 	}
@@ -2159,9 +2162,9 @@ func TestAsMapEdgeCases(t *testing.T) {
 }
 
 func TestRenderMapWithNilKeyValue(t *testing.T) {
-	mapCT := parquet.ConvertedType_MAP
-	mapLT := &parquet.LogicalType{MAP: parquet.NewMapType()}
-	for name, se := range map[string]parquet.SchemaElement{
+	mapCT := format.ConvertedType_MAP
+	mapLT := &format.LogicalType{MAP: format.NewMapType()}
+	for name, se := range map[string]format.SchemaElement{
 		"converted": {Name: "Mymap", ConvertedType: &mapCT},
 		"logical":   {Name: "Mymap", LogicalType: mapLT},
 	} {
@@ -2176,19 +2179,19 @@ func TestRenderMapWithNilKeyValue(t *testing.T) {
 }
 
 func TestListMapAnnotation(t *testing.T) {
-	listCT := parquet.ConvertedType_LIST
-	mapCT := parquet.ConvertedType_MAP
-	listLT := &parquet.LogicalType{LIST: parquet.NewListType()}
-	mapLT := &parquet.LogicalType{MAP: parquet.NewMapType()}
-	int32T := parquet.Type_INT32
-	repeated := parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_REPEATED)
-	leaf := func(name string, rt *parquet.FieldRepetitionType) *SchemaNode {
-		return &SchemaNode{SchemaElement: parquet.SchemaElement{Name: name, Type: &int32T, RepetitionType: rt}}
+	listCT := format.ConvertedType_LIST
+	mapCT := format.ConvertedType_MAP
+	listLT := &format.LogicalType{LIST: format.NewListType()}
+	mapLT := &format.LogicalType{MAP: format.NewMapType()}
+	int32T := format.Type_INT32
+	repeated := format.FieldRepetitionTypePtr(format.FieldRepetitionType_REPEATED)
+	leaf := func(name string, rt *format.FieldRepetitionType) *SchemaNode {
+		return &SchemaNode{SchemaElement: format.SchemaElement{Name: name, Type: &int32T, RepetitionType: rt}}
 	}
-	group := func(name string, rt *parquet.FieldRepetitionType, children ...*SchemaNode) *SchemaNode {
-		return &SchemaNode{SchemaElement: parquet.SchemaElement{Name: name, RepetitionType: rt}, Children: children}
+	group := func(name string, rt *format.FieldRepetitionType, children ...*SchemaNode) *SchemaNode {
+		return &SchemaNode{SchemaElement: format.SchemaElement{Name: name, RepetitionType: rt}, Children: children}
 	}
-	annotate := func(node *SchemaNode, ct *parquet.ConvertedType, lt *parquet.LogicalType) *SchemaNode {
+	annotate := func(node *SchemaNode, ct *format.ConvertedType, lt *format.LogicalType) *SchemaNode {
 		node.ConvertedType, node.LogicalType = ct, lt
 		return node
 	}
@@ -2243,25 +2246,25 @@ func TestListMapAnnotation(t *testing.T) {
 }
 
 func TestListWrapperUsesFileNames(t *testing.T) {
-	int32T := parquet.Type_INT32
+	int32T := format.Type_INT32
 	// Renderers rename nodes to Element, so the legacy name rules read the file's names.
 	wrapper := &SchemaNode{
-		SchemaElement: parquet.SchemaElement{Name: "Element", RepetitionType: parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_REPEATED)},
+		SchemaElement: format.SchemaElement{Name: "Element", RepetitionType: format.FieldRepetitionTypePtr(format.FieldRepetitionType_REPEATED)},
 		ExNamePath:    []string{"root", "l", "array"},
-		Children:      []*SchemaNode{{SchemaElement: parquet.SchemaElement{Name: "x", Type: &int32T}}},
+		Children:      []*SchemaNode{{SchemaElement: format.SchemaElement{Name: "x", Type: &int32T}}},
 	}
-	list := &SchemaNode{SchemaElement: parquet.SchemaElement{Name: "l"}, Children: []*SchemaNode{wrapper}}
+	list := &SchemaNode{SchemaElement: format.SchemaElement{Name: "l"}, Children: []*SchemaNode{wrapper}}
 	require.False(t, wrapper.isListWrapper(list))
 	wrapper.ExNamePath = []string{"root", "l", "list"}
 	require.True(t, wrapper.isListWrapper(list))
 }
 
 func TestUpdateTagForMapNilChild(t *testing.T) {
-	mapConvertedType := parquet.ConvertedType_MAP
+	mapConvertedType := format.ConvertedType_MAP
 
 	t.Run("nil first child does not panic", func(t *testing.T) {
 		node := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{
+			SchemaElement: format.SchemaElement{
 				Name:          "mymap",
 				ConvertedType: &mapConvertedType,
 			},
@@ -2278,29 +2281,29 @@ func TestUpdateTagForMapNilChild(t *testing.T) {
 }
 
 func TestUpdateTagForMapChildAlreadyProcessed(t *testing.T) {
-	mapType := parquet.ConvertedType_MAP
-	listType := parquet.ConvertedType_LIST
-	int32Type := parquet.Type_INT32
+	mapType := format.ConvertedType_MAP
+	listType := format.ConvertedType_LIST
+	int32Type := format.Type_INT32
 
 	node := &SchemaNode{
-		SchemaElement: parquet.SchemaElement{
+		SchemaElement: format.SchemaElement{
 			Name:          "mymap",
 			ConvertedType: &mapType,
 		},
 		Children: []*SchemaNode{
 			{
-				SchemaElement: parquet.SchemaElement{
+				SchemaElement: format.SchemaElement{
 					Name:          "processed_child",
 					ConvertedType: &listType, // not MAP_KEY_VALUE, so already processed
 				},
 				Children: []*SchemaNode{
 					{
-						SchemaElement: parquet.SchemaElement{Name: "key", Type: &int32Type},
+						SchemaElement: format.SchemaElement{Name: "key", Type: &int32Type},
 						ExNamePath:    []string{"key"},
 						InNamePath:    []string{"root", "mymap", "key"},
 					},
 					{
-						SchemaElement: parquet.SchemaElement{Name: "value", Type: &int32Type},
+						SchemaElement: format.SchemaElement{Name: "value", Type: &int32Type},
 						ExNamePath:    []string{"value"},
 						InNamePath:    []string{"root", "mymap", "value"},
 					},
@@ -2318,11 +2321,11 @@ func TestUpdateTagForMapChildAlreadyProcessed(t *testing.T) {
 
 func TestUpdateTagFromConvertedTypeEdgeCases(t *testing.T) {
 	t.Run("INTERVAL sets length 12", func(t *testing.T) {
-		intervalType := parquet.ConvertedType_INTERVAL
-		fixedType := parquet.Type_FIXED_LEN_BYTE_ARRAY
+		intervalType := format.ConvertedType_INTERVAL
+		fixedType := format.Type_FIXED_LEN_BYTE_ARRAY
 		typeLength := int32(12)
 		node := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{
+			SchemaElement: format.SchemaElement{
 				Name:          "interval_col",
 				Type:          &fixedType,
 				TypeLength:    &typeLength,
@@ -2337,13 +2340,13 @@ func TestUpdateTagFromConvertedTypeEdgeCases(t *testing.T) {
 	})
 
 	t.Run("DECIMAL with FIXED_LEN_BYTE_ARRAY", func(t *testing.T) {
-		decimalType := parquet.ConvertedType_DECIMAL
-		fixedType := parquet.Type_FIXED_LEN_BYTE_ARRAY
+		decimalType := format.ConvertedType_DECIMAL
+		fixedType := format.Type_FIXED_LEN_BYTE_ARRAY
 		typeLength := int32(16)
 		scale := int32(2)
 		precision := int32(38)
 		node := &SchemaNode{
-			SchemaElement: parquet.SchemaElement{
+			SchemaElement: format.SchemaElement{
 				Name:          "decimal_col",
 				Type:          &fixedType,
 				TypeLength:    &typeLength,

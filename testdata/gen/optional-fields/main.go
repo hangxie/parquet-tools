@@ -3,11 +3,10 @@ package main
 import (
 	"context"
 	"log"
+	"os"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/types"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 type SubStruct struct {
@@ -22,14 +21,14 @@ type Row struct {
 }
 
 func main() {
-	fw, err := local.NewLocalFileWriter("optional-fields.parquet")
+	fw, err := os.Create("optional-fields.parquet")
 	if err != nil {
 		log.Fatalln("Can't create local file", err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Row),
-		writer.WithNP(4),
-		writer.WithCompressionCodec(parquet.CompressionCodec_GZIP),
+	pw, err := parquet.NewWriter[Row](context.Background(), fw,
+		parquet.WithNP(4),
+		parquet.WithCompressionCodec(format.CompressionCodec_GZIP),
 	)
 	if err != nil {
 		log.Fatalln("Can't create parquet writer", err)
@@ -41,15 +40,15 @@ func main() {
 			Field1: toPtr([]string{"val1", "val2"}),
 			Field2: toPtr(map[string]string{"val1": "val2"}),
 			Field3: toPtr(SubStruct{Foo: "bar"}),
-			Field4: toPtr(types.StrIntToBinary("123", "BigEndian", 12, true)),
+			Field4: toPtr(parquet.StrIntToBinary("123", "BigEndian", 12, true)),
 		},
 	}
 	for _, row := range rows {
-		if err = pw.WriteWithContext(context.Background(), row); err != nil {
+		if err = pw.Write(context.Background(), row); err != nil {
 			log.Fatalln("Write error", err)
 		}
 	}
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
+	if err = pw.CloseContext(context.Background()); err != nil {
 		log.Fatalln("WriteStop error", err)
 	}
 	if err = fw.Close(); err != nil {

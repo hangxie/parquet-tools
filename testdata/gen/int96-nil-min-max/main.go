@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 type AllTypes struct {
@@ -16,14 +16,14 @@ type AllTypes struct {
 }
 
 func main() {
-	fw, err := local.NewLocalFileWriter("int96-nil-min-max.parquet")
+	fw, err := os.Create("int96-nil-min-max.parquet")
 	if err != nil {
 		log.Fatalln("Can't create local file", err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(AllTypes),
-		writer.WithNP(4),
-		writer.WithCompressionCodec(parquet.CompressionCodec_ZSTD),
+	pw, err := parquet.NewWriter[AllTypes](context.Background(), fw,
+		parquet.WithNP(4),
+		parquet.WithCompressionCodec(format.CompressionCodec_ZSTD),
 	)
 	if err != nil {
 		log.Fatalln("Can't create parquet writer", err)
@@ -34,11 +34,11 @@ func main() {
 			Int96: nil,
 			Utf8:  fmt.Sprintf("UTF8-%d", i),
 		}
-		if err = pw.WriteWithContext(context.Background(), value); err != nil {
+		if err = pw.Write(context.Background(), value); err != nil {
 			log.Fatalln("Write error", err)
 		}
 	}
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
+	if err = pw.CloseContext(context.Background()); err != nil {
 		log.Fatalln("WriteStop error", err)
 	}
 	if err := fw.Close(); err != nil {

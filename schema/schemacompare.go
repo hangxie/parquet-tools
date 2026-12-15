@@ -1,6 +1,6 @@
 package schema
 
-import "github.com/hangxie/parquet-go/v3/parquet"
+import "github.com/parquet-tools/parquet/format"
 
 // CompareOption controls which fields are included in comparison.
 // Zero value compares only the logical schema, ignoring writer directives
@@ -25,7 +25,7 @@ func ptrEqual[T comparable](a, b *T) bool {
 }
 
 // logicalTypeEqual compares two LogicalType pointers using the generated Equals method.
-func logicalTypeEqual(a, b *parquet.LogicalType) bool {
+func logicalTypeEqual(a, b *format.LogicalType) bool {
 	if a == nil && b == nil {
 		return true
 	}
@@ -43,7 +43,7 @@ func logicalSchemaEqual(a, b *SchemaNode) bool {
 	if !ptrEqual(a.Type, b.Type) {
 		return false
 	}
-	if a.Type != nil && *a.Type == parquet.Type_FIXED_LEN_BYTE_ARRAY {
+	if a.Type != nil && *a.Type == format.Type_FIXED_LEN_BYTE_ARRAY {
 		if !ptrEqual(a.TypeLength, b.TypeLength) {
 			return false
 		}
@@ -57,7 +57,7 @@ func logicalSchemaEqual(a, b *SchemaNode) bool {
 	if !ptrEqual(a.ConvertedType, b.ConvertedType) {
 		return false
 	}
-	if a.ConvertedType != nil && *a.ConvertedType == parquet.ConvertedType_DECIMAL {
+	if a.ConvertedType != nil && *a.ConvertedType == format.ConvertedType_DECIMAL {
 		if !ptrEqual(a.Scale, b.Scale) || !ptrEqual(a.Precision, b.Precision) {
 			return false
 		}

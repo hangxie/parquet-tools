@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 type BloomFilterData struct {
@@ -19,14 +19,14 @@ type BloomFilterData struct {
 }
 
 func main() {
-	fw, err := local.NewLocalFileWriter("bloom-filter.parquet")
+	fw, err := os.Create("bloom-filter.parquet")
 	if err != nil {
 		log.Fatalln("Can't create local file", err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(BloomFilterData),
-		writer.WithNP(4),
-		writer.WithCompressionCodec(parquet.CompressionCodec_SNAPPY),
+	pw, err := parquet.NewWriter[BloomFilterData](context.Background(), fw,
+		parquet.WithNP(4),
+		parquet.WithCompressionCodec(format.CompressionCodec_SNAPPY),
 	)
 	if err != nil {
 		log.Fatalln("Can't create parquet writer", err)
@@ -39,11 +39,11 @@ func main() {
 			Score:    float64(i) * 1.5,
 			Category: fmt.Sprintf("cat-%d", i%3),
 		}
-		if err = pw.WriteWithContext(context.Background(), value); err != nil {
+		if err = pw.Write(context.Background(), value); err != nil {
 			log.Fatalln("Write error", err)
 		}
 	}
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
+	if err = pw.CloseContext(context.Background()); err != nil {
 		log.Fatalln("WriteStop error", err)
 	}
 	if err := fw.Close(); err != nil {

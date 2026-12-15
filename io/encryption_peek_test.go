@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/apache/thrift/lib/go/thrift"
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet/format"
 	"github.com/stretchr/testify/require"
 )
 
@@ -111,8 +111,8 @@ func TestReadEncryptionKeyHints(t *testing.T) {
 		// PARE file with valid thrift but no key_metadata → nil
 		"pare-no-key-metadata": {
 			setup: func(t *testing.T) string {
-				fc := parquet.NewFileCryptoMetaData()
-				fc.EncryptionAlgorithm = &parquet.EncryptionAlgorithm{AES_GCM_V1: parquet.NewAesGcmV1()}
+				fc := format.NewFileCryptoMetaData()
+				fc.EncryptionAlgorithm = &format.EncryptionAlgorithm{AES_GCM_V1: format.NewAesGcmV1()}
 				buf := thrift.NewTMemoryBuffer()
 				proto := thrift.NewTCompactProtocolConf(buf, &thrift.TConfiguration{})
 				require.NoError(t, fc.Write(context.Background(), proto))
@@ -123,9 +123,9 @@ func TestReadEncryptionKeyHints(t *testing.T) {
 		// PAR1 file with encryption_algorithm set but no key hints in footer or columns → nil
 		"par1-encrypted-no-hints": {
 			setup: func(t *testing.T) string {
-				footer := parquet.NewFileMetaData()
+				footer := format.NewFileMetaData()
 				footer.Version = 2
-				footer.EncryptionAlgorithm = &parquet.EncryptionAlgorithm{AES_GCM_V1: parquet.NewAesGcmV1()}
+				footer.EncryptionAlgorithm = &format.EncryptionAlgorithm{AES_GCM_V1: format.NewAesGcmV1()}
 				buf := thrift.NewTMemoryBuffer()
 				proto := thrift.NewTCompactProtocolConf(buf, &thrift.TConfiguration{})
 				require.NoError(t, footer.Write(context.Background(), proto))

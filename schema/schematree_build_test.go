@@ -5,10 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/reader"
-	pqschema "github.com/hangxie/parquet-go/v3/schema"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
+
 	"github.com/stretchr/testify/require"
 
 	pio "github.com/hangxie/parquet-tools/io"
@@ -16,38 +15,38 @@ import (
 
 func TestNewSchemaTreeMalformedSchema(t *testing.T) {
 	testCases := map[string]struct {
-		mutate func([]*parquet.SchemaElement) []*parquet.SchemaElement
+		mutate func([]*format.SchemaElement) []*format.SchemaElement
 		errMsg string
 	}{
-		"nil-root": {func(s []*parquet.SchemaElement) []*parquet.SchemaElement {
+		"nil-root": {func(s []*format.SchemaElement) []*format.SchemaElement {
 			s[0] = nil
 			return s
 		}, "element 0 is nil"},
-		"nil-child": {func(s []*parquet.SchemaElement) []*parquet.SchemaElement {
+		"nil-child": {func(s []*format.SchemaElement) []*format.SchemaElement {
 			s[1] = nil
 			return s
 		}, "element 1 is nil"},
-		"negative-root-count": {func(s []*parquet.SchemaElement) []*parquet.SchemaElement {
-			s[0].NumChildren = common.ToPtr(int32(-1))
+		"negative-root-count": {func(s []*format.SchemaElement) []*format.SchemaElement {
+			s[0].NumChildren = new(int32(-1))
 			return s
 		}, "negative num_children"},
-		"negative-child-count": {func(s []*parquet.SchemaElement) []*parquet.SchemaElement {
-			s[1].NumChildren = common.ToPtr(int32(-1))
+		"negative-child-count": {func(s []*format.SchemaElement) []*format.SchemaElement {
+			s[1].NumChildren = new(int32(-1))
 			return s
 		}, "negative num_children"},
-		"trailing-leaf": {func(s []*parquet.SchemaElement) []*parquet.SchemaElement {
-			return append(s, &parquet.SchemaElement{Name: "extra", Type: common.ToPtr(parquet.Type_INT32)})
+		"trailing-leaf": {func(s []*format.SchemaElement) []*format.SchemaElement {
+			return append(s, &format.SchemaElement{Name: "extra", Type: new(format.Type_INT32)})
 		}, "outside the root subtree"},
-		"trailing-group": {func(s []*parquet.SchemaElement) []*parquet.SchemaElement {
-			return append(s, &parquet.SchemaElement{Name: "extra", NumChildren: common.ToPtr(int32(0))})
+		"trailing-group": {func(s []*format.SchemaElement) []*format.SchemaElement {
+			return append(s, &format.SchemaElement{Name: "extra", NumChildren: new(int32(0))})
 		}, "outside the root subtree"},
-		"root-too-few": {func(s []*parquet.SchemaElement) []*parquet.SchemaElement {
-			s[0].NumChildren = common.ToPtr(s[0].GetNumChildren() - 1)
+		"root-too-few": {func(s []*format.SchemaElement) []*format.SchemaElement {
+			s[0].NumChildren = new(s[0].GetNumChildren() - 1)
 			return s
 		}, "outside the root subtree"},
-		"no-elements":      {func(s []*parquet.SchemaElement) []*parquet.SchemaElement { return nil }, "schema has no elements"},
-		"root-only":        {func(s []*parquet.SchemaElement) []*parquet.SchemaElement { return s[:1] }, "declares"},
-		"missing-last-one": {func(s []*parquet.SchemaElement) []*parquet.SchemaElement { return s[:len(s)-1] }, "declares"},
+		"no-elements":      {func(s []*format.SchemaElement) []*format.SchemaElement { return nil }, "schema has no elements"},
+		"root-only":        {func(s []*format.SchemaElement) []*format.SchemaElement { return s[:1] }, "declares"},
+		"missing-last-one": {func(s []*format.SchemaElement) []*format.SchemaElement { return s[:len(s)-1] }, "declares"},
 	}
 
 	// A cancelled context fails any metadata read, so it must not mask the schema error.
@@ -83,45 +82,45 @@ func TestNewSchemaTreePathMapping(t *testing.T) {
 	const jsonSchema = `{"Tag":"name=root","Fields":[
 		{"Tag":"name=group_a","Fields":[{"Tag":"name=leaf_b, type=INT32"}]},
 		{"Tag":"name=leaf_c, type=BYTE_ARRAY, convertedtype=UTF8"}]}`
-	key := func(path ...string) string { return strings.Join(path, common.ParGoPathDelimiter) }
+	key := func(path ...string) string { return strings.Join(path, parquet.PathDelimiter) }
 
 	testCases := map[string]struct {
-		mutate func(*pqschema.SchemaHandler)
+		mutate func(*parquet.SchemaHandler)
 		errMsg string
 	}{
-		"valid-translation": {func(*pqschema.SchemaHandler) {}, ""},
+		"valid-translation": {func(*parquet.SchemaHandler) {}, ""},
 		"nil-handler":       {nil, "schema handler is nil"},
-		"missing-root": {func(sh *pqschema.SchemaHandler) {
+		"missing-root": {func(sh *parquet.SchemaHandler) {
 			delete(sh.InPathToExPath, "Root")
 		}, "no external path for element 0 [Root]"},
-		"missing-child": {func(sh *pqschema.SchemaHandler) {
+		"missing-child": {func(sh *parquet.SchemaHandler) {
 			delete(sh.InPathToExPath, key("Root", "Group_a", "Leaf_b"))
 		}, "no external path for element 2 [Root.Group_a.Leaf_b]"},
-		"renamed-element": {func(sh *pqschema.SchemaHandler) {
+		"renamed-element": {func(sh *parquet.SchemaHandler) {
 			sh.SchemaElements[3].Name = "Renamed"
 		}, "no external path for element 3 [Root.Renamed]"},
-		"wrong-depth": {func(sh *pqschema.SchemaHandler) {
+		"wrong-depth": {func(sh *parquet.SchemaHandler) {
 			sh.InPathToExPath[key("Root", "Leaf_c")] = "root"
 		}, "external path [root] of element 3 [Root.Leaf_c] does not extend parent path [root]"},
-		"wrong-parent": {func(sh *pqschema.SchemaHandler) {
+		"wrong-parent": {func(sh *parquet.SchemaHandler) {
 			sh.InPathToExPath[key("Root", "Group_a", "Leaf_b")] = key("root", "other", "leaf_b")
 		}, "external path [root.other.leaf_b] of element 2 [Root.Group_a.Leaf_b] does not extend parent path [root.group_a]"},
-		"empty-name": {func(sh *pqschema.SchemaHandler) {
+		"empty-name": {func(sh *parquet.SchemaHandler) {
 			sh.InPathToExPath[key("Root", "Leaf_c")] = key("root", "")
 		}, "external path [root.] of element 3 [Root.Leaf_c] has an empty name"},
-		"changed-name": {func(sh *pqschema.SchemaHandler) {
+		"changed-name": {func(sh *parquet.SchemaHandler) {
 			sh.InPathToExPath[key("Root", "Leaf_c")] = key("root", "bogus")
 		}, "external name [bogus] of element 3 [Root.Leaf_c] does not match schema info [leaf_c]"},
-		"changed-root-name": {func(sh *pqschema.SchemaHandler) {
+		"changed-root-name": {func(sh *parquet.SchemaHandler) {
 			sh.InPathToExPath["Root"] = "bogus"
 		}, "external name [bogus] of element 0 [Root] does not match schema info [root]"},
 	}
 
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
-			handler, err := pqschema.NewSchemaHandlerFromJSON(jsonSchema)
+			handler, err := parquet.NewSchemaHandlerFromJSON(jsonSchema)
 			require.NoError(t, err)
-			pr := &reader.ParquetReader{SchemaHandler: handler, Footer: &parquet.FileMetaData{}}
+			pr := &pio.ParquetReader{SchemaHandler: handler, Footer: &format.FileMetaData{}}
 			if tc.mutate == nil {
 				pr.SchemaHandler = nil
 			} else {

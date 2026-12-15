@@ -3,11 +3,11 @@ package main
 import (
 	"context"
 	"log"
+	"os"
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 // Every value extends the previous one by 512 bytes, so DELTA_BYTE_ARRAY stores
@@ -19,27 +19,27 @@ type Record struct {
 func main() {
 	path := "delta-byte-array-bomb.parquet"
 
-	fw, err := local.NewLocalFileWriter(path)
+	fw, err := os.Create(path)
 	if err != nil {
 		log.Fatalf("Can't create file: %v", err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Record),
-		writer.WithNP(1),
-		writer.WithDataPageVersion(2),
-		writer.WithCompressionCodec(parquet.CompressionCodec_ZSTD),
-		writer.WithPageSize(512*1024*1024),
+	pw, err := parquet.NewWriter[Record](context.Background(), fw,
+		parquet.WithNP(1),
+		parquet.WithDataPageVersion(2),
+		parquet.WithCompressionCodec(format.CompressionCodec_ZSTD),
+		parquet.WithPageSize(512*1024*1024),
 	)
 	if err != nil {
 		log.Fatalf("Can't create writer: %v", err)
 	}
 
 	for i := range 1024 {
-		if err = pw.WriteWithContext(context.Background(), Record{Value: strings.Repeat("x", (i+1)*512)}); err != nil {
+		if err = pw.Write(context.Background(), Record{Value: strings.Repeat("x", (i+1)*512)}); err != nil {
 			log.Fatalf("Write error: %v", err)
 		}
 	}
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
+	if err = pw.CloseContext(context.Background()); err != nil {
 		log.Fatalf("WriteStop error: %v", err)
 	}
 	if err := fw.Close(); err != nil {

@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"time"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/types"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
+
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -87,18 +87,18 @@ type RetypeTest struct {
 }
 
 func main() {
-	fw, err := local.NewLocalFileWriter("retype.parquet")
+	fw, err := os.Create("retype.parquet")
 	if err != nil {
 		log.Fatalln("Can't create local file", err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(
-		context.Background(), fw, new(RetypeTest),
-		writer.WithNP(4),
-		writer.WithRowGroupSize(128*1024*1024),
-		writer.WithPageSize(8*1024),
-		writer.WithCompressionCodec(parquet.CompressionCodec_SNAPPY),
-		writer.WithDataPageVersion(2),
+	pw, err := parquet.NewWriter[RetypeTest](
+		context.Background(), fw,
+		parquet.WithNP(4),
+		parquet.WithRowGroupSize(128*1024*1024),
+		parquet.WithPageSize(8*1024),
+		parquet.WithCompressionCodec(format.CompressionCodec_SNAPPY),
+		parquet.WithDataPageVersion(2),
 	)
 	if err != nil {
 		log.Fatalln("Can't create parquet writer", err)
@@ -106,7 +106,7 @@ func main() {
 
 	for i := range 3 {
 		ts, _ := time.Parse("2006-01-02T15:04:05.000000Z", fmt.Sprintf("2022-01-01T%02d:%02d:%02d.%03d%03dZ", i, i, i, i, i))
-		int96Str := types.TimeToINT96(ts)
+		int96Str := parquet.TimeToINT96(ts)
 
 		// Create JSON/BSON data
 		jsonObj := map[string]any{
@@ -185,7 +185,7 @@ func main() {
 		// Add elements to list of structs (variable number based on i)
 		for j := range i {
 			elemTs, _ := time.Parse("2006-01-02T15:04:05.000000Z", fmt.Sprintf("2022-02-%02dT%02d:%02d:%02d.000000Z", j+1, j, j, j))
-			elemInt96 := types.TimeToINT96(elemTs)
+			elemInt96 := parquet.TimeToINT96(elemTs)
 			elemBsonObj := map[string]any{"elem": j, "parent": i}
 			elemBsonStr, _ := bson.Marshal(elemBsonObj)
 
@@ -200,7 +200,7 @@ func main() {
 		for j := range i {
 			mapKey := fmt.Sprintf("key-%d", j)
 			mapTs, _ := time.Parse("2006-01-02T15:04:05.000000Z", fmt.Sprintf("2022-03-%02dT%02d:%02d:%02d.000000Z", j+1, j, j, j))
-			mapInt96 := types.TimeToINT96(mapTs)
+			mapInt96 := parquet.TimeToINT96(mapTs)
 			valueBsonObj := map[string]any{"map_value": j, "parent": i}
 			valueBsonStr, _ := bson.Marshal(valueBsonObj)
 
@@ -231,12 +231,12 @@ func main() {
 		_ = listElemBsonStr
 		_ = mapValueBsonStr
 
-		if err = pw.WriteWithContext(context.Background(), value); err != nil {
+		if err = pw.Write(context.Background(), value); err != nil {
 			log.Fatalln("Write error", err)
 		}
 	}
 
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
+	if err = pw.CloseContext(context.Background()); err != nil {
 		log.Fatalln("WriteStop error", err)
 	}
 	if err := fw.Close(); err != nil {

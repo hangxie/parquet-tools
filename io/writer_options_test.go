@@ -5,17 +5,17 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/types"
+	"github.com/parquet-tools/parquet"
 	"github.com/stretchr/testify/require"
 )
 
 func TestParseValueMode(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
-		want    types.ValueMode
+		want    parquet.ValueMode
 		invalid bool
 	}{
-		{"", types.ValueModeInterpreted, false}, {"interpreted", types.ValueModeInterpreted, false}, {"raw", types.ValueModeRaw, false}, {"auto", 0, true},
+		{"", parquet.ValueModeInterpreted, false}, {"interpreted", parquet.ValueModeInterpreted, false}, {"raw", parquet.ValueModeRaw, false}, {"auto", 0, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := ParseValueMode(tc.name)
@@ -30,6 +30,6 @@ func TestParseValueMode(t *testing.T) {
 }
 
 func TestWriterValueModeRejectsInvalidMode(t *testing.T) {
-	_, err := NewJSONWriter(context.Background(), filepath.Join(t.TempDir(), "output.parquet"), WriteOption{ValueMode: types.ValueMode(99)}, `{"Tag":"name=root","Fields":[{"Tag":"name=Value, type=INT64"}]}`)
+	_, err := NewJSONWriter(context.Background(), filepath.Join(t.TempDir(), "output.parquet"), WriteOption{ValueMode: parquet.ValueMode(99)}, `{"Tag":"name=root","Fields":[{"Tag":"name=Value, type=INT64"}]}`)
 	require.ErrorContains(t, err, "unsupported value mode")
 }

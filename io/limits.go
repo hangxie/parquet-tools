@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/reader"
+	"github.com/parquet-tools/parquet"
 )
 
 // noLimit is the flag value that disables a read limit.
@@ -14,20 +14,20 @@ type readLimit struct {
 	flag   string
 	option string
 	size   int64
-	apply  func(int64) reader.ReaderOption
+	apply  func(int64) parquet.ReaderOption
 }
 
 func readLimits(opt ReadOption) []readLimit {
 	return []readLimit{
-		{"--max-page-size", "reader.WithMaxPageSize", opt.MaxPageSize, reader.WithMaxPageSize},
-		{"--max-decompressed-size", "reader.WithMaxDecompressedSize", opt.MaxDecompressedSize, reader.WithMaxDecompressedSize},
-		{"--max-decoded-batch-bytes", "reader.WithMaxDecodedBatchBytes", opt.MaxDecodedBatchBytes, reader.WithMaxDecodedBatchBytes},
+		{"--max-page-size", "reader.WithMaxPageSize", opt.MaxPageSize, parquet.WithMaxPageSize},
+		{"--max-decompressed-size", "reader.WithMaxDecompressedSize", opt.MaxDecompressedSize, parquet.WithMaxDecompressedSize},
+		{"--max-decoded-batch-bytes", "reader.WithMaxDecodedBatchBytes", opt.MaxDecodedBatchBytes, parquet.WithMaxDecodedBatchBytes},
 	}
 }
 
 // buildLimitOptions leaves a zero limit to the parquet-go default.
-func buildLimitOptions(opt ReadOption) ([]reader.ReaderOption, error) {
-	var opts []reader.ReaderOption
+func buildLimitOptions(opt ReadOption) ([]parquet.ReaderOption, error) {
+	var opts []parquet.ReaderOption
 	for _, limit := range readLimits(opt) {
 		switch {
 		case limit.size == 0:

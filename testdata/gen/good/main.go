@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 type Shoe struct {
@@ -21,18 +21,18 @@ var shoes = []Shoe{
 	{"steph_curry", "curry7"},
 }
 
-func writeFile(filename string, codec parquet.CompressionCodec) error {
-	fw, err := local.NewLocalFileWriter(filename)
+func writeFile(filename string, codec format.CompressionCodec) error {
+	fw, err := os.Create(filename)
 	if err != nil {
 		return fmt.Errorf("can't create local file %s: %w", filename, err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(
+	pw, err := parquet.NewWriter[Shoe](
 		context.Background(),
 		fw,
-		new(Shoe),
-		writer.WithNP(4),
-		writer.WithCompressionCodec(codec),
+
+		parquet.WithNP(4),
+		parquet.WithCompressionCodec(codec),
 	)
 	if err != nil {
 		_ = fw.Close()
@@ -40,11 +40,11 @@ func writeFile(filename string, codec parquet.CompressionCodec) error {
 	}
 
 	for _, s := range shoes {
-		if err = pw.WriteWithContext(context.Background(), s); err != nil {
+		if err = pw.Write(context.Background(), s); err != nil {
 			return fmt.Errorf("write error for %s: %w", filename, err)
 		}
 	}
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
+	if err = pw.CloseContext(context.Background()); err != nil {
 		return fmt.Errorf("WriteStop error for %s: %w", filename, err)
 	}
 	if err = fw.Close(); err != nil {
@@ -56,10 +56,10 @@ func writeFile(filename string, codec parquet.CompressionCodec) error {
 func main() {
 	files := []struct {
 		name  string
-		codec parquet.CompressionCodec
+		codec format.CompressionCodec
 	}{
-		{"good.parquet", parquet.CompressionCodec_GZIP},
-		{"good-snappy.parquet", parquet.CompressionCodec_SNAPPY},
+		{"good.parquet", format.CompressionCodec_GZIP},
+		{"good-snappy.parquet", format.CompressionCodec_SNAPPY},
 	}
 
 	for _, f := range files {

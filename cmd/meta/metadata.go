@@ -1,6 +1,6 @@
 package meta
 
-import "github.com/hangxie/parquet-go/v3/parquet"
+import "github.com/parquet-tools/parquet/format"
 
 type keyValueMeta struct {
 	Key   string
@@ -104,7 +104,7 @@ type parquetMeta struct {
 	RowGroups           []rowGroupMeta
 }
 
-func keyValueMetadata(values []*parquet.KeyValue) []keyValueMeta {
+func keyValueMetadata(values []*format.KeyValue) []keyValueMeta {
 	result := make([]keyValueMeta, 0, len(values))
 	for _, value := range values {
 		if value != nil {
@@ -114,7 +114,7 @@ func keyValueMetadata(values []*parquet.KeyValue) []keyValueMeta {
 	return result
 }
 
-func sortingColumnMeta(columns []*parquet.SortingColumn) []sortingMeta {
+func sortingColumnMeta(columns []*format.SortingColumn) []sortingMeta {
 	result := make([]sortingMeta, 0, len(columns))
 	for _, column := range columns {
 		if column == nil {
@@ -129,7 +129,7 @@ func sortingColumnMeta(columns []*parquet.SortingColumn) []sortingMeta {
 	return result
 }
 
-func encryptionAlgorithmName(algorithm *parquet.EncryptionAlgorithm) *string {
+func encryptionAlgorithmName(algorithm *format.EncryptionAlgorithm) *string {
 	if algorithm == nil {
 		return nil
 	}
@@ -142,7 +142,7 @@ func encryptionAlgorithmName(algorithm *parquet.EncryptionAlgorithm) *string {
 	return new("UNKNOWN")
 }
 
-func columnOrderNames(orders []*parquet.ColumnOrder) []string {
+func columnOrderNames(orders []*format.ColumnOrder) []string {
 	result := make([]string, 0, len(orders))
 	for _, order := range orders {
 		if order != nil && order.TYPE_ORDER != nil {
@@ -154,7 +154,7 @@ func columnOrderNames(orders []*parquet.ColumnOrder) []string {
 	return result
 }
 
-func encodingStatistics(statistics []*parquet.PageEncodingStats) []encodingStatMeta {
+func encodingStatistics(statistics []*format.PageEncodingStats) []encodingStatMeta {
 	result := make([]encodingStatMeta, 0, len(statistics))
 	for _, statistic := range statistics {
 		if statistic != nil {
@@ -164,7 +164,7 @@ func encodingStatistics(statistics []*parquet.PageEncodingStats) []encodingStatM
 	return result
 }
 
-func sizeStatistics(statistics *parquet.SizeStatistics) *sizeStatisticsMeta {
+func sizeStatistics(statistics *format.SizeStatistics) *sizeStatisticsMeta {
 	if statistics == nil {
 		return nil
 	}
@@ -175,7 +175,7 @@ func sizeStatistics(statistics *parquet.SizeStatistics) *sizeStatisticsMeta {
 	}
 }
 
-func geospatialStatistics(statistics *parquet.GeospatialStatistics) *geospatialStatisticsMeta {
+func geospatialStatistics(statistics *format.GeospatialStatistics) *geospatialStatisticsMeta {
 	if statistics == nil {
 		return nil
 	}

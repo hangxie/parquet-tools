@@ -3,11 +3,11 @@ package main
 import (
 	"context"
 	"log"
+	"os"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
 )
 
 // Struct MAP keys that nest a struct or hold byte-backed logical types, whose JSON form
@@ -48,12 +48,12 @@ func mustBSON(doc bson.D) string {
 }
 
 func main() {
-	file, err := local.NewLocalFileWriter("struct-map-keys.parquet")
+	file, err := os.Create("struct-map-keys.parquet")
 	if err != nil {
 		log.Fatalf("Failed to create file: %v", err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), file, new(StructMapKeys), writer.WithNP(1))
+	pw, err := parquet.NewWriter[StructMapKeys](context.Background(), file, parquet.WithNP(1))
 	if err != nil {
 		log.Fatalf("Failed to create parquet writer: %v", err)
 	}
@@ -88,12 +88,12 @@ func main() {
 		},
 	}
 	for _, row := range rows {
-		if err := pw.WriteWithContext(context.Background(), row); err != nil {
+		if err := pw.Write(context.Background(), row); err != nil {
 			log.Fatalf("Failed to write data: %v", err)
 		}
 	}
 
-	if err := pw.WriteStopWithContext(context.Background()); err != nil {
+	if err := pw.CloseContext(context.Background()); err != nil {
 		log.Fatalf("Failed to close parquet writer: %v", err)
 	}
 

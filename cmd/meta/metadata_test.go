@@ -3,12 +3,12 @@ package meta
 import (
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet/format"
 	"github.com/stretchr/testify/require"
 )
 
 func TestSortingColumnsPreserveNullPlacementAndPrecedence(t *testing.T) {
-	columns := sortingColumnMeta([]*parquet.SortingColumn{
+	columns := sortingColumnMeta([]*format.SortingColumn{
 		nil,
 		{ColumnIdx: 2, Descending: true, NullsFirst: false},
 		{ColumnIdx: 0, Descending: false, NullsFirst: true},
@@ -25,7 +25,7 @@ func TestKeyValueMetadata(t *testing.T) {
 	require.Equal(t, []keyValueMeta{
 		{Key: "key"},
 		{Key: "key-with-value", Value: &value},
-	}, keyValueMetadata([]*parquet.KeyValue{
+	}, keyValueMetadata([]*format.KeyValue{
 		nil,
 		{Key: "key"},
 		{Key: "key-with-value", Value: &value},
@@ -34,20 +34,20 @@ func TestKeyValueMetadata(t *testing.T) {
 
 func TestEncryptionAlgorithmName(t *testing.T) {
 	testCases := map[string]struct {
-		algorithm *parquet.EncryptionAlgorithm
+		algorithm *format.EncryptionAlgorithm
 		expected  *string
 	}{
 		"absent": {},
 		"gcm": {
-			algorithm: &parquet.EncryptionAlgorithm{AES_GCM_V1: &parquet.AesGcmV1{}},
+			algorithm: &format.EncryptionAlgorithm{AES_GCM_V1: &format.AesGcmV1{}},
 			expected:  new("AES_GCM_V1"),
 		},
 		"gcm-ctr": {
-			algorithm: &parquet.EncryptionAlgorithm{AES_GCM_CTR_V1: &parquet.AesGcmCtrV1{}},
+			algorithm: &format.EncryptionAlgorithm{AES_GCM_CTR_V1: &format.AesGcmCtrV1{}},
 			expected:  new("AES_GCM_CTR_V1"),
 		},
 		"unknown": {
-			algorithm: &parquet.EncryptionAlgorithm{},
+			algorithm: &format.EncryptionAlgorithm{},
 			expected:  new("UNKNOWN"),
 		},
 	}
@@ -61,18 +61,18 @@ func TestEncryptionAlgorithmName(t *testing.T) {
 
 func TestColumnOrderNames(t *testing.T) {
 	testCases := map[string]struct {
-		orders   []*parquet.ColumnOrder
+		orders   []*format.ColumnOrder
 		expected []string
 	}{
 		"absent": {
 			expected: []string{},
 		},
 		"type-defined": {
-			orders:   []*parquet.ColumnOrder{{TYPE_ORDER: &parquet.TypeDefinedOrder{}}},
+			orders:   []*format.ColumnOrder{{TYPE_ORDER: &format.TypeDefinedOrder{}}},
 			expected: []string{"TYPE_DEFINED_ORDER"},
 		},
 		"undefined": {
-			orders:   []*parquet.ColumnOrder{nil, {}},
+			orders:   []*format.ColumnOrder{nil, {}},
 			expected: []string{"UNDEFINED", "UNDEFINED"},
 		},
 	}

@@ -7,12 +7,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"time"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/types"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
+
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -84,16 +84,16 @@ type AllTypes struct {
 }
 
 func main() {
-	fw, err := local.NewLocalFileWriter("all-types.parquet")
+	fw, err := os.Create("all-types.parquet")
 	if err != nil {
 		log.Fatalln("Can't create local file", err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(AllTypes),
-		writer.WithNP(4),
-		writer.WithRowGroupSize(128*1024*1024),
-		writer.WithPageSize(8*1024),
-		writer.WithCompressionCodec(parquet.CompressionCodec_SNAPPY),
+	pw, err := parquet.NewWriter[AllTypes](context.Background(), fw,
+		parquet.WithNP(4),
+		parquet.WithRowGroupSize(128*1024*1024),
+		parquet.WithPageSize(8*1024),
+		parquet.WithCompressionCodec(format.CompressionCodec_SNAPPY),
 	)
 	if err != nil {
 		log.Fatalln("Can't create parquet writer", err)
@@ -113,9 +113,9 @@ func main() {
 			Bool:              i%2 == 0,
 			Int32:             int32(i),
 			Int64:             int64(i),
-			Int96:             types.TimeToINT96(ts),
+			Int96:             parquet.TimeToINT96(ts),
 			Float:             float32(i) * 0.5,
-			Float16Val:        types.Float32ToFloat16(float32(i) * 0.5),
+			Float16Val:        parquet.Float32ToFloat16(float32(i) * 0.5),
 			Double:            float64(i) * 0.5,
 			ByteArray:         fmt.Sprintf("ByteArray-%d", i),
 			Enum:              fmt.Sprintf("Enum-%d", i),
@@ -151,8 +151,8 @@ func main() {
 			Interval:          bytes.Repeat(interval, 3),
 			Decimal1:          decimals[i],
 			Decimal2:          int64(decimals[i]),
-			Decimal3:          types.StrIntToBinary(fmt.Sprintf("%0.2f", float32(decimals[i]/100.0)), "BigEndian", 12, true),
-			Decimal4:          types.StrIntToBinary(fmt.Sprintf("%0.2f", float32(decimals[i]/100.0)), "BigEndian", 0, true),
+			Decimal3:          parquet.StrIntToBinary(fmt.Sprintf("%0.2f", float32(decimals[i]/100.0)), "BigEndian", 12, true),
+			Decimal4:          parquet.StrIntToBinary(fmt.Sprintf("%0.2f", float32(decimals[i]/100.0)), "BigEndian", 0, true),
 			Decimal5:          decimals[i],
 			DecimalPointer:    nil,
 			Map:               map[string]int32{},
@@ -178,17 +178,17 @@ func main() {
 			for k := range j {
 				key := fmt.Sprintf("Embedded-%d", k)
 				nested.Map[key] = int32(k)
-				nested.List = append(nested.List, types.StrIntToBinary(fmt.Sprintf("%0.2f", float32(decimals[k]/100.0)), "BigEndian", 12, true))
+				nested.List = append(nested.List, parquet.StrIntToBinary(fmt.Sprintf("%0.2f", float32(decimals[k]/100.0)), "BigEndian", 12, true))
 			}
 			value.NestedMap[key] = nested
 			value.NestedList = append(value.NestedList, nested)
 		}
 
-		if err = pw.WriteWithContext(context.Background(), value); err != nil {
+		if err = pw.Write(context.Background(), value); err != nil {
 			log.Fatalln("Write error", err)
 		}
 	}
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
+	if err = pw.CloseContext(context.Background()); err != nil {
 		log.Fatalln("WriteStop error", err)
 	}
 	if err := fw.Close(); err != nil {

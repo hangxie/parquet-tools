@@ -5,17 +5,17 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 // codecsWithLevels lists codecs that support compression levels.
-var codecsWithLevels = map[string]parquet.CompressionCodec{
-	"GZIP":    parquet.CompressionCodec_GZIP,
-	"ZSTD":    parquet.CompressionCodec_ZSTD,
-	"BROTLI":  parquet.CompressionCodec_BROTLI,
-	"LZ4_RAW": parquet.CompressionCodec_LZ4_RAW,
-	"LZ4":     parquet.CompressionCodec_LZ4,
+var codecsWithLevels = map[string]format.CompressionCodec{
+	"GZIP":    format.CompressionCodec_GZIP,
+	"ZSTD":    format.CompressionCodec_ZSTD,
+	"BROTLI":  format.CompressionCodec_BROTLI,
+	"LZ4_RAW": format.CompressionCodec_LZ4_RAW,
+	"LZ4":     format.CompressionCodec_LZ4,
 }
 
 // codecsWithoutLevels lists codecs that do not support levels.
@@ -64,7 +64,7 @@ func parseCompressionLevel(item string) (string, int, error) {
 // writer options for each. Input is a slice of strings, each containing one or
 // more comma-separated CODEC=LEVEL pairs. Inputs are processed left-to-right;
 // later values override earlier ones for the same codec.
-func ParseCompressionLevels(levels []string) ([]writer.WriterOption, error) {
+func ParseCompressionLevels(levels []string) ([]parquet.WriterOption, error) {
 	if len(levels) == 0 {
 		return nil, nil
 	}
@@ -97,9 +97,9 @@ func ParseCompressionLevels(levels []string) ([]writer.WriterOption, error) {
 		return nil, nil
 	}
 
-	opts := make([]writer.WriterOption, 0, len(order))
+	opts := make([]parquet.WriterOption, 0, len(order))
 	for _, codec := range order {
-		opts = append(opts, writer.WithCompressionLevel(codecsWithLevels[codec], parsed[codec]))
+		opts = append(opts, parquet.WithCompressionLevel(codecsWithLevels[codec], parsed[codec]))
 	}
 	return opts, nil
 }

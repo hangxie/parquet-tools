@@ -5,8 +5,8 @@ import (
 	"maps"
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 func (s *SchemaNode) GetTagMap() map[string]string {
@@ -38,7 +38,7 @@ func (s *SchemaNode) getTagMap() map[string]string {
 		return tagMap
 	}
 
-	if s.Type != nil && *s.Type == parquet.Type_FIXED_LEN_BYTE_ARRAY {
+	if s.Type != nil && *s.Type == format.Type_FIXED_LEN_BYTE_ARRAY {
 		tagMap["length"] = fmt.Sprint(*s.TypeLength)
 	}
 
@@ -125,7 +125,7 @@ func (s *SchemaNode) updateTagForList(tagMap map[string]string) {
 		// 2-level LIST => Element (of repeated scalar type), the element is
 		// rendered as the slice itself so its value type is not repeated
 		element := *s.Children[0]
-		element.RepetitionType = parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_REQUIRED)
+		element.RepetitionType = format.FieldRepetitionTypePtr(format.FieldRepetitionType_REQUIRED)
 		maps.Copy(tagMap, element.getTagMapWithPrefix("value"))
 	}
 }
@@ -135,7 +135,7 @@ func (s *SchemaNode) updateTagForMap(tagMap map[string]string) {
 		// meaningless interim layer
 		return
 	}
-	if s.Children[0].ConvertedType != nil && *s.Children[0].ConvertedType != parquet.ConvertedType_MAP_KEY_VALUE {
+	if s.Children[0].ConvertedType != nil && *s.Children[0].ConvertedType != format.ConvertedType_MAP_KEY_VALUE {
 		// child nodes have been processed
 		return
 	}
@@ -154,17 +154,17 @@ func (s *SchemaNode) updateTagFromConvertedType(tagMap map[string]string) {
 	tagMap["convertedtype"] = s.ConvertedType.String()
 
 	switch *s.ConvertedType {
-	case parquet.ConvertedType_LIST:
+	case format.ConvertedType_LIST:
 		s.updateTagForList(tagMap)
-	case parquet.ConvertedType_MAP:
+	case format.ConvertedType_MAP:
 		s.updateTagForMap(tagMap)
-	case parquet.ConvertedType_DECIMAL:
+	case format.ConvertedType_DECIMAL:
 		tagMap["scale"] = fmt.Sprint(*s.Scale)
 		tagMap["precision"] = fmt.Sprint(*s.Precision)
-		if *s.Type == parquet.Type_FIXED_LEN_BYTE_ARRAY {
+		if *s.Type == format.Type_FIXED_LEN_BYTE_ARRAY {
 			tagMap["length"] = fmt.Sprint(*s.TypeLength)
 		}
-	case parquet.ConvertedType_INTERVAL:
+	case format.ConvertedType_INTERVAL:
 		tagMap["length"] = "12"
 	}
 }
@@ -234,7 +234,7 @@ func (s *SchemaNode) GetPathMap() map[string]*SchemaNode {
 	for len(queue) > 0 {
 		node := queue[0]
 		queue = append(queue[1:], node.Children...)
-		retVal[strings.Join(node.InNamePath[1:], common.ParGoPathDelimiter)] = node
+		retVal[strings.Join(node.InNamePath[1:], parquet.PathDelimiter)] = node
 	}
 	return retVal
 }
@@ -247,13 +247,13 @@ func (s *SchemaNode) GetInExNameMap() map[string][]string {
 	for len(queue) > 0 {
 		node := queue[0]
 		queue = append(queue[1:], node.Children...)
-		inPath := strings.Join(node.InNamePath[1:], common.ParGoPathDelimiter)
+		inPath := strings.Join(node.InNamePath[1:], parquet.PathDelimiter)
 		retVal[inPath] = node.ExNamePath[1:]
 	}
 	return retVal
 }
 
-func typeStr(se parquet.SchemaElement) string {
+func typeStr(se format.SchemaElement) string {
 	if se.Type != nil {
 		return se.Type.String()
 	}
@@ -266,14 +266,14 @@ func typeStr(se parquet.SchemaElement) string {
 	return "STRUCT"
 }
 
-func repetitionTypeStr(se parquet.SchemaElement) string {
+func repetitionTypeStr(se format.SchemaElement) string {
 	if se.RepetitionType == nil {
 		return "REQUIRED"
 	}
 	return se.RepetitionType.String()
 }
 
-func timeUnitToTag(timeUnit *parquet.TimeUnit) string {
+func timeUnitToTag(timeUnit *format.TimeUnit) string {
 	if timeUnit == nil {
 		return ""
 	}

@@ -12,9 +12,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/reader"
-	"github.com/hangxie/parquet-go/v3/source/local"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 
 	pio "github.com/hangxie/parquet-tools/io"
 	pschema "github.com/hangxie/parquet-tools/schema"
@@ -111,9 +110,9 @@ func ChunkPathMismatches(t *testing.T, fileName string) []string {
 	t.Helper()
 
 	pr := openAsStored(t, fileName)
-	leaves := schemaLeafPaths(pr.Footer.Schema)
+	leaves := schemaLeafPaths(pr.Footer().Schema)
 	var mismatches []string
-	for rg, rowGroup := range pr.Footer.RowGroups {
+	for rg, rowGroup := range pr.Footer().RowGroups {
 		if len(rowGroup.Columns) != len(leaves) {
 			mismatches = append(mismatches, fmt.Sprintf("row group %d has %d column chunks for %d leaves", rg, len(rowGroup.Columns), len(leaves)))
 			continue
@@ -133,12 +132,12 @@ func TimeAnnotations(t *testing.T, fileName string) map[string]string {
 	t.Helper()
 
 	annotations := map[string]string{}
-	for _, element := range openAsStored(t, fileName).Footer.Schema {
+	for _, element := range openAsStored(t, fileName).Footer().Schema {
 		converted := "none"
 		if element.IsSetConvertedType() {
 			switch ct := element.GetConvertedType(); ct {
-			case parquet.ConvertedType_TIME_MILLIS, parquet.ConvertedType_TIME_MICROS,
-				parquet.ConvertedType_TIMESTAMP_MILLIS, parquet.ConvertedType_TIMESTAMP_MICROS:
+			case format.ConvertedType_TIME_MILLIS, format.ConvertedType_TIME_MICROS,
+				format.ConvertedType_TIMESTAMP_MILLIS, format.ConvertedType_TIMESTAMP_MICROS:
 				converted = ct.String()
 			}
 		}
@@ -167,7 +166,7 @@ var LegacyTimeTypesWritten = map[string]string{
 	"time_micros":      "TIME_MICROS / TIME(MICROS, UTC)",
 }
 
-func timeUnitName(unit *parquet.TimeUnit) string {
+func timeUnitName(unit *format.TimeUnit) string {
 	switch {
 	case unit == nil:
 		return "no unit"
@@ -189,7 +188,7 @@ func utcName(adjusted bool) string {
 }
 
 // schemaLeafPaths lists the path of every leaf in a flattened schema, in order.
-func schemaLeafPaths(schema []*parquet.SchemaElement) [][]string {
+func schemaLeafPaths(schema []*format.SchemaElement) [][]string {
 	var paths [][]string
 	next := 1
 	var walk func(parent []string, children int32)
@@ -261,8 +260,8 @@ func RawColumns(t *testing.T, fileName string) map[string][]string {
 
 	pr := openAsStored(t, fileName)
 	columns := map[string][]string{}
-	for i, path := range schemaLeafPaths(pr.Footer.Schema) {
-		values, rls, dls, err := pr.ReadColumnByIndexWithContext(t.Context(), int64(i), pr.GetNumRows())
+	for i, path := range schemaLeafPaths(pr.Footer().Schema) {
+		values, rls, dls, err := pr.ReadColumnByIndex(t.Context(), int64(i), pr.NumRows())
 		if err != nil {
 			t.Fatal("cannot read column:", strings.Join(path, "."), "because of:", err.Error())
 		}
@@ -277,21 +276,13 @@ func RawColumns(t *testing.T, fileName string) map[string][]string {
 
 // openAsStored opens fileName without parquet-tools' reader, which renames the footer schema to Go names and
 // replaces stored chunk paths with positional ones, and closes it when the test ends.
-func openAsStored(t *testing.T, fileName string) *reader.ParquetReader {
+func openAsStored(t *testing.T, fileName string) *parquet.ColumnReader {
 	t.Helper()
 
-	src, err := local.NewLocalFileReader(fileName)
+	pr, err := parquet.OpenColumnFile(t.Context(), fileName)
 	if err != nil {
 		t.Fatal("cannot open parquet file:", fileName, "because of:", err.Error())
 	}
-	pr, err := reader.NewParquetReaderWithContext(t.Context(), src, nil)
-	if err != nil {
-		_ = src.Close()
-		t.Fatal("cannot read parquet footer:", fileName, "because of:", err.Error())
-	}
-	t.Cleanup(func() {
-		_ = pr.ReadStopWithContext(context.Background())
-		_ = src.Close()
-	})
+	t.Cleanup(func() { _ = pr.Close() })
 	return pr
 }

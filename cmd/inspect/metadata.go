@@ -1,8 +1,8 @@
 package inspect
 
-import "github.com/hangxie/parquet-go/v3/parquet"
+import "github.com/parquet-tools/parquet/format"
 
-func addKeyValueMetadata(output map[string]any, values []*parquet.KeyValue) {
+func addKeyValueMetadata(output map[string]any, values []*format.KeyValue) {
 	if len(values) == 0 {
 		return
 	}
@@ -20,7 +20,7 @@ func addKeyValueMetadata(output map[string]any, values []*parquet.KeyValue) {
 	output["keyValueMetadata"] = metadata
 }
 
-func addRowGroupMetadata(output map[string]any, rowGroup *parquet.RowGroup) {
+func addRowGroupMetadata(output map[string]any, rowGroup *format.RowGroup) {
 	if rowGroup.FileOffset != nil {
 		output["fileOffset"] = *rowGroup.FileOffset
 	}
@@ -50,7 +50,7 @@ func addRowGroupMetadata(output map[string]any, rowGroup *parquet.RowGroup) {
 	}
 }
 
-func addColumnMetadata(output map[string]any, column *parquet.ColumnChunk) {
+func addColumnMetadata(output map[string]any, column *format.ColumnChunk) {
 	metadata := column.MetaData
 	output["fileOffset"] = column.FileOffset
 	output["dataPageOffset"] = metadata.DataPageOffset
@@ -100,7 +100,7 @@ func addColumnMetadata(output map[string]any, column *parquet.ColumnChunk) {
 	}
 }
 
-func addSchemaElementMetadata(output map[string]any, element *parquet.SchemaElement) {
+func addSchemaElementMetadata(output map[string]any, element *format.SchemaElement) {
 	if element == nil {
 		return
 	}
@@ -113,7 +113,7 @@ func addSchemaElementMetadata(output map[string]any, element *parquet.SchemaElem
 	addOptional(output, "fieldId", element.FieldID)
 }
 
-func addFileMetadata(output map[string]any, footer *parquet.FileMetaData) {
+func addFileMetadata(output map[string]any, footer *format.FileMetaData) {
 	addKeyValueMetadata(output, footer.KeyValueMetadata)
 	if len(footer.ColumnOrders) > 0 {
 		orders := make([]string, len(footer.ColumnOrders))

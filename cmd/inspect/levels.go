@@ -5,14 +5,14 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/reader"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 
+	pio "github.com/hangxie/parquet-tools/io"
 	pschema "github.com/hangxie/parquet-tools/schema"
 )
 
-func (c Cmd) inspectRowGroup(reader *reader.ParquetReader, rowGroupIndex int, inExNameMap map[string][]string, pathMap map[string]*pschema.SchemaNode) error {
+func (c Cmd) inspectRowGroup(reader *pio.ParquetReader, rowGroupIndex int, inExNameMap map[string][]string, pathMap map[string]*pschema.SchemaNode) error {
 	footer := reader.Footer
 
 	if rowGroupIndex < 0 || rowGroupIndex >= len(footer.RowGroups) {
@@ -42,8 +42,8 @@ func (c Cmd) inspectRowGroup(reader *reader.ParquetReader, rowGroupIndex int, in
 	return c.printJSON(output)
 }
 
-func (c Cmd) buildColumnChunkBrief(index int, col *parquet.ColumnChunk, inExNameMap map[string][]string, pathMap map[string]*pschema.SchemaNode) map[string]any {
-	pathKey := strings.Join(col.MetaData.PathInSchema, common.ParGoPathDelimiter)
+func (c Cmd) buildColumnChunkBrief(index int, col *format.ColumnChunk, inExNameMap map[string][]string, pathMap map[string]*pschema.SchemaNode) map[string]any {
+	pathKey := strings.Join(col.MetaData.PathInSchema, parquet.PathDelimiter)
 	pathInSchema := c.resolvePathInSchema(col.MetaData.PathInSchema, inExNameMap)
 	schemaNode := pathMap[pathKey]
 
@@ -80,7 +80,7 @@ func (c Cmd) buildColumnChunkBrief(index int, col *parquet.ColumnChunk, inExName
 }
 
 // Level 3: Column chunk details and pages with brief info
-func (c Cmd) inspectColumnChunk(ctx context.Context, reader *reader.ParquetReader, rowGroupIndex, columnChunkIndex int, inExNameMap map[string][]string, pathMap map[string]*pschema.SchemaNode) error {
+func (c Cmd) inspectColumnChunk(ctx context.Context, reader *pio.ParquetReader, rowGroupIndex, columnChunkIndex int, inExNameMap map[string][]string, pathMap map[string]*pschema.SchemaNode) error {
 	footer := reader.Footer
 
 	if rowGroupIndex < 0 || rowGroupIndex >= len(footer.RowGroups) {
@@ -94,7 +94,7 @@ func (c Cmd) inspectColumnChunk(ctx context.Context, reader *reader.ParquetReade
 	}
 
 	col := rg.Columns[columnChunkIndex]
-	pathKey := strings.Join(col.MetaData.PathInSchema, common.ParGoPathDelimiter)
+	pathKey := strings.Join(col.MetaData.PathInSchema, parquet.PathDelimiter)
 	pathInSchema := c.resolvePathInSchema(col.MetaData.PathInSchema, inExNameMap)
 	schemaNode := pathMap[pathKey]
 
@@ -150,7 +150,7 @@ func (c Cmd) inspectColumnChunk(ctx context.Context, reader *reader.ParquetReade
 }
 
 // Level 4: Page details and values
-func (c Cmd) inspectPage(ctx context.Context, reader *reader.ParquetReader, rowGroupIndex, columnChunkIndex, pageIndex int, pathMap map[string]*pschema.SchemaNode) error {
+func (c Cmd) inspectPage(ctx context.Context, reader *pio.ParquetReader, rowGroupIndex, columnChunkIndex, pageIndex int, pathMap map[string]*pschema.SchemaNode) error {
 	footer := reader.Footer
 
 	if rowGroupIndex < 0 || rowGroupIndex >= len(footer.RowGroups) {
@@ -162,7 +162,7 @@ func (c Cmd) inspectPage(ctx context.Context, reader *reader.ParquetReader, rowG
 		return fmt.Errorf("column chunk index %d out of range [0, %d)", columnChunkIndex, len(rg.Columns))
 	}
 	col := rg.Columns[columnChunkIndex]
-	pathKey := strings.Join(col.MetaData.PathInSchema, common.ParGoPathDelimiter)
+	pathKey := strings.Join(col.MetaData.PathInSchema, parquet.PathDelimiter)
 	schemaNode := pathMap[pathKey]
 
 	// Read pages
@@ -177,7 +177,7 @@ func (c Cmd) inspectPage(ctx context.Context, reader *reader.ParquetReader, rowG
 	page := pages[pageIndex]
 
 	// Read page values
-	values, err := c.readPageValues(ctx, reader, rowGroupIndex, columnChunkIndex, col, schemaNode, pages, pageIndex)
+	values, err := c.readPageValues(ctx, reader, rowGroupIndex, columnChunkIndex, schemaNode, pages, pageIndex)
 	if err != nil {
 		return fmt.Errorf("failed to read page values: %w", err)
 	}

@@ -5,9 +5,6 @@ import (
 	"fmt"
 	"regexp"
 
-	"github.com/hangxie/parquet-go/v3/reader"
-	"github.com/hangxie/parquet-go/v3/writer"
-
 	pio "github.com/hangxie/parquet-tools/io"
 	pschema "github.com/hangxie/parquet-tools/schema"
 )
@@ -16,7 +13,7 @@ import (
 type trunkWriter struct {
 	fileIndex    int64
 	targetFile   string
-	writer       *writer.ParquetWriter
+	writer       *pio.GenericWriter
 	recordCount  int64
 	paddingCount int64
 	schemaJSON   string
@@ -37,14 +34,14 @@ type Cmd struct {
 	current trunkWriter
 }
 
-func (c *Cmd) openReader(ctx context.Context) (*reader.ParquetReader, error) {
+func (c *Cmd) openReader(ctx context.Context) (*pio.ParquetReader, error) {
 	parquetReader, err := pio.NewParquetFileReader(ctx, c.URI, c.ReadOption)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open [%s]: %w", c.URI, err)
 	}
 	schemaRoot, err := pschema.NewSchemaTree(ctx, parquetReader, pschema.SchemaOption{FailOnInt96: c.FailOnInt96})
 	if err != nil {
-		pio.CloseParquetFileReader(ctx, parquetReader)
+		pio.CloseParquetFileReader(parquetReader)
 		return nil, fmt.Errorf("failed to load schema for [%s]: %w", c.URI, err)
 	}
 	c.current.schemaJSON = schemaRoot.JSONSchema()
@@ -55,8 +52,8 @@ func (c *Cmd) openReader(ctx context.Context) (*reader.ParquetReader, error) {
 		// one extra record each (the padding). When numRows < FileCount the base
 		// count is 0, numRows%FileCount == numRows, and the remaining files are
 		// emitted empty.
-		c.RecordCount = parquetReader.GetNumRows() / c.FileCount
-		c.current.paddingCount = parquetReader.GetNumRows() % c.FileCount
+		c.RecordCount = parquetReader.NumRows() / c.FileCount
+		c.current.paddingCount = parquetReader.NumRows() % c.FileCount
 	}
 
 	return parquetReader, nil
@@ -105,7 +102,7 @@ func (c Cmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer pio.CloseParquetFileReader(ctx, parquetReader)
+	defer pio.CloseParquetFileReader(parquetReader)
 	// a writer still open here means an early return or a panic; finished targets stay
 	defer func() {
 		if c.current.writer != nil {
@@ -118,21 +115,20 @@ func (c Cmd) Run(ctx context.Context) error {
 	// this is to trigger open the first target file
 	c.current.recordCount = c.RecordCount
 
-	for {
-		rows, err := parquetReader.ReadByNumberWithContext(ctx, c.ReadPageSize)
+	batch := make([]any, c.ReadPageSize)
+	for n := len(batch); n == len(batch); {
+		var err error
+		n, err = parquetReader.ReadRows(ctx, batch)
 		if err != nil {
 			return fmt.Errorf("failed to read from [%s]: %w", c.URI, err)
 		}
-		if len(rows) == 0 {
-			break
-		}
-		for _, row := range rows {
+		for _, row := range batch[:n] {
 			if c.current.recordCount == c.RecordCount {
 				if err := c.switchWriter(ctx); err != nil {
 					return err
 				}
 			}
-			if err := c.current.writer.WriteWithContext(ctx, row); err != nil {
+			if err := c.current.writer.Write(ctx, row); err != nil {
 				return fmt.Errorf("failed to write data from [%s]: %w", c.current.targetFile, err)
 			}
 			c.current.recordCount++

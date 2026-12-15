@@ -4,11 +4,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 // EncodingToString converts a slice of parquet encodings to sorted strings.
-func EncodingToString(encodings []parquet.Encoding) []string {
+func EncodingToString(encodings []format.Encoding) []string {
 	ret := make([]string, len(encodings))
 	for i := range encodings {
 		ret[i] = encodings[i].String()

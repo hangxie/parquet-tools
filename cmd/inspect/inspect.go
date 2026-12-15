@@ -2,11 +2,9 @@ package inspect
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/reader"
+	"github.com/parquet-tools/parquet/format"
 
 	pio "github.com/hangxie/parquet-tools/io"
 	pschema "github.com/hangxie/parquet-tools/schema"
@@ -14,25 +12,25 @@ import (
 
 // PageInfo represents information about a page in a Parquet file.
 type PageInfo struct {
-	Index                      int               `json:"index"`
-	Offset                     int64             `json:"offset"`
-	Type                       parquet.PageType  `json:"type"`
-	CompressedSize             int32             `json:"compressedSize"`
-	UncompressedSize           int32             `json:"uncompressedSize"`
-	HasCrc                     bool              `json:"hasCrc,omitempty"`
-	Crc                        string            `json:"crc,omitempty"`
-	NumValues                  *int32            `json:"numValues,omitempty"`
-	Encoding                   *parquet.Encoding `json:"encoding,omitempty"`
-	DefinitionLevelEncoding    *parquet.Encoding `json:"definitionLevelEncoding,omitempty"`
-	RepetitionLevelEncoding    *parquet.Encoding `json:"repetitionLevelEncoding,omitempty"`
-	NumNulls                   *int32            `json:"numNulls,omitempty"`
-	NumRows                    *int32            `json:"numRows,omitempty"`
-	DefinitionLevelsByteLength *int32            `json:"definitionLevelsByteLength,omitempty"`
-	RepetitionLevelsByteLength *int32            `json:"repetitionLevelsByteLength,omitempty"`
-	IsCompressed               *bool             `json:"isCompressed,omitempty"`
-	IsSorted                   *bool             `json:"isSorted,omitempty"`
-	Note                       string            `json:"note,omitempty"`
-	Statistics                 map[string]any    `json:"statistics,omitempty"`
+	Index                      int              `json:"index"`
+	Offset                     int64            `json:"offset"`
+	Type                       format.PageType  `json:"type"`
+	CompressedSize             int32            `json:"compressedSize"`
+	UncompressedSize           int32            `json:"uncompressedSize"`
+	HasCrc                     bool             `json:"hasCrc,omitempty"`
+	Crc                        string           `json:"crc,omitempty"`
+	NumValues                  *int32           `json:"numValues,omitempty"`
+	Encoding                   *format.Encoding `json:"encoding,omitempty"`
+	DefinitionLevelEncoding    *format.Encoding `json:"definitionLevelEncoding,omitempty"`
+	RepetitionLevelEncoding    *format.Encoding `json:"repetitionLevelEncoding,omitempty"`
+	NumNulls                   *int32           `json:"numNulls,omitempty"`
+	NumRows                    *int32           `json:"numRows,omitempty"`
+	DefinitionLevelsByteLength *int32           `json:"definitionLevelsByteLength,omitempty"`
+	RepetitionLevelsByteLength *int32           `json:"repetitionLevelsByteLength,omitempty"`
+	IsCompressed               *bool            `json:"isCompressed,omitempty"`
+	IsSorted                   *bool            `json:"isSorted,omitempty"`
+	Note                       string           `json:"note,omitempty"`
+	Statistics                 map[string]any   `json:"statistics,omitempty"`
 }
 
 // Cmd is a kong command for inspect
@@ -58,7 +56,7 @@ func (c Cmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer pio.CloseParquetFileReader(ctx, reader)
+	defer pio.CloseParquetFileReader(reader)
 
 	schemaRoot, err := pschema.NewSchemaTree(ctx, reader, pschema.SchemaOption{FailOnInt96: false})
 	if err != nil {
@@ -87,7 +85,7 @@ func (c Cmd) Run(ctx context.Context) error {
 }
 
 // Level 1: File info and row groups with brief info
-func (c Cmd) inspectFile(reader *reader.ParquetReader) error {
+func (c Cmd) inspectFile(reader *pio.ParquetReader) error {
 	footer := reader.Footer
 
 	// Calculate totals and build row group brief info in a single loop
@@ -128,14 +126,8 @@ func (c Cmd) inspectFile(reader *reader.ParquetReader) error {
 		"createdBy":        footer.CreatedBy,
 	}
 	addFileMetadata(fileInfo, footer)
-	if fc := reader.FileCrypto; fc != nil {
-		if km := fc.GetKeyMetadata(); len(km) > 0 {
-			fileInfo["footerKeyMetadata"] = base64.StdEncoding.EncodeToString(km)
-		}
-	} else if footer != nil {
-		if km := footer.GetFooterSigningKeyMetadata(); len(km) > 0 {
-			fileInfo["footerKeyMetadata"] = base64.StdEncoding.EncodeToString(km)
-		}
+	if footerKeyMetadata := reader.FooterKeyMetadata(); footerKeyMetadata != "" {
+		fileInfo["footerKeyMetadata"] = footerKeyMetadata
 	}
 
 	output := map[string]any{

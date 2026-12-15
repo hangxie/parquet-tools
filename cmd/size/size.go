@@ -29,9 +29,9 @@ func (c Cmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer pio.CloseParquetFileReader(ctx, reader)
+	defer pio.CloseParquetFileReader(reader)
 
-	footerSize, err := reader.GetFooterSizeWithContext(ctx)
+	footerSize, err := reader.GetFooterSize(ctx)
 	if err != nil {
 		return err
 	}
