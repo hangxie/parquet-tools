@@ -380,7 +380,11 @@ func int96ToNanos(value string) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("INT96 conversion failed: %w", err)
 	}
-	return timestamp.UnixNano(), nil
+	nanos, err := parquet.TimeToTIMESTAMP_NANOS(timestamp, true)
+	if err != nil {
+		return nil, fmt.Errorf("INT96 conversion failed: %w", err)
+	}
+	return nanos, nil
 }
 
 // bsonToJSONString converts BSON binary data to a JSON string.

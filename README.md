@@ -1725,6 +1725,8 @@ The command returns an error if the file is not encrypted.
 
 INT96 is a deprecated timestamp format so lots of tools do not support it, you can use `--int96-to-timestamp` to convert all INT96 columns to INT64 columns with TIMESTAMP (NANOS) logical type.
 
+If a timestamp falls outside the signed 64-bit nanosecond range (1677-09-21 through 2262-04-11 UTC), `retype` reports an error to prevent date wraparound.
+
 Following example shows how to retype INT96 to TIMESTAMP so Apache parquet-cli can read the file:
 
 ```bash
