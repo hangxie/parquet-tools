@@ -2111,13 +2111,13 @@ func TestAsMapEdgeCases(t *testing.T) {
 	mapKVCT := format.ConvertedType_MAP_KEY_VALUE
 	int32T := format.Type_INT32
 
-	stringT := format.Type_BYTE_ARRAY
+	binaryT := format.Type_BYTE_ARRAY
 	repeated := format.FieldRepetitionTypePtr(format.FieldRepetitionType_REPEATED)
 	node := func(name string, se format.SchemaElement, children ...*SchemaNode) *SchemaNode {
 		se.Name = name
 		return &SchemaNode{SchemaElement: se, InNamePath: []string{name}, Children: children}
 	}
-	key := node("Key", format.SchemaElement{Type: &stringT})
+	key := node("Key", format.SchemaElement{Type: &binaryT})
 	value := node("Value", format.SchemaElement{Type: &int32T})
 
 	// parquet-go reads a MAP as a Go map only under the Key_value/Key/Value names, so
@@ -2139,7 +2139,7 @@ func TestAsMapEdgeCases(t *testing.T) {
 		"entries-name": {
 			node("Mymap", format.SchemaElement{ConvertedType: &mapCT},
 				node("Entries", format.SchemaElement{RepetitionType: repeated}, key, value)),
-			"struct {\nEntries []struct {\nKey string `parquet:\"name=Key, type=BYTE_ARRAY\"`\n" +
+			"struct {\nEntries []struct {\nKey []byte `parquet:\"name=Key, type=BYTE_ARRAY\"`\n" +
 				"Value int32 `parquet:\"name=Value, type=INT32\"`\n} `parquet:\"name=Entries, type=STRUCT, repetitiontype=REPEATED\"`\n}",
 		},
 		"MAP_KEY_VALUE-with-fewer-than-two-children": {
@@ -2149,7 +2149,7 @@ func TestAsMapEdgeCases(t *testing.T) {
 		},
 		"without-key-value-layer": {
 			node("Mymap", format.SchemaElement{ConvertedType: &mapCT}, key),
-			"struct {\nKey string `parquet:\"name=Key, type=BYTE_ARRAY\"`\n}",
+			"struct {\nKey []byte `parquet:\"name=Key, type=BYTE_ARRAY\"`\n}",
 		},
 	}
 	for name, tc := range testCases {

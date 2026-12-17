@@ -1055,8 +1055,8 @@ Parquet supports various encodings for different data types. Encoding can be spe
 ```bash
 $ parquet-tools schema --format go testdata/geospatial.parquet
 type Parquet_go_root struct {
-	Geometry  string `parquet:"name=Geometry, type=BYTE_ARRAY, logicaltype=GEOMETRY, encoding=PLAIN"`
-	Geography string `parquet:"name=Geography, type=BYTE_ARRAY, logicaltype=GEOGRAPHY, encoding=PLAIN"`
+	Geometry  []byte `parquet:"name=Geometry, type=BYTE_ARRAY, logicaltype=GEOMETRY, encoding=PLAIN, compression=SNAPPY"`
+	Geography []byte `parquet:"name=Geography, type=BYTE_ARRAY, logicaltype=GEOGRAPHY, encoding=PLAIN, compression=SNAPPY"`
 }
 ```
 
@@ -1897,7 +1897,9 @@ $ parquet-tools schema --format raw testdata/good.parquet
 
 #### Go Struct Format
 
-The Go format generates a struct definition with Parquet field tags. A MAP with a struct key uses an anonymous Go struct. Binary fields in the key use `string` to preserve their bytes and keep them comparable. The renderer rejects OPTIONAL fields inside struct keys because Go compares pointer fields by address. It also rejects VARIANT keys and VARIANT fields inside struct keys, including OPTIONAL VARIANT fields, because their values can include maps and slices.
+The Go format generates a struct definition with Parquet field tags. When migrating to `github.com/parquet-tools/parquet` v0.6.0, regenerate structs that used `string` for binary fields. The Go format now uses `[]byte` for INT96, FIXED_LEN_BYTE_ARRAY, and non-text BYTE_ARRAY fields. BYTE_ARRAY fields annotated as STRING (UTF8), JSON, or ENUM still use `string`.
+
+A MAP with a struct key uses an anonymous Go struct. Binary fields in the key use `string` to preserve their bytes and keep them comparable. The renderer rejects OPTIONAL fields inside struct keys because Go compares pointer fields by address. It also rejects VARIANT keys and VARIANT fields inside struct keys, including OPTIONAL VARIANT fields, because their values can include maps and slices.
 
 Sibling columns whose names map to the same Go name, such as `shoe_brand` and `Shoe_brand` from a case-sensitive writer, each get their own Go name. The column spelled exactly as that Go name keeps it, or else the first in schema order does, and the others take the first free numeric suffix from `_1`, as `Shoe_brand_1`. The JSON format uses the same names for `inname`, while every command still prints and writes the names stored in the file. Up to v1.58.4, every command panicked on such a file.
 
