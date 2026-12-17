@@ -149,7 +149,7 @@ var RuleRegistry = map[RuleID]*RetypeRule{
 			}
 			return bsonToJSONString(s)
 		},
-		TargetType: nil, // string -> string
+		TargetType: reflect.TypeFor[string](),
 		InputKind:  reflect.String,
 	},
 	RuleJsonToString: {
@@ -185,7 +185,7 @@ var RuleRegistry = map[RuleID]*RetypeRule{
 			if len(s) != 2 {
 				return nil, fmt.Errorf("float16 requires 2 bytes, got %d", len(s))
 			}
-			return parquet.ConvertFloat16LogicalValue(s), nil
+			return parquet.ConvertFloat16LogicalValue(s)
 		},
 		TargetType: reflect.TypeFor[float32](),
 		InputKind:  reflect.String,

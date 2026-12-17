@@ -22,14 +22,14 @@ type DeepNestedBson struct {
 // MapValueStruct is used as the value type in a map
 type MapValueStruct struct {
 	ValueBson   []byte         `parquet:"name=ValueBson, type=BYTE_ARRAY, convertedtype=BSON, encoding=PLAIN, compression=SNAPPY"`
-	ValueInt96  string         `parquet:"name=ValueInt96, type=INT96, compression=LZ4_RAW"`
+	ValueInt96  []byte         `parquet:"name=ValueInt96, type=INT96, compression=LZ4_RAW"`
 	ValueNested DeepNestedBson `parquet:"name=ValueNested"`
 }
 
 // ListElementStruct is used as elements in a list
 type ListElementStruct struct {
 	ElemBson  []byte `parquet:"name=ElemBson, type=BYTE_ARRAY, logicaltype=BSON, encoding=DELTA_BYTE_ARRAY, compression=LZ4_RAW"`
-	ElemInt96 string `parquet:"name=ElemInt96, type=INT96, compression=LZ4_RAW"`
+	ElemInt96 []byte `parquet:"name=ElemInt96, type=INT96, compression=LZ4_RAW"`
 	ElemName  string `parquet:"name=ElemName, type=BYTE_ARRAY, convertedtype=UTF8, encoding=DELTA_LENGTH_BYTE_ARRAY, compression=ZSTD"`
 }
 
@@ -51,8 +51,8 @@ type RetypeTest struct {
 	Name string `parquet:"name=Name, type=BYTE_ARRAY, convertedtype=UTF8"`
 
 	// Top-level INT96 fields
-	Int96Field  string  `parquet:"name=Int96Field, type=INT96"`
-	Int96Field2 *string `parquet:"name=Int96Field2, type=INT96, repetitiontype=OPTIONAL"`
+	Int96Field  []byte  `parquet:"name=Int96Field, type=INT96"`
+	Int96Field2 *[]byte `parquet:"name=Int96Field2, type=INT96, repetitiontype=OPTIONAL"`
 
 	// Top-level BSON fields (both convertedtype and logicaltype variants)
 	// bsonField uses a lowercase-starting parquet name so InName != ExName, exercising
@@ -65,7 +65,7 @@ type RetypeTest struct {
 	JsonField2 []byte `parquet:"name=JsonField2, type=BYTE_ARRAY, logicaltype=JSON"`
 
 	// Top-level FLOAT16 fields
-	Float16Field string `parquet:"name=Float16Field, type=FIXED_LEN_BYTE_ARRAY, length=2, logicaltype=FLOAT16"`
+	Float16Field []byte `parquet:"name=Float16Field, type=FIXED_LEN_BYTE_ARRAY, length=2, logicaltype=FLOAT16"`
 
 	// Nested struct containing BSON (1 level deep)
 	Nested NestedContainer `parquet:"name=Nested"`
@@ -161,7 +161,7 @@ func main() {
 			BsonField2:   bsonStr,
 			JsonField:    jsonStr,
 			JsonField2:   jsonStr,
-			Float16Field: float16Val,
+			Float16Field: []byte(float16Val),
 			Nested: NestedContainer{
 				ContainerBson: nestedBsonStr,
 			},

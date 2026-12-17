@@ -917,7 +917,7 @@ func testCmdOverridesEncodingWhenSpecified(t *testing.T) {
 		})
 		require.GreaterOrEqual(t, colIndex, 0, "column [%s] not found", column)
 
-		headers, err := pr.GetAllPageHeaders(context.Background(), 0, colIndex)
+		headers, err := pr.GetAllPageHeaders(context.Background(), 0, int32(colIndex))
 		require.NoError(t, err)
 		var encodings []format.Encoding
 		for _, h := range headers {

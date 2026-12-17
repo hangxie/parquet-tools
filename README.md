@@ -967,7 +967,7 @@ These options allow fine-grained control over how Parquet files are written.
 
 **Binary Min/Max Bound Length (`--binary-min-max-truncate-length`):**
 
-Sets a target byte limit for min/max statistics and column-index bounds on unannotated binary columns and STRING/UTF8 columns. The default value `0` leaves bounds untruncated. STRING/UTF8 bounds may exceed the target when a shorter bound would not be valid UTF-8; other annotated binary types are not truncated.
+Sets a target byte limit for min/max statistics and column-index bounds on unannotated binary columns and STRING/UTF8 columns. The maximum target is `2147483647` bytes. The default value `0` leaves bounds untruncated. STRING/UTF8 bounds may exceed the target when a shorter bound would not be valid UTF-8; other annotated binary types are not truncated.
 
 Truncated bounds remain safe for filtering and are marked as inexact in Parquet metadata. The option is available on `import`, `merge`, `retype`, `split`, and `transcode`.
 
@@ -1580,7 +1580,7 @@ $ parquet-tools inspect \
 
 ### merge Command
 
-`merge` command merges multiple parquet files into one parquet file, source parquet files need to have the same schema, except top level node can have different names. All source files and target file can be from and to different storage locations.
+`merge` combines Parquet files with the same schema. Root names may differ. A legacy LIST or MAP field is compatible with the same field carrying an additional matching logical annotation. All source files and target file can be from and to different storage locations.
 
 ```bash
 $ parquet-tools merge -s testdata/good.parquet,testdata/good.parquet /tmp/doubled.parquet

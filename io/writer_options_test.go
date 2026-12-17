@@ -2,7 +2,9 @@ package io
 
 import (
 	"context"
+	"math"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/parquet-tools/parquet"
@@ -32,4 +34,14 @@ func TestParseValueMode(t *testing.T) {
 func TestWriterValueModeRejectsInvalidMode(t *testing.T) {
 	_, err := NewJSONWriter(context.Background(), filepath.Join(t.TempDir(), "output.parquet"), WriteOption{ValueMode: parquet.ValueMode(99)}, `{"Tag":"name=root","Fields":[{"Tag":"name=Value, type=INT64"}]}`)
 	require.ErrorContains(t, err, "unsupported value mode")
+}
+
+func TestWriterOptsTruncateLengthLimit(t *testing.T) {
+	length := math.MaxInt32
+	_, err := writerOpts(WriteOption{BinaryMinMaxTruncateLength: length}, nil)
+	require.NoError(t, err)
+	if strconv.IntSize == 64 {
+		_, err = writerOpts(WriteOption{BinaryMinMaxTruncateLength: length + 1}, nil)
+		require.ErrorContains(t, err, "must not exceed 2147483647")
+	}
 }

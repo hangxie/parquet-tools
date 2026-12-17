@@ -12,7 +12,7 @@ import (
 
 // PageInfo represents information about a page in a Parquet file.
 type PageInfo struct {
-	Index                      int              `json:"index"`
+	Index                      int64            `json:"index"`
 	Offset                     int64            `json:"offset"`
 	Type                       format.PageType  `json:"type"`
 	CompressedSize             int32            `json:"compressedSize"`

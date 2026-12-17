@@ -1071,7 +1071,7 @@ func TestCmdRejectsNaNMapKey(t *testing.T) {
 }
 
 func TestConverterMatchesFullPath(t *testing.T) {
-	validInt96 := parquet.TimeToINT96(time.Unix(0, 0).UTC())
+	validInt96 := string(parquet.TimeToINT96(time.Unix(0, 0).UTC()))
 	type holder struct {
 		Ts string
 	}
@@ -1254,7 +1254,7 @@ func TestCmdBsonMapKeyCollision(t *testing.T) {
 
 func TestCmdRuleMatchesExactColumn(t *testing.T) {
 	type int96Holder struct {
-		Ts string `parquet:"name=ts, type=INT96"`
+		Ts []byte `parquet:"name=ts, type=INT96"`
 	}
 	type stringHolder struct {
 		Ts string `parquet:"name=ts, type=BYTE_ARRAY, convertedtype=UTF8"`
@@ -1262,11 +1262,11 @@ func TestCmdRuleMatchesExactColumn(t *testing.T) {
 	type row struct {
 		A      int96Holder       `parquet:"name=a"`
 		B      stringHolder      `parquet:"name=b"`
-		Docs   []string          `parquet:"name=docs, type=LIST, valuetype=BYTE_ARRAY, valueconvertedtype=BSON"`
+		Docs   [][]byte          `parquet:"name=docs, type=LIST, valuetype=BYTE_ARRAY, valueconvertedtype=BSON"`
 		Tags   []string          `parquet:"name=tags, type=LIST, valuetype=BYTE_ARRAY, valueconvertedtype=UTF8"`
-		Attrs  map[string]string `parquet:"name=attrs, type=MAP, keytype=BYTE_ARRAY, keyconvertedtype=UTF8, valuetype=BYTE_ARRAY, valueconvertedtype=BSON"`
+		Attrs  map[string][]byte `parquet:"name=attrs, type=MAP, keytype=BYTE_ARRAY, keyconvertedtype=UTF8, valuetype=BYTE_ARRAY, valueconvertedtype=BSON"`
 		Labels map[string]string `parquet:"name=labels, type=MAP, keytype=BYTE_ARRAY, keyconvertedtype=UTF8, valuetype=BYTE_ARRAY, valueconvertedtype=UTF8"`
-		Ids    []string          `parquet:"name=ids, type=FIXED_LEN_BYTE_ARRAY, length=16, logicaltype=UUID, repetitiontype=REPEATED"`
+		Ids    [][]byte          `parquet:"name=ids, type=FIXED_LEN_BYTE_ARRAY, length=16, logicaltype=UUID, repetitiontype=REPEATED"`
 		ByID   map[string]string `parquet:"name=by_id, type=MAP, keytype=FIXED_LEN_BYTE_ARRAY, keylength=16, keylogicaltype=UUID, valuetype=BYTE_ARRAY, valueconvertedtype=UTF8"`
 	}
 
@@ -1284,11 +1284,11 @@ func TestCmdRuleMatchesExactColumn(t *testing.T) {
 	require.NoError(t, pw.Write(context.Background(), row{
 		A:      int96Holder{Ts: parquet.TimeToINT96(ts)},
 		B:      stringHolder{Ts: "123456789012"},
-		Docs:   []string{string(doc)},
+		Docs:   [][]byte{doc},
 		Tags:   []string{"not-bson"},
-		Attrs:  map[string]string{"x": string(doc)},
+		Attrs:  map[string][]byte{"x": doc},
 		Labels: map[string]string{"y": "not-bson"},
-		Ids:    []string{"0123456789abcdef"},
+		Ids:    [][]byte{[]byte("0123456789abcdef")},
 		ByID:   map[string]string{"0123456789abcdef": "v"},
 	}))
 	require.NoError(t, pw.CloseContext(context.Background()))
@@ -1351,7 +1351,7 @@ func TestConverterAppliesRulesInOrder(t *testing.T) {
 		err      string
 	}{
 		"converted-then-wrapped": {
-			input:    row{Repeated: []string{parquet.TimeToINT96(time.Unix(0, 0).UTC())}},
+			input:    row{Repeated: []string{string(parquet.TimeToINT96(time.Unix(0, 0).UTC()))}},
 			expected: listWrapper{List: []listElementWrapper{{Element: int64(0)}}},
 		},
 		"nil-slice":   {input: row{}},

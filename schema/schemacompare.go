@@ -62,7 +62,22 @@ func logicalSchemaEqual(a, b *SchemaNode) bool {
 			return false
 		}
 	}
-	return logicalTypeEqual(a.LogicalType, b.LogicalType)
+	return logicalTypeEqual(a.effectiveLogicalType(), b.effectiveLogicalType())
+}
+
+// Writers may add the matching logical annotation when rewriting a legacy LIST or MAP.
+func (s *SchemaNode) effectiveLogicalType() *format.LogicalType {
+	if s.LogicalType != nil || s.ConvertedType == nil {
+		return s.LogicalType
+	}
+	switch *s.ConvertedType {
+	case format.ConvertedType_LIST:
+		return &format.LogicalType{LIST: &format.ListType{}}
+	case format.ConvertedType_MAP:
+		return &format.LogicalType{MAP: &format.MapType{}}
+	default:
+		return nil
+	}
 }
 
 // writerDirectivesEqual compares writer directive fields based on the given option.

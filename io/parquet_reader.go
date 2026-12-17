@@ -32,9 +32,9 @@ type ParquetReader struct {
 func (r *ParquetReader) ReadRows(ctx context.Context, dst []any) (int, error) {
 	n, err := r.Read(ctx, dst)
 	if errors.Is(err, io.EOF) {
-		return n, nil
+		err = nil
 	}
-	return n, err
+	return int(n), err
 }
 
 // FooterKeyMetadata returns the footer key metadata, base64-encoded, or "" when the file carries none.

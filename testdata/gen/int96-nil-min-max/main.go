@@ -12,7 +12,7 @@ import (
 
 type AllTypes struct {
 	Utf8  string  `parquet:"name=Utf8, type=BYTE_ARRAY, convertedtype=UTF8, encoding=PLAIN_DICTIONARY"`
-	Int96 *string `parquet:"name=Int96, type=INT96"`
+	Int96 *[]byte `parquet:"name=Int96, type=INT96"`
 }
 
 func main() {

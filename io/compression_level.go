@@ -99,7 +99,7 @@ func ParseCompressionLevels(levels []string) ([]parquet.WriterOption, error) {
 
 	opts := make([]parquet.WriterOption, 0, len(order))
 	for _, codec := range order {
-		opts = append(opts, parquet.WithCompressionLevel(codecsWithLevels[codec], parsed[codec]))
+		opts = append(opts, parquet.WithCompressionLevel(codecsWithLevels[codec], int32(parsed[codec])))
 	}
 	return opts, nil
 }

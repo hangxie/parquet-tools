@@ -267,6 +267,9 @@ func RawColumns(t *testing.T, fileName string) map[string][]string {
 		}
 		entries := make([]string, len(values))
 		for j, value := range values {
+			if b, ok := value.([]byte); ok {
+				value = string(b)
+			}
 			entries[j] = fmt.Sprintf("r%d d%d %#v", rls[j], dls[j], value)
 		}
 		columns[strings.Join(path, ".")] = entries

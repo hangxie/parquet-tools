@@ -17,7 +17,7 @@ type Row struct {
 	Field1 *[]string          `parquet:"name=field1, type=LIST, repetitionType=OPTIONAL, valueType=BYTE_ARRAY, valueConvertedType=UTF8"`
 	Field2 *map[string]string `parquet:"name=field2, type=MAP, repetitionType=OPTIONAL, keyType=BYTE_ARRAY, keyConvertedType=UTF8, valueType=BYTE_ARRAY, valueConvertedType=UTF8"`
 	Field3 *SubStruct         `parquet:"name=field3, type=STRUCT, repetitionType=OPTIONAL"`
-	Field4 *string            `parquet:"name=field4, type=FIXED_LEN_BYTE_ARRAY, convertedtype=DECIMAL, scale=2, precision=10, length=12, repetitiontype=OPTIONAL"`
+	Field4 *[]byte            `parquet:"name=field4, type=FIXED_LEN_BYTE_ARRAY, convertedtype=DECIMAL, scale=2, precision=10, length=12, repetitiontype=OPTIONAL"`
 }
 
 func main() {
@@ -34,13 +34,17 @@ func main() {
 		log.Fatalln("Can't create parquet writer", err)
 	}
 
+	decimal, err := parquet.StrIntToBinary("123", "BigEndian", 12, true)
+	if err != nil {
+		log.Fatal(err)
+	}
 	rows := []Row{
 		{nil, nil, nil, nil},
 		{
 			Field1: toPtr([]string{"val1", "val2"}),
 			Field2: toPtr(map[string]string{"val1": "val2"}),
 			Field3: toPtr(SubStruct{Foo: "bar"}),
-			Field4: toPtr(parquet.StrIntToBinary("123", "BigEndian", 12, true)),
+			Field4: &decimal,
 		},
 	}
 	for _, row := range rows {

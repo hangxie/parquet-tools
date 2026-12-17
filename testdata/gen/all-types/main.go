@@ -18,7 +18,7 @@ import (
 
 type InnerMap struct {
 	Map  map[string]int32 `parquet:"name=Map, type=MAP, keytype=BYTE_ARRAY, keyconvertedtype=UTF8, keyencoding=RLE_DICTIONARY, keycompression=SNAPPY, valuetype=INT32, valueencoding=RLE_DICTIONARY, valuecompression=GZIP"`
-	List []string         `parquet:"name=List, type=LIST, valuetype=BYTE_ARRAY, valueconvertedtype=DECIMAL, valuescale=2, valueprecision=10, valueencoding=RLE_DICTIONARY, valuecompression=BROTLI"`
+	List [][]byte         `parquet:"name=List, type=LIST, valuetype=BYTE_ARRAY, valueconvertedtype=DECIMAL, valuescale=2, valueprecision=10, valueencoding=RLE_DICTIONARY, valuecompression=BROTLI"`
 }
 
 // there is no TIME_NANOS or TIMESTAMP_NANOS
@@ -34,11 +34,11 @@ type AllTypes struct {
 	Bool              bool                `parquet:"name=Bool, type=BOOLEAN, encoding=RLE, compression=UNCOMPRESSED"`
 	Int32             int32               `parquet:"name=Int32, type=INT32, encoding=RLE_DICTIONARY, compression=SNAPPY"`
 	Int64             int64               `parquet:"name=Int64, type=INT64, encoding=RLE_DICTIONARY, compression=GZIP"`
-	Int96             string              `parquet:"name=Int96, type=INT96, compression=LZ4_RAW"`
+	Int96             []byte              `parquet:"name=Int96, type=INT96, compression=LZ4_RAW"`
 	Float             float32             `parquet:"name=Float, type=FLOAT, encoding=BYTE_STREAM_SPLIT, compression=ZSTD"`
-	Float16Val        string              `parquet:"name=Float16Val, type=FIXED_LEN_BYTE_ARRAY, length=2, logicaltype=FLOAT16, encoding=PLAIN, compression=BROTLI"`
+	Float16Val        []byte              `parquet:"name=Float16Val, type=FIXED_LEN_BYTE_ARRAY, length=2, logicaltype=FLOAT16, encoding=PLAIN, compression=BROTLI"`
 	Double            float64             `parquet:"name=Double, type=DOUBLE, encoding=BYTE_STREAM_SPLIT, compression=UNCOMPRESSED"`
-	ByteArray         string              `parquet:"name=ByteArray, type=BYTE_ARRAY, encoding=RLE_DICTIONARY, compression=SNAPPY"`
+	ByteArray         []byte              `parquet:"name=ByteArray, type=BYTE_ARRAY, encoding=RLE_DICTIONARY, compression=SNAPPY"`
 	Enum              string              `parquet:"name=Enum, type=BYTE_ARRAY, convertedtype=ENUM, encoding=RLE_DICTIONARY, compression=GZIP"`
 	Uuid              []byte              `parquet:"name=Uuid, type=FIXED_LEN_BYTE_ARRAY, length=16, logicaltype=UUID, encoding=PLAIN, compression=LZ4_RAW"`
 	Json              []byte              `parquet:"name=Json, type=BYTE_ARRAY, convertedtype=JSON, encoding=RLE_DICTIONARY, compression=ZSTD"`
@@ -46,7 +46,7 @@ type AllTypes struct {
 	Json2             []byte              `parquet:"name=Json2, type=BYTE_ARRAY, logicaltype=JSON, encoding=RLE_DICTIONARY, compression=UNCOMPRESSED"`
 	Bson2             []byte              `parquet:"name=Bson2, type=BYTE_ARRAY, logicaltype=BSON, encoding=RLE_DICTIONARY, compression=SNAPPY"`
 	Variant           any                 `parquet:"name=Variant, type=VARIANT, logicaltype=VARIANT, encoding=RLE_DICTIONARY, compression=GZIP"`
-	FixedLenByteArray string              `parquet:"name=FixedLenByteArray, type=FIXED_LEN_BYTE_ARRAY, length=10, encoding=RLE_DICTIONARY, compression=LZ4_RAW"`
+	FixedLenByteArray []byte              `parquet:"name=FixedLenByteArray, type=FIXED_LEN_BYTE_ARRAY, length=10, encoding=RLE_DICTIONARY, compression=LZ4_RAW"`
 	Utf8              string              `parquet:"name=Utf8, type=BYTE_ARRAY, convertedtype=UTF8, encoding=RLE_DICTIONARY, compression=ZSTD"`
 	Utf82             string              `parquet:"name=Utf8_2, type=BYTE_ARRAY, logicaltype=STRING, encoding=PLAIN, compression=BROTLI"`
 	ConvertedInt8     int32               `parquet:"name=Int_8, type=INT32, convertedtype=INT32, convertedtype=INT_8, encoding=RLE_DICTIONARY, compression=UNCOMPRESSED"`
@@ -72,10 +72,10 @@ type AllTypes struct {
 	Interval          []byte              `parquet:"name=Interval, type=FIXED_LEN_BYTE_ARRAY, convertedtype=INTERVAL, length=12, encoding=PLAIN, compression=GZIP"`
 	Decimal1          int32               `parquet:"name=Decimal1, type=INT32, convertedtype=DECIMAL, scale=2, precision=9, encoding=RLE_DICTIONARY, compression=LZ4_RAW"`
 	Decimal2          int64               `parquet:"name=Decimal2, type=INT64, convertedtype=DECIMAL, scale=2, precision=18, encoding=RLE_DICTIONARY, compression=ZSTD"`
-	Decimal3          string              `parquet:"name=Decimal3, type=FIXED_LEN_BYTE_ARRAY, convertedtype=DECIMAL, scale=2, precision=10, length=12, encoding=PLAIN, compression=BROTLI"`
-	Decimal4          string              `parquet:"name=Decimal4, type=BYTE_ARRAY, convertedtype=DECIMAL, scale=2, precision=20, encoding=RLE_DICTIONARY, compression=UNCOMPRESSED"`
+	Decimal3          []byte              `parquet:"name=Decimal3, type=FIXED_LEN_BYTE_ARRAY, convertedtype=DECIMAL, scale=2, precision=10, length=12, encoding=PLAIN, compression=BROTLI"`
+	Decimal4          []byte              `parquet:"name=Decimal4, type=BYTE_ARRAY, convertedtype=DECIMAL, scale=2, precision=20, encoding=RLE_DICTIONARY, compression=UNCOMPRESSED"`
 	Decimal5          int32               `parquet:"name=decimal5, type=INT32, scale=2, precision=9, logicaltype=DECIMAL, logicaltype.precision=9, logicaltype.scale=2, encoding=RLE_DICTIONARY, compression=SNAPPY"`
-	DecimalPointer    *string             `parquet:"name=DecimalPointer, type=FIXED_LEN_BYTE_ARRAY, convertedtype=DECIMAL, scale=2, precision=10, length=12, repetitiontype=OPTIONAL, encoding=RLE_DICTIONARY, compression=GZIP"`
+	DecimalPointer    *[]byte             `parquet:"name=DecimalPointer, type=FIXED_LEN_BYTE_ARRAY, convertedtype=DECIMAL, scale=2, precision=10, length=12, repetitiontype=OPTIONAL, encoding=RLE_DICTIONARY, compression=GZIP"`
 	Map               map[string]int32    `parquet:"name=Map, type=MAP, keytype=BYTE_ARRAY, keyconvertedtype=UTF8, valuetype=INT32, keyencoding=RLE_DICTIONARY, valueencoding=RLE_DICTIONARY, keycompression=LZ4_RAW, valuecompression=ZSTD"`
 	List              []string            `parquet:"name=List, type=LIST, valuetype=BYTE_ARRAY, valueconvertedtype=UTF8, valuecompression=ZSTD"`
 	Repeated          []int32             `parquet:"name=Repeated, type=INT32, repetitiontype=REPEATED, encoding=RLE_DICTIONARY, compression=BROTLI"`
@@ -117,7 +117,7 @@ func main() {
 			Float:             float32(i) * 0.5,
 			Float16Val:        parquet.Float32ToFloat16(float32(i) * 0.5),
 			Double:            float64(i) * 0.5,
-			ByteArray:         fmt.Sprintf("ByteArray-%d", i),
+			ByteArray:         []byte(fmt.Sprintf("ByteArray-%d", i)),
 			Enum:              fmt.Sprintf("Enum-%d", i),
 			Uuid:              bytes.Repeat([]byte{byte(i)}, 16),
 			Json:              jsonStr,
@@ -125,7 +125,7 @@ func main() {
 			Json2:             jsonStr,
 			Bson2:             bsonStr,
 			Variant:           map[string]any{strI: i},
-			FixedLenByteArray: fmt.Sprintf("Fixed-%04d", i),
+			FixedLenByteArray: []byte(fmt.Sprintf("Fixed-%04d", i)),
 			Utf8:              fmt.Sprintf("UTF8-%d", i),
 			Utf82:             fmt.Sprintf("UTF8_2-%d", i),
 			ConvertedInt8:     int32(i),
@@ -151,8 +151,8 @@ func main() {
 			Interval:          bytes.Repeat(interval, 3),
 			Decimal1:          decimals[i],
 			Decimal2:          int64(decimals[i]),
-			Decimal3:          parquet.StrIntToBinary(fmt.Sprintf("%0.2f", float32(decimals[i]/100.0)), "BigEndian", 12, true),
-			Decimal4:          parquet.StrIntToBinary(fmt.Sprintf("%0.2f", float32(decimals[i]/100.0)), "BigEndian", 0, true),
+			Decimal3:          decimalBytes(decimals[i], 12),
+			Decimal4:          decimalBytes(decimals[i], 0),
 			Decimal5:          decimals[i],
 			DecimalPointer:    nil,
 			Map:               map[string]int32{},
@@ -173,12 +173,12 @@ func main() {
 			value.Repeated = append(value.Repeated, int32(j))
 			nested := InnerMap{
 				Map:  map[string]int32{},
-				List: []string{},
+				List: [][]byte{},
 			}
 			for k := range j {
 				key := fmt.Sprintf("Embedded-%d", k)
 				nested.Map[key] = int32(k)
-				nested.List = append(nested.List, parquet.StrIntToBinary(fmt.Sprintf("%0.2f", float32(decimals[k]/100.0)), "BigEndian", 12, true))
+				nested.List = append(nested.List, decimalBytes(decimals[k], 12))
 			}
 			value.NestedMap[key] = nested
 			value.NestedList = append(value.NestedList, nested)
@@ -194,4 +194,13 @@ func main() {
 	if err := fw.Close(); err != nil {
 		log.Fatalln("Close error", err)
 	}
+}
+
+// Preserve the integer part used by the original fixtures before applying the column scale.
+func decimalBytes(value, width int32) []byte {
+	b, err := parquet.StrIntToBinary(fmt.Sprint(value/100), "BigEndian", width, true)
+	if err != nil {
+		log.Fatal(err)
+	}
+	return b
 }

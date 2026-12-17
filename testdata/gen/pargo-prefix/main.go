@@ -19,7 +19,7 @@ type Shoe struct {
 // this is for meta/schema test
 type InnerMap struct {
 	Map  map[string]int32 `parquet:"name=_Map, type=MAP, keytype=BYTE_ARRAY, keyconvertedtype=UTF8, valuetype=INT32"`
-	List []string         `parquet:"name=_List, type=LIST, valuetype=BYTE_ARRAY, valueconvertedtype=DECIMAL, valuescale=2, valueprecision=10"`
+	List [][]byte         `parquet:"name=_List, type=LIST, valuetype=BYTE_ARRAY, valueconvertedtype=DECIMAL, valuescale=2, valueprecision=10"`
 }
 
 type PargoPrefix struct {
@@ -56,12 +56,12 @@ func main() {
 			key := fmt.Sprintf("Composite-%d", j)
 			nested := InnerMap{
 				Map:  map[string]int32{},
-				List: []string{},
+				List: [][]byte{},
 			}
 			for k := range j {
 				key := fmt.Sprintf("Embedded-%d", k)
 				nested.Map[key] = int32(k)
-				nested.List = append(nested.List, parquet.StrIntToBinary(fmt.Sprintf("%0.2f", float32(decimals[k]/100.0)), "BigEndian", 12, true))
+				nested.List = append(nested.List, decimalBytes(decimals[k], 12))
 			}
 			value.NestedMap[key] = nested
 			value.NestedList = append(value.NestedList, nested)
@@ -111,4 +111,13 @@ func main() {
 	if err := fw.Close(); err != nil {
 		log.Fatalln("Close error", err)
 	}
+}
+
+// Preserve the integer part used by the original fixtures before applying the column scale.
+func decimalBytes(value, width int32) []byte {
+	b, err := parquet.StrIntToBinary(fmt.Sprint(value/100), "BigEndian", width, true)
+	if err != nil {
+		log.Fatal(err)
+	}
+	return b
 }

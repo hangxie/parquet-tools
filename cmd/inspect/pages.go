@@ -12,7 +12,7 @@ import (
 )
 
 func (c Cmd) readPages(ctx context.Context, pr *pio.ParquetReader, rowGroupIndex, columnChunkIndex int, schemaNode *pschema.SchemaNode) ([]PageInfo, error) {
-	pageHeaders, err := pr.GetAllPageHeaders(ctx, rowGroupIndex, columnChunkIndex)
+	pageHeaders, err := pr.GetAllPageHeaders(ctx, int32(rowGroupIndex), int32(columnChunkIndex))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read page headers: %w", err)
 	}
@@ -147,7 +147,7 @@ func readColumnRows(ctx context.Context, columnReader *parquet.ColumnReader, col
 // Page headers count values, not rows, and v2 num_rows is too often wrong.
 func pageRowRange(ctx context.Context, pr *pio.ParquetReader, rowGroupIndex, columnChunkIndex int, pages []PageInfo, pageIndex int, rowGroupRows int64) (int64, int64, bool) {
 	// One small read, saves reading the row group's earlier pages.
-	index, err := pr.ReadOffsetIndex(ctx, rowGroupIndex, columnChunkIndex)
+	index, err := pr.ReadOffsetIndex(ctx, int32(rowGroupIndex), int32(columnChunkIndex))
 	if err == nil && index != nil {
 		if firstRow, numRows, ok := offsetIndexRowRange(index.PageLocations, pages[pageIndex].Offset, rowGroupRows); ok {
 			return firstRow, numRows, true
@@ -211,7 +211,7 @@ func pageValueOffset(pages []PageInfo, pageIndex int) int64 {
 }
 
 func (c Cmd) readDictionaryPageValues(ctx context.Context, pr *pio.ParquetReader, rowGroupIndex, columnChunkIndex int, schemaNode *pschema.SchemaNode) ([]any, error) {
-	values, err := pr.ReadDictionaryPageValues(ctx, rowGroupIndex, columnChunkIndex)
+	values, err := pr.ReadDictionaryPageValues(ctx, int32(rowGroupIndex), int32(columnChunkIndex))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read dictionary page values: %w", err)
 	}

@@ -2,6 +2,7 @@ package io
 
 import (
 	"fmt"
+	"math"
 	"runtime"
 
 	"github.com/parquet-tools/parquet"
@@ -24,8 +25,11 @@ func writerOpts(option WriteOption, columnKeys []writerColumnKey) ([]parquet.Wri
 	if option.BinaryMinMaxTruncateLength < 0 {
 		return nil, fmt.Errorf("binary min/max truncate length must not be negative: %d", option.BinaryMinMaxTruncateLength)
 	}
+	if option.BinaryMinMaxTruncateLength > math.MaxInt32 {
+		return nil, fmt.Errorf("binary min/max truncate length must not exceed %d: %d", math.MaxInt32, option.BinaryMinMaxTruncateLength)
+	}
 	if option.BinaryMinMaxTruncateLength > 0 {
-		opts = append(opts, parquet.WithBinaryMinMaxTruncateLength(option.BinaryMinMaxTruncateLength))
+		opts = append(opts, parquet.WithBinaryMinMaxTruncateLength(int32(option.BinaryMinMaxTruncateLength)))
 	}
 	if option.MaxDictionarySize < 0 {
 		return nil, fmt.Errorf("maximum dictionary size must not be negative: %d", option.MaxDictionarySize)

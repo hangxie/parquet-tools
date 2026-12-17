@@ -20,7 +20,7 @@ import (
 // Uses the parquet-go library's GetFirstDataPageHeader which efficiently reads only
 // the first data page, skipping any dictionary pages.
 func readFirstDataPageEncoding(ctx context.Context, pr *parquet.ColumnReader, rowGroupIndex, columnIndex int) (format.Encoding, error) {
-	headerInfo, err := pr.GetFirstDataPageHeader(ctx, rowGroupIndex, columnIndex)
+	headerInfo, err := pr.GetFirstDataPageHeader(ctx, int32(rowGroupIndex), int32(columnIndex))
 	if err != nil {
 		return 0, fmt.Errorf("read first data page header: %w", err)
 	}
@@ -191,7 +191,7 @@ func buildBloomFilterMap(ctx context.Context, pr *pio.ParquetReader) (map[string
 		info := bloomFilterInfo{Enabled: true}
 		// Sizing reads the filter header, which an encrypted column yields only to a
 		// key the caller may not hold. Presence came from the footer, so leave it unsized.
-		size, err := pr.BloomFilterSize(ctx, pathKey, rgIndex)
+		size, err := pr.BloomFilterSize(ctx, pathKey, int32(rgIndex))
 		switch {
 		case err == nil:
 			info.Size = size

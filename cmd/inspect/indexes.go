@@ -11,7 +11,7 @@ import (
 )
 
 func (c Cmd) addPageIndexes(ctx context.Context, pr *pio.ParquetReader, rowGroupIndex, columnIndex int, output map[string]any, schemaNode *pschema.SchemaNode) error {
-	column, err := pr.ReadColumnIndex(ctx, rowGroupIndex, columnIndex)
+	column, err := pr.ReadColumnIndex(ctx, int32(rowGroupIndex), int32(columnIndex))
 	if err != nil {
 		return fmt.Errorf("read column index: %w", err)
 	}
@@ -19,7 +19,7 @@ func (c Cmd) addPageIndexes(ctx context.Context, pr *pio.ParquetReader, rowGroup
 		output["columnIndex"] = c.columnIndexMetadata(column, schemaNode)
 	}
 
-	offset, err := pr.ReadOffsetIndex(ctx, rowGroupIndex, columnIndex)
+	offset, err := pr.ReadOffsetIndex(ctx, int32(rowGroupIndex), int32(columnIndex))
 	if err != nil {
 		return fmt.Errorf("read offset index: %w", err)
 	}

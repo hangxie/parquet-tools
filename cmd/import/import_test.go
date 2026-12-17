@@ -120,7 +120,7 @@ func TestCmd(t *testing.T) {
 			},
 			"json-schema-mismatch": {
 				Cmd{WriteOption: wOpt, Source: "../../testdata/json.bad-source", Format: "json", Schema: "../../testdata/json.schema", SkipHeader: false, URI: filepath.Join(tempDir, "dummy")},
-				"failed to end write",
+				"failed to write to parquet file",
 			},
 			"jsonl-schema-file": {
 				Cmd{WriteOption: wOpt, Source: "does/not/exist", Format: "jsonl", Schema: "schema", SkipHeader: false, URI: "dummy"},
@@ -148,7 +148,7 @@ func TestCmd(t *testing.T) {
 			},
 			"jsonl-schema-mismatch": {
 				Cmd{WriteOption: wOpt, Source: "../../testdata/jsonl.source", Format: "jsonl", Schema: "../../testdata/json.schema", SkipHeader: false, URI: filepath.Join(tempDir, "dummy")},
-				"failed to end write",
+				"failed to write to parquet file",
 			},
 			"csv-unknown-not-nil": {
 				Cmd{WriteOption: wOpt, Source: "../../testdata/unknown-type-bad.csv", Format: "csv", Schema: "../../testdata/unknown-type-csv.schema", SkipHeader: false, URI: filepath.Join(tempDir, "dummy")},
@@ -1436,10 +1436,10 @@ func TestCmdFailureLeavesNoReadableOutput(t *testing.T) {
 		source string
 		errMsg string
 	}{
-		"csv-bad-row":      {"csv", "csv.schema", "csv-malformed.source", `CSV row field count: got 2, want 39`},
-		"json-write-stop":  {"json", "json.schema", "json.bad-source", "failed to end write"},
-		"jsonl-write-stop": {"jsonl", "json.schema", "jsonl.source", "failed to end write"},
-		"jsonl-bad-line":   {"jsonl", "jsonl.schema", "csv.source", "invalid JSON string"},
+		"csv-bad-row":    {"csv", "csv.schema", "csv-malformed.source", `CSV row field count: got 2, want 39`},
+		"json-write":     {"json", "json.schema", "json.bad-source", "failed to write to parquet file"},
+		"jsonl-write":    {"jsonl", "json.schema", "jsonl.source", "failed to write to parquet file"},
+		"jsonl-bad-line": {"jsonl", "jsonl.schema", "csv.source", "invalid JSON string"},
 	}
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
