@@ -201,6 +201,16 @@ func (n goStructNode) String() (string, error) {
 }
 
 func (n goStructNode) stringWithName() (string, error) {
+	// A repeated child inside the repeated group needs both physical field names.
+	// A LIST tag would insert another element layer into the column path.
+	if n.isList() && len(n.Children) == 1 {
+		group := n.Children[0]
+		if group.isRepeated() && group.LogicalType == nil && len(group.Children) == 1 && group.Children[0].isRepeated() {
+			n.LogicalType = nil
+			n.ConvertedType = nil
+		}
+	}
+
 	typeStr, err := n.String()
 	if err != nil {
 		return "", err
