@@ -30,8 +30,8 @@ func writeFile(filename string, codec format.CompressionCodec) error {
 	pw, err := parquet.NewWriter[Shoe](
 		context.Background(),
 		fw,
-
-		parquet.WithNP(4),
+		// The inspect fixtures exercise a separate data page for each shoe.
+		parquet.WithPageSize(1),
 		parquet.WithCompressionCodec(codec),
 	)
 	if err != nil {
@@ -45,7 +45,7 @@ func writeFile(filename string, codec format.CompressionCodec) error {
 		}
 	}
 	if err = pw.CloseContext(context.Background()); err != nil {
-		return fmt.Errorf("WriteStop error for %s: %w", filename, err)
+		return fmt.Errorf("close parquet writer for %s: %w", filename, err)
 	}
 	if err = fw.Close(); err != nil {
 		return fmt.Errorf("close error for %s: %w", filename, err)

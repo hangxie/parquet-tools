@@ -22,8 +22,7 @@ func main() {
 	}
 
 	pw, err := parquet.NewWriter[Something](context.Background(), fw,
-		parquet.WithNP(4),
-		parquet.WithRowGroupSize(256),
+		parquet.WithNP(1),
 		parquet.WithPageSize(32),
 		parquet.WithCompressionCodec(format.CompressionCodec_GZIP),
 	)
@@ -35,9 +34,15 @@ func main() {
 		if err := pw.Write(context.Background(), Something{"the brand is: " + strconv.Itoa(i), "the name is: " + strconv.Itoa(i)}); err != nil {
 			log.Fatalln("Write error", err)
 		}
+		// Keep 17 rows in the first group and three in the second.
+		if i == 16 {
+			if err := pw.Flush(context.Background()); err != nil {
+				log.Fatal(err)
+			}
+		}
 	}
 	if err = pw.CloseContext(context.Background()); err != nil {
-		log.Fatalln("WriteStop error", err)
+		log.Fatalln("close parquet writer", err)
 	}
 	if err := fw.Close(); err != nil {
 		log.Fatalln("Close error", err)

@@ -26,7 +26,7 @@ func main() {
 		log.Fatalln("Can't create parquet writer", err)
 	}
 	if err = pw.CloseContext(context.Background()); err != nil {
-		log.Fatalln("WriteStop error", err)
+		log.Fatalln("close parquet writer", err)
 	}
 	if err := fw.Close(); err != nil {
 		log.Fatalln("Close error", err)

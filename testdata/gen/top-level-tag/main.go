@@ -81,7 +81,7 @@ func genParquet(name, jsonSchema string) error {
 		}
 	}
 	if err = pw.CloseContext(context.Background()); err != nil {
-		return fmt.Errorf("error from WriteStop(): %w", err)
+		return fmt.Errorf("close parquet writer: %w", err)
 	}
 	if err = fw.Close(); err != nil {
 		return fmt.Errorf("error from Close(): %w", err)

@@ -72,7 +72,7 @@ func main() {
 		}
 	}
 	if err = pw.CloseContext(context.Background()); err != nil {
-		fmt.Println("WriteStop error", err)
+		fmt.Println("close parquet writer", err)
 		os.Exit(1)
 	}
 	if err := fw.Close(); err != nil {
@@ -105,7 +105,7 @@ func main() {
 		log.Fatalln("Write error", err)
 	}
 	if err = shoeWriter.CloseContext(context.Background()); err != nil {
-		fmt.Println("WriteStop error", err)
+		fmt.Println("close parquet writer", err)
 		os.Exit(1)
 	}
 	if err := fw.Close(); err != nil {

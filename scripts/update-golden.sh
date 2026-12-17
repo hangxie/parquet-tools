@@ -11,7 +11,7 @@
 #   ./scripts/update-golden.sh
 #
 
-set -e
+set -eo pipefail
 
 if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     echo "Usage: ./scripts/update-golden.sh"

@@ -21,7 +21,7 @@ func main() {
 	}
 
 	pw, err := parquet.NewWriter[Shoe](context.Background(), fw,
-		parquet.WithNP(4),
+		parquet.WithPageSize(10),
 		parquet.WithCompressionCodec(format.CompressionCodec_GZIP),
 	)
 	if err != nil {
@@ -42,7 +42,7 @@ func main() {
 	}
 
 	if err = pw.CloseContext(context.Background()); err != nil {
-		log.Fatalln("WriteStop error", err)
+		log.Fatalln("close parquet writer", err)
 	}
 	if err := fw.Close(); err != nil {
 		log.Fatalln("Close error", err)

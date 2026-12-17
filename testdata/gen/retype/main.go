@@ -105,63 +105,28 @@ func main() {
 	}
 
 	for i := range 3 {
-		ts, _ := time.Parse("2006-01-02T15:04:05.000000Z", fmt.Sprintf("2022-01-01T%02d:%02d:%02d.%03d%03dZ", i, i, i, i, i))
-		int96Str := parquet.TimeToINT96(ts)
+		ts := time.Date(2022, time.January, 1, i, i, i, i*1_001_000, time.UTC)
+		int96Bytes := parquet.TimeToINT96(ts)
 
-		// Create JSON/BSON data
-		jsonObj := map[string]any{
-			"id":    i,
-			"value": fmt.Sprintf("item-%d", i),
+		label := fmt.Sprintf("item-%d", i)
+		jsonStr, err := json.Marshal(map[string]any{"id": i, "value": label})
+		if err != nil {
+			log.Fatal(err)
 		}
-		jsonStr, _ := json.Marshal(jsonObj)
-		bsonStr, _ := bson.Marshal(jsonObj)
-
-		nestedBsonObj := map[string]any{
-			"nested_id": i * 10,
-			"nested":    true,
-		}
-		nestedBsonStr, _ := bson.Marshal(nestedBsonObj)
-
-		deepBsonObj := map[string]any{
-			"deep": i * 100,
-		}
-		deepBsonStr, _ := bson.Marshal(deepBsonObj)
-
-		listElemBsonObj := map[string]any{
-			"elem_index": i,
-		}
-		listElemBsonStr, _ := bson.Marshal(listElemBsonObj)
-
-		mapValueBsonObj := map[string]any{
-			"map_key": fmt.Sprintf("key-%d", i),
-		}
-		mapValueBsonStr, _ := bson.Marshal(mapValueBsonObj)
-
-		// Float16 values (little endian)
-		// 0: 0.0 (0x0000) -> \x00\x00
-		// 1: 1.0 (0x3c00) -> \x00\x3c
-		// 2: 2.0 (0x4000) -> \x00\x40
-		// 3: 3.0 (0x4200) -> \x00\x42
-		// 4: -2.0 (0xc000) -> \x00\xc0
-		float16Vals := []string{
-			"\x00\x00",
-			"\x00\x3c",
-			"\x00\x40",
-			"\x00\x42",
-			"\x00\xc0",
-		}
-		float16Val := float16Vals[i%len(float16Vals)]
+		bsonStr := mustBSON(bson.D{{Key: "id", Value: i}, {Key: "value", Value: label}})
+		nestedBsonStr := mustBSON(bson.D{{Key: "nested_id", Value: i * 10}, {Key: "nested", Value: true}})
+		deepBsonStr := mustBSON(bson.D{{Key: "deep", Value: i * 100}})
 
 		// Build the record
 		value := RetypeTest{
 			Id:           int32(i),
 			Name:         fmt.Sprintf("record-%d", i),
-			Int96Field:   int96Str,
+			Int96Field:   int96Bytes,
 			BsonField:    bsonStr,
 			BsonField2:   bsonStr,
 			JsonField:    jsonStr,
 			JsonField2:   jsonStr,
-			Float16Field: []byte(float16Val),
+			Float16Field: parquet.Float32ToFloat16(float32(i)),
 			Nested: NestedContainer{
 				ContainerBson: nestedBsonStr,
 			},
@@ -174,7 +139,7 @@ func main() {
 
 		// Set optional INT96 field for even rows
 		if i%2 == 0 {
-			value.Int96Field2 = &int96Str
+			value.Int96Field2 = &int96Bytes
 		}
 
 		// Populate LegacyRepeated
@@ -184,10 +149,9 @@ func main() {
 
 		// Add elements to list of structs (variable number based on i)
 		for j := range i {
-			elemTs, _ := time.Parse("2006-01-02T15:04:05.000000Z", fmt.Sprintf("2022-02-%02dT%02d:%02d:%02d.000000Z", j+1, j, j, j))
+			elemTs := time.Date(2022, time.February, j+1, j, j, j, 0, time.UTC)
 			elemInt96 := parquet.TimeToINT96(elemTs)
-			elemBsonObj := map[string]any{"elem": j, "parent": i}
-			elemBsonStr, _ := bson.Marshal(elemBsonObj)
+			elemBsonStr := mustBSON(bson.D{{Key: "elem", Value: j}, {Key: "parent", Value: i}})
 
 			value.ListOfStructs = append(value.ListOfStructs, ListElementStruct{
 				ElemBson:  elemBsonStr,
@@ -199,10 +163,9 @@ func main() {
 		// Add entries to map of structs
 		for j := range i {
 			mapKey := fmt.Sprintf("key-%d", j)
-			mapTs, _ := time.Parse("2006-01-02T15:04:05.000000Z", fmt.Sprintf("2022-03-%02dT%02d:%02d:%02d.000000Z", j+1, j, j, j))
+			mapTs := time.Date(2022, time.March, j+1, j, j, j, 0, time.UTC)
 			mapInt96 := parquet.TimeToINT96(mapTs)
-			valueBsonObj := map[string]any{"map_value": j, "parent": i}
-			valueBsonStr, _ := bson.Marshal(valueBsonObj)
+			valueBsonStr := mustBSON(bson.D{{Key: "map_value", Value: j}, {Key: "parent", Value: i}})
 
 			value.MapOfStructs[mapKey] = MapValueStruct{
 				ValueBson:  valueBsonStr,
@@ -215,21 +178,15 @@ func main() {
 
 		// Add BSON values directly to list
 		for j := range i {
-			listBsonObj := map[string]any{"list_item": j}
-			listBsonStr, _ := bson.Marshal(listBsonObj)
+			listBsonStr := mustBSON(bson.D{{Key: "list_item", Value: j}})
 			value.BsonList = append(value.BsonList, listBsonStr)
 		}
 
 		// Add BSON values directly to map
 		for j := range i {
-			mapBsonObj := map[string]any{"map_item": j}
-			mapBsonStr, _ := bson.Marshal(mapBsonObj)
+			mapBsonStr := mustBSON(bson.D{{Key: "map_item", Value: j}})
 			value.BsonMap[fmt.Sprintf("bson-key-%d", j)] = mapBsonStr
 		}
-
-		// Use the prepared BSON strings for consistency
-		_ = listElemBsonStr
-		_ = mapValueBsonStr
 
 		if err = pw.Write(context.Background(), value); err != nil {
 			log.Fatalln("Write error", err)
@@ -237,9 +194,18 @@ func main() {
 	}
 
 	if err = pw.CloseContext(context.Background()); err != nil {
-		log.Fatalln("WriteStop error", err)
+		log.Fatalln("close parquet writer", err)
 	}
 	if err := fw.Close(); err != nil {
 		log.Fatalln("Close error", err)
 	}
+}
+
+// BSON field order is visible in the Extended JSON golden files.
+func mustBSON(doc bson.D) []byte {
+	data, err := bson.Marshal(doc)
+	if err != nil {
+		log.Fatal(err)
+	}
+	return data
 }

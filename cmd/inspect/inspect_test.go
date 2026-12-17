@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -29,6 +30,13 @@ var (
 )
 
 func TestInspect(t *testing.T) {
+	const badIndex = "../../testdata/page-index-past-eof.parquet"
+	info, err := os.Stat(badIndex)
+	require.NoError(t, err)
+	reader, err := parquet.OpenColumnFile(t.Context(), badIndex)
+	require.NoError(t, err)
+	indexOffset := reader.Footer().RowGroups[0].Columns[0].GetColumnIndexOffset()
+	require.NoError(t, reader.Close())
 	rOpt := pio.ReadOption{}
 	testCases := map[string]struct {
 		cmd    Cmd
@@ -202,7 +210,7 @@ func TestInspect(t *testing.T) {
 		},
 		"column-chunk/page-index-past-eof": {
 			cmd:    Cmd{ReadOption: rOpt, URI: "page-index-past-eof.parquet", RowGroup: new(0), ColumnChunk: new(0)},
-			errMsg: "index at offset 346 with length 1073741824 exceeds file size 871",
+			errMsg: fmt.Sprintf("index at offset %d with length 1073741824 exceeds file size %d", indexOffset, info.Size()),
 		},
 		// page level
 		"page/good-page-0": {

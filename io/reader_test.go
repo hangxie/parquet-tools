@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/binary"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -159,6 +160,8 @@ func boolToInt(v bool) int {
 }
 
 func TestNewParquetFileReader(t *testing.T) {
+	badFooter, err := os.Stat("../testdata/footer-length-past-eof.parquet")
+	require.NoError(t, err)
 	rOpt := ReadOption{}
 	colonPath := "2023-01-01T00:00-" + uuid.NewString() + ".parquet"
 	contents, err := os.ReadFile("../testdata/good.parquet")
@@ -202,7 +205,7 @@ func TestNewParquetFileReader(t *testing.T) {
 		"local-file-footer-length-past-eof": {
 			"../testdata/footer-length-past-eof.parquet",
 			rOpt,
-			"footer length 1073741824 exceeds the 851 bytes available in the file",
+			fmt.Sprintf("footer length 1073741824 exceeds the %d bytes available in the file", badFooter.Size()-12),
 		},
 		"local-file-good": {
 			"../testdata/good.parquet",

@@ -114,7 +114,11 @@ func writeBase(path string, rows []any, rowGroupPerRow bool) error {
 	}
 	pw, err := parquet.NewWriter[any](
 		context.Background(),
-		fw, parquet.WithSchema(reflect.New(reflect.TypeOf(rows[0])).Interface()), parquet.WithCompressionCodec(format.CompressionCodec_SNAPPY),
+		fw,
+		parquet.WithSchema(reflect.New(reflect.TypeOf(rows[0])).Interface()),
+		parquet.WithCompressionCodec(format.CompressionCodec_SNAPPY),
+		// Page inspection must still return the first row when the index is corrupt.
+		parquet.WithPageSize(1),
 	)
 	if err != nil {
 		_ = fw.Close()

@@ -59,14 +59,14 @@ type AllTypes struct {
 	ConvertedUint64   int64               `parquet:"name=Uint_64, type=INT64, convertedtype=UINT_64, encoding=RLE_DICTIONARY, compression=SNAPPY"`
 	Date              int32               `parquet:"name=Date, type=INT32, convertedtype=DATE, encoding=RLE_DICTIONARY, compression=GZIP"`
 	Date2             int32               `parquet:"name=Date2, type=INT32, logicaltype=DATE, encoding=RLE_DICTIONARY, compression=LZ4_RAW"`
-	TimeMillis        int32               `parquet:"name=TimeMillis, type=INT32, convertedtype=TIME_MILLIS, encoding=RLE_DICTIONARY, compression=ZSTD"`
+	TimeMillis        int32               `parquet:"name=TimeMillis, type=INT32, logicaltype=TIME, logicaltype.isadjustedtoutc=false, logicaltype.unit=MILLIS, encoding=RLE_DICTIONARY, compression=ZSTD"`
 	TimeMillis2       int32               `parquet:"name=TimeMillis2, type=INT32, logicaltype=TIME, logicaltype.isadjustedtoutc=true, logicaltype.unit=MILLIS, encoding=RLE_DICTIONARY, compression=BROTLI"`
-	TimeMicros        int64               `parquet:"name=TimeMicros, type=INT64, convertedtype=TIME_MICROS, encoding=RLE_DICTIONARY, compression=UNCOMPRESSED"`
+	TimeMicros        int64               `parquet:"name=TimeMicros, type=INT64, logicaltype=TIME, logicaltype.isadjustedtoutc=false, logicaltype.unit=MICROS, encoding=RLE_DICTIONARY, compression=UNCOMPRESSED"`
 	TimeMicros2       int64               `parquet:"name=TimeMicros2, type=INT64, logicaltype=TIME, logicaltype.isadjustedtoutc=false, logicaltype.unit=MICROS, encoding=RLE_DICTIONARY, compression=SNAPPY"`
 	TimeNanos2        int64               `parquet:"name=TimeNanos2, type=INT64, logicaltype=TIME, logicaltype.isadjustedtoutc=false, logicaltype.unit=NANOS, encoding=RLE_DICTIONARY, compression=GZIP"`
-	TimestampMillis   int64               `parquet:"name=TimestampMillis, type=INT64, convertedtype=TIMESTAMP_MILLIS, encoding=RLE_DICTIONARY, compression=LZ4_RAW"`
+	TimestampMillis   int64               `parquet:"name=TimestampMillis, type=INT64, logicaltype=TIMESTAMP, logicaltype.isadjustedtoutc=false, logicaltype.unit=MILLIS, encoding=RLE_DICTIONARY, compression=LZ4_RAW"`
 	TimestampMillis2  int64               `parquet:"name=TimestampMillis2, type=INT64, logicaltype=TIMESTAMP, logicaltype.isadjustedtoutc=true, logicaltype.unit=MILLIS, encoding=RLE_DICTIONARY, compression=ZSTD"`
-	TimestampMicros   int64               `parquet:"name=TimestampMicros, type=INT64, convertedtype=TIMESTAMP_MICROS, encoding=RLE_DICTIONARY, compression=BROTLI"`
+	TimestampMicros   int64               `parquet:"name=TimestampMicros, type=INT64, logicaltype=TIMESTAMP, logicaltype.isadjustedtoutc=false, logicaltype.unit=MICROS, encoding=RLE_DICTIONARY, compression=BROTLI"`
 	TimestampMicros2  int64               `parquet:"name=TimestampMicros2, type=INT64, logicaltype=TIMESTAMP, logicaltype.isadjustedtoutc=false, logicaltype.unit=MICROS, encoding=RLE_DICTIONARY, compression=UNCOMPRESSED"`
 	TimestampNanos2   int64               `parquet:"name=TimestampNanos2, type=INT64, logicaltype=TIMESTAMP, logicaltype.isadjustedtoutc=false, logicaltype.unit=NANOS, encoding=RLE_DICTIONARY, compression=SNAPPY"`
 	Interval          []byte              `parquet:"name=Interval, type=FIXED_LEN_BYTE_ARRAY, convertedtype=INTERVAL, length=12, encoding=PLAIN, compression=GZIP"`
@@ -101,14 +101,20 @@ func main() {
 	decimals := []int32{0, 1, 22, 333, 4444, 0, -1, -22, -333, -4444}
 	interval := make([]byte, 4)
 	for i := range 5 {
-		ts, _ := time.Parse("2006-01-02T15:04:05.000000Z", fmt.Sprintf("2022-01-01T%02d:%02d:%02d.%03d%03dZ", i, i, i, i, i))
+		ts := time.Date(2022, time.January, 1, i, i, i, i*1_001_000, time.UTC)
 		strI := fmt.Sprintf("%d", i)
 		binary.LittleEndian.PutUint32(interval, uint32(i))
 		jsonObj := map[string]int{
 			strI: i,
 		}
-		jsonStr, _ := json.Marshal(jsonObj)
-		bsonStr, _ := bson.Marshal(jsonObj)
+		jsonStr, err := json.Marshal(jsonObj)
+		if err != nil {
+			log.Fatal(err)
+		}
+		bsonStr, err := bson.Marshal(jsonObj)
+		if err != nil {
+			log.Fatal(err)
+		}
 		value := AllTypes{
 			Bool:              i%2 == 0,
 			Int32:             int32(i),
@@ -189,7 +195,7 @@ func main() {
 		}
 	}
 	if err = pw.CloseContext(context.Background()); err != nil {
-		log.Fatalln("WriteStop error", err)
+		log.Fatalln("close parquet writer", err)
 	}
 	if err := fw.Close(); err != nil {
 		log.Fatalln("Close error", err)

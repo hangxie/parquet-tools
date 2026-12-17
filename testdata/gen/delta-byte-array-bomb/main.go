@@ -40,7 +40,7 @@ func main() {
 		}
 	}
 	if err = pw.CloseContext(context.Background()); err != nil {
-		log.Fatalf("WriteStop error: %v", err)
+		log.Fatalf("close parquet writer: %v", err)
 	}
 	if err := fw.Close(); err != nil {
 		log.Fatalln("Close error", err)
