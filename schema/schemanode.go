@@ -166,6 +166,10 @@ func copyPointer[T any](value *T) *T {
 }
 
 func (s SchemaNode) GoStruct(forceCamelCase bool) (string, error) {
+	// The caller supplies the row slice, even for files with a repeated root.
+	if s.isRepeated() {
+		s.RepetitionType = new(format.FieldRepetitionType_REQUIRED)
+	}
 	goStruct, err := goStructNode{
 		SchemaNode:     s,
 		ForceCamelCase: forceCamelCase,

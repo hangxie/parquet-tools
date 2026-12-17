@@ -435,3 +435,23 @@ func TestGoStructBinaryTypes(t *testing.T) {
 		})
 	}
 }
+
+func TestGoStructReadLayouts(t *testing.T) {
+	for _, tc := range []struct{ name, want string }{
+		{"repeated-root", "type Parquet_go_root struct {"},
+		{"list-map-layout", "Legacy struct {\nList []struct {\nElement []int32"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pr, err := pio.NewParquetFileReader(t.Context(), "../testdata/"+tc.name+".parquet", pio.ReadOption{})
+			require.NoError(t, err)
+			defer pio.CloseParquetFileReader(pr)
+			root, err := NewSchemaTree(t.Context(), pr, SchemaOption{})
+			require.NoError(t, err)
+			before := root.JSONSchema()
+			src, err := root.GoStruct(false)
+			require.NoError(t, err)
+			require.Contains(t, src, tc.want)
+			require.Equal(t, before, root.JSONSchema())
+		})
+	}
+}

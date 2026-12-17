@@ -257,6 +257,9 @@ $PT schema --format json "$TESTDATA_DIR/list-map-layout.parquet" | format_json >
 # schema-map-key-types-json.json
 $PT schema --format json "$TESTDATA_DIR/map-key-types.parquet" | format_json > "$GOLDEN_DIR/schema-map-key-types-json.json"
 
+# schema-repeated-root-go.txt
+$PT schema --format go "$TESTDATA_DIR/repeated-root.parquet" > "$GOLDEN_DIR/schema-repeated-root-go.txt"
+
 # schema-list-map-layout-go.txt
 $PT schema --format go "$TESTDATA_DIR/list-map-layout.parquet" > "$GOLDEN_DIR/schema-list-map-layout-go.txt"
 
