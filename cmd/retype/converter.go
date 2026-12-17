@@ -98,6 +98,10 @@ func (c *Converter) convertValue(srcVal reflect.Value, path string) (reflect.Val
 	case reflect.Struct:
 		return c.convertStruct(srcVal, path, targetType)
 	case reflect.Slice:
+		// Binary leaves have no child fields to convert.
+		if srcVal.Type() == reflect.TypeFor[[]byte]() {
+			return srcVal, nil
+		}
 		return c.convertSlice(srcVal, path, targetType)
 	case reflect.Map:
 		return c.convertMap(srcVal, path, targetType)
