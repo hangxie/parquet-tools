@@ -13,11 +13,11 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.117.1
 	github.com/aws/smithy-go v1.28.11
 	github.com/google/uuid v1.6.0
-	github.com/parquet-tools/parquet v0.6.0
-	github.com/parquet-tools/parquet/source/azblob v0.6.0
-	github.com/parquet-tools/parquet/source/gcs v0.6.0
-	github.com/parquet-tools/parquet/source/hdfs v0.6.0
-	github.com/parquet-tools/parquet/source/s3 v0.6.0
+	github.com/parquet-tools/parquet v0.7.0
+	github.com/parquet-tools/parquet/source/azblob v0.7.0
+	github.com/parquet-tools/parquet/source/gcs v0.7.0
+	github.com/parquet-tools/parquet/source/hdfs v0.7.0
+	github.com/parquet-tools/parquet/source/s3 v0.7.0
 	github.com/posener/complete v1.2.3
 	github.com/stretchr/testify v1.12.1
 	github.com/willabides/kongplete v0.4.0

@@ -4,11 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+
+	"github.com/hangxie/parquet-tools/internal/buildinfo"
 )
 
 var (
-	// semantic version
-	version string
+	version = buildinfo.Version
 	// build time in ISO-8601 format
 	build string
 	// where the executable came from, can be:

@@ -26,7 +26,7 @@ GOFLAGS		:= -trimpath
 GOSOURCES	:= $(shell find . -type f -name '*.go')
 LDFLAGS		:= -w -s \
 				-extldflags "-static" \
-				-X $(PKG_PREFIX)/cmd/version.version=$(VERSION) \
+				-X $(PKG_PREFIX)/internal/buildinfo.linkedVersion=$(VERSION) \
 				-X $(PKG_PREFIX)/cmd/version.build=$(BUILD_TIME) \
 				-X $(PKG_PREFIX)/cmd/version.source=Makefile
 

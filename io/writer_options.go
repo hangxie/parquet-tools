@@ -6,6 +6,8 @@ import (
 	"runtime"
 
 	"github.com/parquet-tools/parquet"
+
+	"github.com/hangxie/parquet-tools/internal/buildinfo"
 )
 
 // ParseValueMode resolves the CLI representation, including the default for direct callers.
@@ -21,7 +23,8 @@ func ParseValueMode(value string) (parquet.ValueMode, error) {
 }
 
 func writerOpts(option WriteOption, columnKeys []writerColumnKey) ([]parquet.WriterOption, error) {
-	var opts []parquet.WriterOption
+	createdBy := "pqrauet-tools " + buildinfo.Version + " parquet " + buildinfo.ParquetVersion
+	opts := []parquet.WriterOption{parquet.WithCreatedBy(createdBy)}
 	if option.BinaryMinMaxTruncateLength < 0 {
 		return nil, fmt.Errorf("binary min/max truncate length must not be negative: %d", option.BinaryMinMaxTruncateLength)
 	}

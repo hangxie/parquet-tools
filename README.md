@@ -875,6 +875,8 @@ It is a soft limit: as memory nears it, the Go runtime collects garbage more oft
 
 This section describes format options for commands that write Parquet files, including compression, data page version, and encoding settings.
 
+Files written by `import`, `merge`, `retype`, `split`, and `transcode` record `pqrauet-tools <CLI version> parquet <library version>` in the `created_by` footer field. The CLI version matches `parquet-tools version`. Builds without version information use `dev` for the missing version.
+
 #### Compression Codecs
 
 The `--compression` / `-z` parameter sets the file-level default compression codec for commands that expose physical write options: `import` and `transcode`. Different compression codecs offer different trade-offs between compression ratio, speed, and compatibility.

@@ -9,6 +9,8 @@ import (
 
 	"github.com/parquet-tools/parquet"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hangxie/parquet-tools/internal/buildinfo"
 )
 
 func TestParseValueMode(t *testing.T) {
@@ -43,5 +45,32 @@ func TestWriterOptsTruncateLengthLimit(t *testing.T) {
 	if strconv.IntSize == 64 {
 		_, err = writerOpts(WriteOption{BinaryMinMaxTruncateLength: length + 1}, nil)
 		require.ErrorContains(t, err, "must not exceed 2147483647")
+	}
+}
+
+func TestWriterCreatedBy(t *testing.T) {
+	ctx := t.Context()
+	const schema = `{"Tag":"name=root","Fields":[{"Tag":"name=Value, type=INT64"}]}`
+	for name, open := range map[string]func(string) (fileWriter, error){
+		"csv": func(path string) (fileWriter, error) {
+			return NewCSVWriter(ctx, path, WriteOption{}, []string{"name=Value, type=INT64"})
+		},
+		"json": func(path string) (fileWriter, error) {
+			return NewJSONWriter(ctx, path, WriteOption{}, schema)
+		},
+		"generic": func(path string) (fileWriter, error) {
+			return NewGenericWriter(ctx, path, WriteOption{}, schema)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "output.parquet")
+			w, err := open(path)
+			require.NoError(t, err)
+			require.NoError(t, FinishWrite(ctx, w, path))
+			r, err := parquet.OpenColumnFile(ctx, path)
+			require.NoError(t, err)
+			defer func() { require.NoError(t, r.Close()) }()
+			require.Equal(t, "pqrauet-tools "+buildinfo.Version+" parquet "+buildinfo.ParquetVersion, r.Footer().GetCreatedBy())
+		})
 	}
 }
