@@ -166,7 +166,7 @@ Good for people who are familiar with [Go](https://go.dev/), you need 1.26 or ne
 $ go install github.com/hangxie/parquet-tools@latest
 ```
 
-The above command installs the latest released version of `parquet-tools` to $GOPATH/bin, `parquet-tools` installed from source will not report proper version and build time, so if you run `parquet-tools version`, it will just give you an empty line, all other functions are not affected.
+This installs the latest release in `$GOPATH/bin`. The CLI reads the module version from Go build information when no version was supplied at link time. If neither is available, it reports `dev`.
 
 > [!TIP]
 > If you do not set `GOPATH` environment variable explicitly, then its default value can be obtained by running `go env GOPATH`, usually it is `go/` directory under your home directory.
@@ -2319,7 +2319,7 @@ $ parquet-tools transcode -s testdata/all-types.parquet -z ZSTD output.parquet
 
 ### version Command
 
-`version` command provides version, build time, git hash, and source of the executable, it will be quite helpful when you are troubleshooting a problem from this tool itself. Source of the executable can be "source" (or "") which means it was built from source code, or "github" indicates it was from github release (include container images and deb/rpm packages as they share the same build result), or "Homebrew" if it was from homebrew bottles.
+`parquet-tools version` reports the same CLI version recorded in new Parquet files. Homebrew and release builds supply the version, build time, and source at link time. Plain Go builds leave build time and source empty. The Git commit timestamp can differ from the build time.
 
 #### Print Version
 

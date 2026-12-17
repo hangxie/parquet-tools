@@ -9,7 +9,8 @@ import (
 )
 
 var (
-	version = buildinfo.Version
+	// Homebrew and release builds set these three strings with -ldflags -X.
+	version string
 	// build time in ISO-8601 format
 	build string
 	// where the executable came from, can be:
@@ -18,6 +19,12 @@ var (
 	// - "Homebrew" for from homebrew bottles
 	source string
 )
+
+func init() {
+	if version != "" {
+		buildinfo.Version = version
+	}
+}
 
 // Cmd is a kong command for version
 type Cmd struct {
@@ -35,7 +42,7 @@ func (c Cmd) Run(_ context.Context) error {
 	}
 
 	if !c.JSON {
-		fmt.Println(version)
+		fmt.Println(buildinfo.Version)
 		if c.BuildTime {
 			fmt.Println(build)
 		}
@@ -50,7 +57,7 @@ func (c Cmd) Run(_ context.Context) error {
 		BuildTime *string `json:",omitempty"`
 		Source    *string `json:",omitempty"`
 	}{
-		Version:   version,
+		Version:   buildinfo.Version,
 		BuildTime: nil,
 		Source:    nil,
 	}
