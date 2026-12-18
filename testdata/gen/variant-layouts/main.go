@@ -3,9 +3,9 @@ package main
 import (
 	"context"
 	"log"
+	"os"
 
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
 )
 
 type Group struct {
@@ -22,12 +22,12 @@ type Row struct {
 }
 
 func main() {
-	fw, err := local.NewLocalFileWriter("variant-layouts.parquet")
+	fw, err := os.Create("variant-layouts.parquet")
 	if err != nil {
 		log.Fatalln("Can't create local file", err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Row), writer.WithNP(1))
+	pw, err := parquet.NewWriter[Row](context.Background(), fw, parquet.WithNP(1))
 	if err != nil {
 		log.Fatalln("Can't create parquet writer", err)
 	}
@@ -56,12 +56,12 @@ func main() {
 		{ID: 5, Map: &map[string]*any{"absent": nil}},
 	}
 	for _, row := range rows {
-		if err = pw.WriteWithContext(context.Background(), row); err != nil {
+		if err = pw.Write(context.Background(), row); err != nil {
 			log.Fatalln("Write error", err)
 		}
 	}
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		log.Fatalln("WriteStop error", err)
+	if err = pw.CloseContext(context.Background()); err != nil {
+		log.Fatalln("close parquet writer", err)
 	}
 	if err = fw.Close(); err != nil {
 		log.Fatalln("Close error", err)

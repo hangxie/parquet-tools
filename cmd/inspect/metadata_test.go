@@ -3,27 +3,27 @@ package inspect
 import (
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet/format"
 	"github.com/stretchr/testify/require"
 )
 
 func TestAddKeyValueMetadata(t *testing.T) {
 	value := "value"
 	testCases := map[string]struct {
-		metadata []*parquet.KeyValue
+		metadata []*format.KeyValue
 		expected any
 	}{
 		"absent": {},
 		"nil-entry": {
-			metadata: []*parquet.KeyValue{nil},
+			metadata: []*format.KeyValue{nil},
 			expected: []map[string]any{},
 		},
 		"key-only": {
-			metadata: []*parquet.KeyValue{{Key: "key"}},
+			metadata: []*format.KeyValue{{Key: "key"}},
 			expected: []map[string]any{{"key": "key"}},
 		},
 		"key-and-value": {
-			metadata: []*parquet.KeyValue{{Key: "key", Value: &value}},
+			metadata: []*format.KeyValue{{Key: "key", Value: &value}},
 			expected: []map[string]any{{"key": "key", "value": "value"}},
 		},
 	}
@@ -43,11 +43,11 @@ func TestAddKeyValueMetadata(t *testing.T) {
 
 func TestAddRowGroupMetadata(t *testing.T) {
 	output := map[string]any{}
-	addRowGroupMetadata(output, &parquet.RowGroup{
+	addRowGroupMetadata(output, &format.RowGroup{
 		FileOffset:          new(int64(10)),
 		TotalCompressedSize: new(int64(20)),
 		Ordinal:             new(int16(3)),
-		SortingColumns:      []*parquet.SortingColumn{{ColumnIdx: 1, Descending: true, NullsFirst: true}},
+		SortingColumns:      []*format.SortingColumn{{ColumnIdx: 1, Descending: true, NullsFirst: true}},
 	})
 
 	require.Equal(t, int64(10), output["fileOffset"])
@@ -58,8 +58,8 @@ func TestAddRowGroupMetadata(t *testing.T) {
 
 func TestAddRowGroupMetadataSkipsNilSortingColumn(t *testing.T) {
 	output := map[string]any{}
-	addRowGroupMetadata(output, &parquet.RowGroup{
-		SortingColumns: []*parquet.SortingColumn{nil, {ColumnIdx: 1}},
+	addRowGroupMetadata(output, &format.RowGroup{
+		SortingColumns: []*format.SortingColumn{nil, {ColumnIdx: 1}},
 	})
 
 	require.Equal(t, []map[string]any{{
@@ -72,14 +72,14 @@ func TestAddRowGroupMetadataSkipsNilSortingColumn(t *testing.T) {
 func TestAddColumnMetadataOptionalStatistics(t *testing.T) {
 	zMin, zMax, mMin, mMax := 1.0, 2.0, 3.0, 4.0
 	output := map[string]any{}
-	addColumnMetadata(output, &parquet.ColumnChunk{MetaData: &parquet.ColumnMetaData{
-		SizeStatistics: &parquet.SizeStatistics{
+	addColumnMetadata(output, &format.ColumnChunk{MetaData: &format.ColumnMetaData{
+		SizeStatistics: &format.SizeStatistics{
 			RepetitionLevelHistogram: []int64{1, 2},
 			DefinitionLevelHistogram: []int64{3, 4},
 		},
-		GeospatialStatistics: &parquet.GeospatialStatistics{
+		GeospatialStatistics: &format.GeospatialStatistics{
 			GeospatialTypes: []int32{1, 2},
-			Bbox: &parquet.BoundingBox{
+			Bbox: &format.BoundingBox{
 				Xmin: 10, Xmax: 20, Ymin: 30, Ymax: 40,
 				Zmin: &zMin, Zmax: &zMax, Mmin: &mMin, Mmax: &mMax,
 			},
@@ -107,7 +107,7 @@ func TestAddSchemaElementMetadataIgnoresNilElement(t *testing.T) {
 
 func TestAddFileMetadataDoesNotDuplicateTotalRows(t *testing.T) {
 	output := map[string]any{"totalRows": int64(3)}
-	addFileMetadata(output, &parquet.FileMetaData{NumRows: 3})
+	addFileMetadata(output, &format.FileMetaData{NumRows: 3})
 
 	require.Equal(t, int64(3), output["totalRows"])
 	require.NotContains(t, output, "numRows")
@@ -115,16 +115,16 @@ func TestAddFileMetadataDoesNotDuplicateTotalRows(t *testing.T) {
 
 func TestAddFileMetadataColumnOrders(t *testing.T) {
 	testCases := map[string]struct {
-		orders   []*parquet.ColumnOrder
+		orders   []*format.ColumnOrder
 		expected []string
 	}{
 		"absent": {},
 		"type-defined": {
-			orders:   []*parquet.ColumnOrder{{TYPE_ORDER: &parquet.TypeDefinedOrder{}}},
+			orders:   []*format.ColumnOrder{{TYPE_ORDER: &format.TypeDefinedOrder{}}},
 			expected: []string{"TYPE_DEFINED_ORDER"},
 		},
 		"undefined": {
-			orders:   []*parquet.ColumnOrder{nil, {}},
+			orders:   []*format.ColumnOrder{nil, {}},
 			expected: []string{"UNDEFINED", "UNDEFINED"},
 		},
 	}
@@ -132,7 +132,7 @@ func TestAddFileMetadataColumnOrders(t *testing.T) {
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
 			output := map[string]any{}
-			addFileMetadata(output, &parquet.FileMetaData{ColumnOrders: tc.orders})
+			addFileMetadata(output, &format.FileMetaData{ColumnOrders: tc.orders})
 			if tc.expected == nil {
 				require.NotContains(t, output, "columnOrders")
 			} else {
@@ -144,20 +144,20 @@ func TestAddFileMetadataColumnOrders(t *testing.T) {
 
 func TestAddFileMetadataEncryptionAlgorithm(t *testing.T) {
 	testCases := map[string]struct {
-		algorithm *parquet.EncryptionAlgorithm
+		algorithm *format.EncryptionAlgorithm
 		expected  any
 	}{
 		"absent": {},
 		"gcm": {
-			algorithm: &parquet.EncryptionAlgorithm{AES_GCM_V1: &parquet.AesGcmV1{}},
+			algorithm: &format.EncryptionAlgorithm{AES_GCM_V1: &format.AesGcmV1{}},
 			expected:  "AES_GCM_V1",
 		},
 		"gcm-ctr": {
-			algorithm: &parquet.EncryptionAlgorithm{AES_GCM_CTR_V1: &parquet.AesGcmCtrV1{}},
+			algorithm: &format.EncryptionAlgorithm{AES_GCM_CTR_V1: &format.AesGcmCtrV1{}},
 			expected:  "AES_GCM_CTR_V1",
 		},
 		"unknown": {
-			algorithm: &parquet.EncryptionAlgorithm{},
+			algorithm: &format.EncryptionAlgorithm{},
 			expected:  "UNKNOWN",
 		},
 	}
@@ -165,7 +165,7 @@ func TestAddFileMetadataEncryptionAlgorithm(t *testing.T) {
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
 			output := map[string]any{}
-			addFileMetadata(output, &parquet.FileMetaData{EncryptionAlgorithm: tc.algorithm})
+			addFileMetadata(output, &format.FileMetaData{EncryptionAlgorithm: tc.algorithm})
 			if tc.expected == nil {
 				require.NotContains(t, output, "encryptionAlgorithm")
 			} else {

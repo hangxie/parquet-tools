@@ -4,9 +4,9 @@ import (
 	"context"
 	"log"
 	"math"
+	"os"
 
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
 )
 
 type Data struct {
@@ -14,12 +14,12 @@ type Data struct {
 }
 
 func main() {
-	file, err := local.NewLocalFileWriter("nan.parquet")
+	file, err := os.Create("nan.parquet")
 	if err != nil {
 		log.Fatalf("Failed to create file: %v", err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), file, new(Data), writer.WithNP(1))
+	pw, err := parquet.NewWriter[Data](context.Background(), file, parquet.WithNP(1))
 	if err != nil {
 		log.Fatalf("Failed to create parquet writer: %v", err)
 	}
@@ -28,11 +28,11 @@ func main() {
 		Value: math.NaN(),
 	}
 
-	if err := pw.WriteWithContext(context.Background(), data); err != nil {
+	if err := pw.Write(context.Background(), data); err != nil {
 		log.Fatalf("Failed to write data: %v", err)
 	}
 
-	if err := pw.WriteStopWithContext(context.Background()); err != nil {
+	if err := pw.CloseContext(context.Background()); err != nil {
 		log.Fatalf("Failed to close parquet writer: %v", err)
 	}
 

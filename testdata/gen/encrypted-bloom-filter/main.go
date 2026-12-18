@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 // A plaintext footer names every bloom filter without a key, while sizing one reads
@@ -28,20 +28,20 @@ var (
 )
 
 func main() {
-	fw, err := local.NewLocalFileWriter("encrypted-bloom-filter.parquet")
+	fw, err := os.Create("encrypted-bloom-filter.parquet")
 	if err != nil {
 		log.Fatalln("Can't create local file", err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(EncryptedBloomFilterData),
-		writer.WithCompressionCodec(parquet.CompressionCodec_SNAPPY),
-		writer.WithFooterKey(footerKey),
-		writer.WithPlaintextFooter(true),
+	pw, err := parquet.NewWriter[EncryptedBloomFilterData](context.Background(), fw,
+		parquet.WithCompressionCodec(format.CompressionCodec_SNAPPY),
+		parquet.WithFooterKey(footerKey),
+		parquet.WithPlaintextFooter(true),
 		// Name stays plaintext, so its filter is sizable with no key at all.
-		writer.WithColumnEncrypted("ID", writer.ColumnKey(columnKey)),
+		parquet.WithColumnEncrypted("ID", parquet.ColumnKey(columnKey)),
 		// Keyed by the footer rather than by itself, the other way a chunk can be
 		// unreadable without turning that into a failed command.
-		writer.WithColumnEncrypted("Footer", writer.ColumnFooterKey()),
+		parquet.WithColumnEncrypted("Footer", parquet.ColumnFooterKey()),
 	)
 	if err != nil {
 		log.Fatalln("Can't create parquet writer", err)
@@ -53,12 +53,12 @@ func main() {
 			Age:    int32(20 + i),
 			Footer: float64(i) * 1.5,
 		}
-		if err = pw.WriteWithContext(context.Background(), value); err != nil {
+		if err = pw.Write(context.Background(), value); err != nil {
 			log.Fatalln("Write error", err)
 		}
 	}
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		log.Fatalln("WriteStop error", err)
+	if err = pw.CloseContext(context.Background()); err != nil {
+		log.Fatalln("close parquet writer", err)
 	}
 	if err := fw.Close(); err != nil {
 		log.Fatalln("Close error", err)

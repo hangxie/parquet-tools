@@ -3,11 +3,11 @@ package main
 import (
 	"context"
 	"log"
+	"os"
 	"strconv"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 type Something struct {
@@ -16,28 +16,33 @@ type Something struct {
 }
 
 func main() {
-	fw, err := local.NewLocalFileWriter("row-group.parquet")
+	fw, err := os.Create("row-group.parquet")
 	if err != nil {
 		log.Fatalln("Can't create local file", err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Something),
-		writer.WithNP(4),
-		writer.WithRowGroupSize(256),
-		writer.WithPageSize(32),
-		writer.WithCompressionCodec(parquet.CompressionCodec_GZIP),
+	pw, err := parquet.NewWriter[Something](context.Background(), fw,
+		parquet.WithNP(1),
+		parquet.WithPageSize(32),
+		parquet.WithCompressionCodec(format.CompressionCodec_GZIP),
 	)
 	if err != nil {
 		log.Fatalln("Can't create parquet writer", err)
 	}
 
 	for i := range 20 {
-		if err := pw.WriteWithContext(context.Background(), Something{"the brand is: " + strconv.Itoa(i), "the name is: " + strconv.Itoa(i)}); err != nil {
+		if err := pw.Write(context.Background(), Something{"the brand is: " + strconv.Itoa(i), "the name is: " + strconv.Itoa(i)}); err != nil {
 			log.Fatalln("Write error", err)
 		}
+		// Keep 17 rows in the first group and three in the second.
+		if i == 16 {
+			if err := pw.Flush(context.Background()); err != nil {
+				log.Fatal(err)
+			}
+		}
 	}
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		log.Fatalln("WriteStop error", err)
+	if err = pw.CloseContext(context.Background()); err != nil {
+		log.Fatalln("close parquet writer", err)
 	}
 	if err := fw.Close(); err != nil {
 		log.Fatalln("Close error", err)

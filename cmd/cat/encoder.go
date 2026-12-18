@@ -6,28 +6,25 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
-	"reflect"
 
-	"github.com/hangxie/parquet-go/v3/marshal"
-	"github.com/hangxie/parquet-go/v3/schema"
-	"github.com/hangxie/parquet-go/v3/types"
+	"github.com/parquet-tools/parquet"
 )
 
-func (c Cmd) encoder(ctx context.Context, rowChan chan any, outputChan chan encodedRow, budget *outputBudget, schemaHandler *schema.SchemaHandler, fieldList []string, unknownCols map[string]struct{}) error {
-	var geoMode types.GeospatialJSONMode
+func (c Cmd) encoder(ctx context.Context, rowChan chan any, outputChan chan encodedRow, budget *outputBudget, schemaHandler *parquet.SchemaHandler, fieldList []string, unknownCols map[string]struct{}) error {
+	var geoMode parquet.GeospatialJSONMode
 	switch c.GeoFormat {
 	case "hex":
-		geoMode = types.GeospatialModeHex
+		geoMode = parquet.GeospatialModeHex
 	case "base64":
-		geoMode = types.GeospatialModeBase64
+		geoMode = parquet.GeospatialModeBase64
 	case "hybrid":
-		geoMode = types.GeospatialModeHybrid
+		geoMode = parquet.GeospatialModeHybrid
 	default:
-		geoMode = types.GeospatialModeGeoJSON
+		geoMode = parquet.GeospatialModeGeoJSON
 	}
-	geoOpt := marshal.WithGeospatialConfig(types.NewGeospatialConfig(
-		types.WithGeometryJSONMode(geoMode),
-		types.WithGeographyJSONMode(geoMode),
+	geoOpt := parquet.WithGeospatialConfig(parquet.NewGeospatialConfig(
+		parquet.WithGeometryJSONMode(geoMode),
+		parquet.WithGeographyJSONMode(geoMode),
 	))
 
 	pool := make(chan *rowFormatter, formatterPoolSize)
@@ -80,11 +77,11 @@ func (c Cmd) encoder(ctx context.Context, rowChan chan any, outputChan chan enco
 	}
 }
 
-func (c Cmd) convertRow(row any, handler *schema.SchemaHandler, geoOpt marshal.JSONConvertOption) (any, error) {
+func (c Cmd) convertRow(row any, handler *parquet.SchemaHandler, geoOpt parquet.JSONConvertOption) (any, error) {
 	if c.ValueMode == "raw" {
-		return rawValue(reflect.ValueOf(row), handler.GetRootInName(), handler)
+		return parquet.ConvertToJSONFriendly(row, handler, parquet.WithValueMode(parquet.ValueModeRaw))
 	}
-	return marshal.ConvertToJSONFriendly(row, handler, geoOpt)
+	return parquet.ConvertToJSONFriendly(row, handler, geoOpt)
 }
 
 // formatterPoolSize lets an encoder keep working while the printer writes its earlier rows.

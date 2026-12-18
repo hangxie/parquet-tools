@@ -3,37 +3,35 @@ package io
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/reader"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+
 	"github.com/stretchr/testify/require"
 )
 
-func newTestReader(t *testing.T, path string) *reader.ParquetReader {
+func newTestReader(t *testing.T, path string) *ParquetReader {
 	t.Helper()
-	fr, err := local.NewLocalFileReader(path)
+	pr, err := NewParquetFileReader(context.Background(), path, ReadOption{})
 	require.NoError(t, err)
-	pr, err := reader.NewParquetReaderWithContext(context.Background(), fr, nil, reader.WithNP(int64(runtime.NumCPU())))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = pr.PFile.Close() })
+	t.Cleanup(func() { CloseParquetFileReader(pr) })
 	return pr
 }
 
-func newTestWriter(t *testing.T, path, schema string) *writer.ParquetWriter {
+func newTestWriter(t *testing.T, path, schema string) *GenericWriter {
 	t.Helper()
-	fw, err := local.NewLocalFileWriter(path)
+	fw, err := os.Create(path)
 	require.NoError(t, err)
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, schema, writer.WithNP(int64(runtime.NumCPU())))
+	pw, err := parquet.NewWriter[any](context.Background(), fw, parquet.WithSchema(schema), parquet.WithNP(int64(runtime.NumCPU())))
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		_ = pw.WriteStopWithContext(context.Background())
-		_ = pw.PFile.Close()
+		_ = pw.CloseContext(context.Background())
+		_ = fw.Close()
 	})
-	return pw
+	return &GenericWriter{Writer: pw, output: output{fw}}
 }
 
 func TestPipelineWriter(t *testing.T) {
@@ -69,7 +67,7 @@ func TestPipelineWriter(t *testing.T) {
 		pw := newTestWriter(t, filepath.Join(tempDir, "out.parquet"), schema)
 
 		// Stop the writer first so writes will fail
-		_ = pw.WriteStopWithContext(context.Background())
+		_ = pw.CloseContext(context.Background())
 
 		writerChan := make(chan any, 1)
 		type row struct {
@@ -177,7 +175,7 @@ func TestRunPipeline(t *testing.T) {
 		tempDir := t.TempDir()
 		pw := newTestWriter(t, filepath.Join(tempDir, "out.parquet"), schema)
 		// Stop the writer so writes fail immediately.
-		_ = pw.WriteStopWithContext(context.Background())
+		_ = pw.CloseContext(context.Background())
 
 		err := RunPipeline(context.Background(), pr, pw, "good.parquet", "test-target", 1, nil)
 		require.Error(t, err)

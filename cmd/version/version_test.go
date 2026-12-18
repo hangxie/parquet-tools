@@ -3,11 +3,16 @@ package version
 import (
 	"context"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
+
+	"github.com/parquet-tools/parquet"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/hangxie/parquet-tools/cmd/internal/testutils"
+	"github.com/hangxie/parquet-tools/internal/buildinfo"
 )
 
 func TestCmd(t *testing.T) {
@@ -49,7 +54,9 @@ func TestCmd(t *testing.T) {
 		},
 	}
 
-	version = "v1.2.3"
+	originalVersion, originalBuild, originalSource := buildinfo.Version, build, source
+	t.Cleanup(func() { buildinfo.Version, build, source = originalVersion, originalBuild, originalSource })
+	buildinfo.Version = "v1.2.3"
 	build = "today"
 	source = "UT"
 
@@ -85,4 +92,24 @@ func BenchmarkVersionCmd(b *testing.B) {
 			require.NoError(b, cmd.Run(context.Background()))
 		}
 	})
+}
+
+func TestHomebrewLinkerFlags(t *testing.T) {
+	const pkg = "github.com/hangxie/parquet-tools/cmd/version"
+	const flags = "-X " + pkg + ".version=v1.2.3 -X " + pkg + ".build=2026-01-02T03:04:05Z -X " + pkg + ".source=Homebrew"
+	dir := t.TempDir()
+	binary := filepath.Join(dir, "parquet-tools")
+	output, err := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-buildvcs=false", "-ldflags", flags, "-o", binary, "../..").CombinedOutput()
+	require.NoError(t, err, "%s", output)
+	output, err = exec.CommandContext(t.Context(), binary, "version", "--all").CombinedOutput()
+	require.NoError(t, err, "%s", output)
+	require.Equal(t, "v1.2.3\n2026-01-02T03:04:05Z\nHomebrew\n", string(output))
+
+	path := filepath.Join(dir, "out.parquet")
+	output, err = exec.CommandContext(t.Context(), binary, "transcode", "-s", "../../testdata/good.parquet", path).CombinedOutput()
+	require.NoError(t, err, "%s", output)
+	r, err := parquet.OpenColumnFile(t.Context(), path)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, r.Close()) }()
+	require.Contains(t, r.Footer().GetCreatedBy(), " v1.2.3 parquet "+buildinfo.ParquetVersion)
 }

@@ -9,7 +9,6 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/hangxie/parquet-go/v3/reader"
 	"golang.org/x/sync/errgroup"
 
 	pio "github.com/hangxie/parquet-tools/io"
@@ -71,7 +70,7 @@ func (c Cmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer pio.CloseParquetFileReader(ctx, fileReader)
+	defer pio.CloseParquetFileReader(fileReader)
 
 	return c.outputRows(ctx, fileReader, os.Stdout)
 }
@@ -141,7 +140,7 @@ func nullifyUnknownCols(rowStruct any, unknownCols map[string]struct{}) {
 	}
 }
 
-func (c Cmd) outputRows(ctx context.Context, fileReader *reader.ParquetReader, output io.Writer) error {
+func (c Cmd) outputRows(ctx context.Context, fileReader *pio.ParquetReader, output io.Writer) error {
 	// cat reports neither encoding nor bloom filters, so skip the per-column
 	// page and bloom filter header reads that populating them would cost.
 	schemaOption := pschema.SchemaOption{
@@ -162,7 +161,7 @@ func (c Cmd) outputRows(ctx context.Context, fileReader *reader.ParquetReader, o
 	unknownCols := unknownColumnNames(schemaRoot)
 
 	// skip rows
-	if err := fileReader.SkipRowsWithContext(ctx, c.Skip); err != nil {
+	if err := fileReader.SkipRows(ctx, c.Skip); err != nil {
 		return err
 	}
 
@@ -201,6 +200,7 @@ func (c Cmd) outputRows(ctx context.Context, fileReader *reader.ParquetReader, o
 	g.Go(func() error {
 		defer close(rowChan)
 
+		batch := make([]any, c.ReadPageSize)
 		for counter := uint64(0); counter < c.Limit; {
 			select {
 			case <-gctx.Done():
@@ -208,13 +208,11 @@ func (c Cmd) outputRows(ctx context.Context, fileReader *reader.ParquetReader, o
 			default:
 			}
 
-			rows, err := fileReader.ReadByNumberWithContext(gctx, c.ReadPageSize)
+			n, err := fileReader.ReadRows(gctx, batch)
 			if err != nil {
 				return fmt.Errorf("failed to cat: %w", err)
 			}
-			if len(rows) == 0 {
-				break
-			}
+			rows := batch[:n]
 
 			for i := 0; i < len(rows) && counter < c.Limit; i++ {
 				if rand.Float32() >= c.SampleRatio {
@@ -226,6 +224,9 @@ func (c Cmd) outputRows(ctx context.Context, fileReader *reader.ParquetReader, o
 				case <-gctx.Done():
 					return gctx.Err()
 				}
+			}
+			if n < len(batch) {
+				break
 			}
 		}
 		return nil

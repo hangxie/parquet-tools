@@ -3,7 +3,7 @@ package schema
 import (
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 type JSONSchema struct {
@@ -84,12 +84,12 @@ func (s *jsonSchemaNode) normalizeListForRendering() {
 	switch {
 	case element.LogicalType != nil:
 		element.Name = "Element"
-		element.RepetitionType = parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_REQUIRED)
+		element.RepetitionType = format.FieldRepetitionTypePtr(format.FieldRepetitionType_REQUIRED)
 	case len(element.Children) > 1:
 		element.Name = "Element"
 		element.Type = nil
 		element.ConvertedType = nil
-		element.RepetitionType = parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_REQUIRED)
+		element.RepetitionType = format.FieldRepetitionTypePtr(format.FieldRepetitionType_REQUIRED)
 	case len(element.Children) == 1:
 		s.Children = element.Children
 		s.Children[0].Name = "Element"
@@ -99,7 +99,7 @@ func (s *jsonSchemaNode) normalizeListForRendering() {
 func (s *jsonSchemaNode) normalizeMapForRendering() {
 	keyValue := s.Children[0]
 	if len(keyValue.Children) < 2 ||
-		(keyValue.ConvertedType != nil && *keyValue.ConvertedType != parquet.ConvertedType_MAP_KEY_VALUE) {
+		(keyValue.ConvertedType != nil && *keyValue.ConvertedType != format.ConvertedType_MAP_KEY_VALUE) {
 		return
 	}
 

@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 
 	pio "github.com/hangxie/parquet-tools/io"
 	pschema "github.com/hangxie/parquet-tools/schema"
@@ -51,7 +51,7 @@ func (c Cmd) parseFieldEncodings() (map[string]string, error) {
 		}
 
 		// Validate encoding
-		if _, err := parquet.EncodingFromString(strings.ToUpper(encoding)); err != nil {
+		if _, err := format.EncodingFromString(strings.ToUpper(encoding)); err != nil {
 			validEncodings := []string{
 				"PLAIN", "RLE", "BIT_PACKED", "DELTA_BINARY_PACKED",
 				"DELTA_BYTE_ARRAY", "DELTA_LENGTH_BYTE_ARRAY", "BYTE_STREAM_SPLIT",
@@ -150,7 +150,7 @@ func (c Cmd) modifySchemaTree(schemaTree *pschema.SchemaNode, fieldEncodings, fi
 	// Only apply to leaf nodes (not struct/group types)
 	if schemaTree.Type != nil {
 		// Build field path from ExNamePath (skip root element)
-		fieldPath := common.PathToStr(schemaTree.ExNamePath[1:])
+		fieldPath := parquet.PathToStr(schemaTree.ExNamePath[1:])
 
 		// Apply field-specific encoding if specified
 		if encoding, found := fieldEncodings[fieldPath]; found {
@@ -232,7 +232,7 @@ func (c Cmd) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("failed to read from [%s]: %w", c.Source, err)
 	}
-	defer pio.CloseParquetFileReader(ctx, fileReader)
+	defer pio.CloseParquetFileReader(fileReader)
 
 	// Get schema from source
 	schemaTree, err := pschema.NewSchemaTree(ctx, fileReader, pschema.SchemaOption{FailOnInt96: c.FailOnInt96})

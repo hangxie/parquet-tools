@@ -166,7 +166,7 @@ Good for people who are familiar with [Go](https://go.dev/), you need 1.26 or ne
 $ go install github.com/hangxie/parquet-tools@latest
 ```
 
-The above command installs the latest released version of `parquet-tools` to $GOPATH/bin, `parquet-tools` installed from source will not report proper version and build time, so if you run `parquet-tools version`, it will just give you an empty line, all other functions are not affected.
+This installs the latest release in `$GOPATH/bin`. The CLI reads the module version from Go build information when no version was supplied at link time. If neither is available, it reports `dev`.
 
 > [!TIP]
 > If you do not set `GOPATH` environment variable explicitly, then its default value can be obtained by running `go env GOPATH`, usually it is `go/` directory under your home directory.
@@ -256,7 +256,7 @@ For example, the third line of this JSONL source is not valid JSON, so `import` 
 $ parquet-tools import -f jsonl -m testdata/partial-write.schema -s testdata/partial-write.source /tmp/partial.parquet
 parquet-tools: error: invalid JSON string: {"id": 3
 $ parquet-tools row-count /tmp/partial.parquet
-parquet-tools: error: read footer: get footer tail: seek to footer tail: seek /tmp/partial.parquet: invalid argument
+parquet-tools: error: read footer: get footer tail: file too short for a footer: 4 bytes
 ```
 
 Cancelling an upload is best effort. If the failure is only reported after the service has already committed the object, such as a network error while waiting for the final response, the object may still be written and may replace an existing one at the target. A large S3 upload goes up in parts, and cleaning those up on cancel needs the `s3:AbortMultipartUpload` permission. Without it, no object appears, but the parts already uploaded stay in the bucket, and are billed, until removed, for example by a lifecycle rule for incomplete multipart uploads; this is not reported as an error. An existing local file is truncated as soon as writing starts, so a failed command leaves it truncated. When `split` fails, the output files it already finished are complete; only the one it was writing is left without a footer.
@@ -533,10 +533,10 @@ Similar to S3 and GCS, `parquet-tools` downloads only necessary data from blob.
 
 ```bash
 $ parquet-tools import -f jsonl -m testdata/jsonl.schema -s testdata/jsonl.source hdfs://localhost:9000/temp/good.parquet
-parquet-tools: error: failed to create JSON writer: failed to open HDFS source [hdfs://localhost:9000/temp/good.parquet]: create /temp/good.parquet: permission denied
+parquet-tools: error: failed to create JSON writer: failed to open HDFS source [hdfs://localhost:9000/temp/good.parquet]: create hdfs file "/temp/good.parquet": create /temp/good.parquet: permission denied
 $ parquet-tools import -f jsonl -m testdata/jsonl.schema -s testdata/jsonl.source hdfs://root@localhost:9000/temp/good.parquet
 $ parquet-tools row-count hdfs://localhost:9000/temp/good.parquet
-7
+10
 ```
 
 Similar to cloud storage, `parquet-tools` downloads only necessary data from HDFS.
@@ -875,6 +875,8 @@ It is a soft limit: as memory nears it, the Go runtime collects garbage more oft
 
 This section describes format options for commands that write Parquet files, including compression, data page version, and encoding settings.
 
+Files written by `import`, `merge`, `retype`, `split`, and `transcode` record `pqrauet-tools <CLI version> parquet <library version>` in the `created_by` footer field. The CLI version matches `parquet-tools version`. Builds without version information use `dev` for the missing version.
+
 #### Compression Codecs
 
 The `--compression` / `-z` parameter sets the file-level default compression codec for commands that expose physical write options: `import` and `transcode`. Different compression codecs offer different trade-offs between compression ratio, speed, and compatibility.
@@ -914,7 +916,7 @@ The `--compression-level` option is available only for `import` and `transcode`.
 $ parquet-tools transcode -s input.parquet --compression-level GZIP=9,ZSTD=3 output.parquet
 ```
 
-Compression levels are file-level writer settings. For `import`, a schema tag can set the level for one column, such as `compression=GZIP:9`, which overrides `--compression-level` for that column. The codec validates a tag's level, so `GZIP:0` is accepted, while `SNAPPY:3` fails before writing. Up to v1.58.3, `import` ignored the level in a schema tag. `transcode --field-compression` takes a codec without a level.
+The CLI parses each level as a signed 32-bit decimal integer and checks it against the selected codec’s range. Compression levels are file-level writer settings. For `import`, a schema tag can set the level for one column, such as `compression=GZIP:9`, which overrides `--compression-level` for that column. The codec validates a tag's level, so `GZIP:0` is accepted, while `SNAPPY:3` fails before writing. Up to v1.58.3, `import` ignored the level in a schema tag. `transcode --field-compression` takes a codec without a level.
 
 The codec name in `CODEC=LEVEL` selects which compression codec the level applies to anywhere in the output file. It does not need to match `--compression`; it is used for any output column that is eventually written with that codec:
 
@@ -967,7 +969,7 @@ These options allow fine-grained control over how Parquet files are written.
 
 **Binary Min/Max Bound Length (`--binary-min-max-truncate-length`):**
 
-Sets a target byte limit for min/max statistics and column-index bounds on unannotated binary columns and STRING/UTF8 columns. The default value `0` leaves bounds untruncated. STRING/UTF8 bounds may exceed the target when a shorter bound would not be valid UTF-8; other annotated binary types are not truncated.
+Sets a target byte limit for min/max statistics and column-index bounds on unannotated binary columns and STRING/UTF8 columns. The maximum target is `2147483647` bytes. The default value `0` leaves bounds untruncated. STRING/UTF8 bounds may exceed the target when a shorter bound would not be valid UTF-8; other annotated binary types are not truncated.
 
 Truncated bounds remain safe for filtering and are marked as inexact in Parquet metadata. The option is available on `import`, `merge`, `retype`, `split`, and `transcode`.
 
@@ -1056,8 +1058,8 @@ Parquet supports various encodings for different data types. Encoding can be spe
 ```bash
 $ parquet-tools schema --format go testdata/geospatial.parquet
 type Parquet_go_root struct {
-	Geometry  string `parquet:"name=Geometry, type=BYTE_ARRAY, logicaltype=GEOMETRY, encoding=PLAIN"`
-	Geography string `parquet:"name=Geography, type=BYTE_ARRAY, logicaltype=GEOGRAPHY, encoding=PLAIN"`
+	Geometry  []byte `parquet:"name=Geometry, type=BYTE_ARRAY, logicaltype=GEOMETRY, encoding=PLAIN, compression=SNAPPY"`
+	Geography []byte `parquet:"name=Geography, type=BYTE_ARRAY, logicaltype=GEOGRAPHY, encoding=PLAIN, compression=SNAPPY"`
 }
 ```
 
@@ -1142,7 +1144,7 @@ A `VARIANT` that is itself REPEATED, rather than the element of a LIST, fails to
 
 When using the `any` type (Logical View), any encoding or compression settings applied to the field are inherited by both underlying `metadata` and `value` columns.
 
-If you need granular control (e.g., using different compression codecs for `metadata` vs. `value`), you can define a custom struct that explicitly maps to the physical storage structure. Please refer to [this example](https://github.com/hangxie/parquet-go/blob/main/example/variant-fine-control/variant-fine-control.go) for more details.
+If you need granular control (e.g., using different compression codecs for `metadata` vs. `value`), you can define a custom struct that explicitly maps to the physical storage structure. Please refer to [this example](https://github.com/parquet-tools/parquet/blob/main/example/variant-fine-control/variant-fine-control.go) for more details.
 
 #### Shredded VARIANT
 
@@ -1564,7 +1566,7 @@ $ parquet-tools inspect \
 > Column-chunk level inspection (showing page headers) also works on encrypted columns when the corresponding key is supplied — page headers are transparently decrypted using the configured `--footer-key` or `--column-key`. Without the key for that column, the request fails with `decryption key required for column <name>`.
 
 > [!NOTE]
-> Page level inspection of an encrypted column shows the values of a data page when its key is supplied. Dictionary pages are the exception: `--page` on one reports `dictionary page inspection is not supported for encrypted columns`, so read the data pages of such a column instead — their values are already dictionary-decoded.
+> Page level inspection of an encrypted column shows the values of a data or dictionary page when its key is supplied. Up to v1.58.5, `--page` on a dictionary page of an encrypted column reported `dictionary page inspection is not supported for encrypted columns`.
 
 > [!TIP]
 > Use `inspect` to:
@@ -1580,7 +1582,7 @@ $ parquet-tools inspect \
 
 ### merge Command
 
-`merge` command merges multiple parquet files into one parquet file, source parquet files need to have the same schema, except top level node can have different names. All source files and target file can be from and to different storage locations.
+`merge` combines Parquet files with the same schema. Root names may differ. A legacy LIST or MAP field is compatible with the same field carrying an additional matching logical annotation. All source files and target file can be from and to different storage locations.
 
 ```bash
 $ parquet-tools merge -s testdata/good.parquet,testdata/good.parquet /tmp/doubled.parquet
@@ -1725,6 +1727,8 @@ The command returns an error if the file is not encrypted.
 
 INT96 is a deprecated timestamp format so lots of tools do not support it, you can use `--int96-to-timestamp` to convert all INT96 columns to INT64 columns with TIMESTAMP (NANOS) logical type.
 
+If a timestamp falls outside the signed 64-bit nanosecond range (1677-09-21 through 2262-04-11 UTC), `retype` reports an error to prevent date wraparound.
+
 Following example shows how to retype INT96 to TIMESTAMP so Apache parquet-cli can read the file:
 
 ```bash
@@ -1842,7 +1846,7 @@ Files whose schema elements do not form one complete root tree are rejected when
 
 #### JSON Format
 
-JSON format schema can be used directly in [parquet-go](https://github.com/hangxie/parquet-go) based Go programs:
+JSON format schema can be used directly in [parquet](https://github.com/parquet-tools/parquet) based Go programs:
 
 ```bash
 $ parquet-tools schema testdata/good.parquet
@@ -1898,7 +1902,11 @@ $ parquet-tools schema --format raw testdata/good.parquet
 
 #### Go Struct Format
 
-The Go format generates a struct definition with Parquet field tags. A MAP with a struct key uses an anonymous Go struct. Binary fields in the key use `string` to preserve their bytes and keep them comparable. The renderer rejects OPTIONAL fields inside struct keys because Go compares pointer fields by address. It also rejects VARIANT keys and VARIANT fields inside struct keys, including OPTIONAL VARIANT fields, because their values can include maps and slices.
+The Go format generates a struct definition with Parquet field tags. When migrating to `github.com/parquet-tools/parquet` v0.6.0, regenerate structs that used `string` for binary fields. The Go format now uses `[]byte` for INT96, FIXED_LEN_BYTE_ARRAY, and non-text BYTE_ARRAY fields. BYTE_ARRAY fields annotated as STRING (UTF8), JSON, or ENUM still use `string`.
+
+The generated type represents one row even when the file marks the root as repeated. For a legacy LIST whose repeated group contains a repeated field, the Go struct preserves both levels and their column names.
+
+A MAP with a struct key uses an anonymous Go struct. Binary fields in the key use `string` to preserve their bytes and keep them comparable. The renderer rejects OPTIONAL fields inside struct keys because Go compares pointer fields by address. It also rejects VARIANT keys and VARIANT fields inside struct keys, including OPTIONAL VARIANT fields, because their values can include maps and slices.
 
 Sibling columns whose names map to the same Go name, such as `shoe_brand` and `Shoe_brand` from a case-sensitive writer, each get their own Go name. The column spelled exactly as that Go name keeps it, or else the first in schema order does, and the others take the first free numeric suffix from `_1`, as `Shoe_brand_1`. The JSON format uses the same names for `inname`, while every command still prints and writes the names stored in the file. Up to v1.58.4, every command panicked on such a file.
 
@@ -2311,7 +2319,7 @@ $ parquet-tools transcode -s testdata/all-types.parquet -z ZSTD output.parquet
 
 ### version Command
 
-`version` command provides version, build time, git hash, and source of the executable, it will be quite helpful when you are troubleshooting a problem from this tool itself. Source of the executable can be "source" (or "") which means it was built from source code, or "github" indicates it was from github release (include container images and deb/rpm packages as they share the same build result), or "Homebrew" if it was from homebrew bottles.
+`parquet-tools version` reports the same CLI version recorded in new Parquet files. Homebrew and release builds supply the version, build time, and source at link time. Plain Go builds leave build time and source empty. The Git commit timestamp can differ from the build time.
 
 #### Print Version
 

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 var orderedTags = []string{
@@ -52,7 +52,7 @@ func OrderedTags() []string {
 }
 
 type SchemaNode struct {
-	parquet.SchemaElement
+	format.SchemaElement
 	Children   []*SchemaNode `json:"children,omitempty"`
 	InNamePath []string      `json:"-"`
 	ExNamePath []string      `json:"-"`
@@ -90,13 +90,13 @@ func (s *SchemaNode) cloneForRendering() *SchemaNode {
 
 // isRepeated reports whether the node is a REPEATED field.
 func (s *SchemaNode) isRepeated() bool {
-	return s != nil && s.RepetitionType != nil && *s.RepetitionType == parquet.FieldRepetitionType_REPEATED
+	return s != nil && s.RepetitionType != nil && *s.RepetitionType == format.FieldRepetitionType_REPEATED
 }
 
 // isList reports whether the node is a LIST group. converted_type is optional, so a group
 // annotated only by logical type also counts in the layouts parquet-go reads as a list.
 func (s *SchemaNode) isList() bool {
-	if s.GetConvertedType() == parquet.ConvertedType_LIST {
+	if s.GetConvertedType() == format.ConvertedType_LIST {
 		return true
 	}
 	return s.LogicalType != nil && s.LogicalType.IsSetLIST() &&
@@ -106,7 +106,7 @@ func (s *SchemaNode) isList() bool {
 // isMap reports whether the node is a MAP group that parquet-go reads as a Go map. The reader
 // matches the key_value, key and value names, so any other naming must render as a struct.
 func (s *SchemaNode) isMap() bool {
-	annotated := s.GetConvertedType() == parquet.ConvertedType_MAP || (s.LogicalType != nil && s.LogicalType.IsSetMAP())
+	annotated := s.GetConvertedType() == format.ConvertedType_MAP || (s.LogicalType != nil && s.LogicalType.IsSetMAP())
 	if !annotated || len(s.Children) != 1 || s.Children[0] == nil {
 		return false
 	}
@@ -120,7 +120,7 @@ func (s *SchemaNode) isMap() bool {
 func (s *SchemaNode) isUnreadMapGroup() bool {
 	ct := s.GetConvertedType()
 	return s.Type == nil && s.ConvertedType != nil && !s.isMap() &&
-		(ct == parquet.ConvertedType_MAP || ct == parquet.ConvertedType_MAP_KEY_VALUE)
+		(ct == format.ConvertedType_MAP || ct == format.ConvertedType_MAP_KEY_VALUE)
 }
 
 // inName is the reader's internal name for the node, which renderers never rename.
@@ -132,7 +132,7 @@ func (s *SchemaNode) inName() string {
 		return s.InNamePath[len(s.InNamePath)-1]
 	}
 	// a tree decoded from raw JSON has no paths; derive the name as the reader does
-	return common.StringToVariableName(s.Name)
+	return parquet.StringToVariableName(s.Name)
 }
 
 // isListWrapper reports whether the node is the repeated wrapper of a 3-level LIST rather than
@@ -166,6 +166,10 @@ func copyPointer[T any](value *T) *T {
 }
 
 func (s SchemaNode) GoStruct(forceCamelCase bool) (string, error) {
+	// The caller supplies the row slice, even for files with a repeated root.
+	if s.isRepeated() {
+		s.RepetitionType = new(format.FieldRepetitionType_REQUIRED)
+	}
 	goStruct, err := goStructNode{
 		SchemaNode:     s,
 		ForceCamelCase: forceCamelCase,

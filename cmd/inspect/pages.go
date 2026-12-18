@@ -4,15 +4,15 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/reader"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 
+	pio "github.com/hangxie/parquet-tools/io"
 	pschema "github.com/hangxie/parquet-tools/schema"
 )
 
-func (c Cmd) readPages(ctx context.Context, pr *reader.ParquetReader, rowGroupIndex, columnChunkIndex int, schemaNode *pschema.SchemaNode) ([]PageInfo, error) {
-	pageHeaders, err := pr.GetAllPageHeadersWithContext(ctx, rowGroupIndex, columnChunkIndex)
+func (c Cmd) readPages(ctx context.Context, pr *pio.ParquetReader, rowGroupIndex, columnChunkIndex int, schemaNode *pschema.SchemaNode) ([]PageInfo, error) {
+	pageHeaders, err := pr.GetAllPageHeaders(ctx, int32(rowGroupIndex), int32(columnChunkIndex))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read page headers: %w", err)
 	}
@@ -27,7 +27,7 @@ func (c Cmd) readPages(ctx context.Context, pr *reader.ParquetReader, rowGroupIn
 }
 
 // convertPageHeaderInfo converts PageHeaderInfo from parquet-go to our JSON output format
-func (c Cmd) convertPageHeaderInfo(headerInfo reader.PageHeaderInfo, schemaNode *pschema.SchemaNode) PageInfo {
+func (c Cmd) convertPageHeaderInfo(headerInfo parquet.PageHeaderInfo, schemaNode *pschema.SchemaNode) PageInfo {
 	pageInfo := PageInfo{
 		Index:            headerInfo.Index,
 		Offset:           headerInfo.Offset,
@@ -42,7 +42,7 @@ func (c Cmd) convertPageHeaderInfo(headerInfo reader.PageHeaderInfo, schemaNode 
 	}
 
 	switch headerInfo.PageType {
-	case parquet.PageType_DATA_PAGE:
+	case format.PageType_DATA_PAGE:
 		pageInfo.NumValues = &headerInfo.NumValues
 		pageInfo.Encoding = &headerInfo.Encoding
 		pageInfo.DefinitionLevelEncoding = &headerInfo.DefLevelEncoding
@@ -52,7 +52,7 @@ func (c Cmd) convertPageHeaderInfo(headerInfo reader.PageHeaderInfo, schemaNode 
 			pageInfo.Statistics = c.buildStatistics(headerInfo.Statistics, schemaNode)
 		}
 
-	case parquet.PageType_DATA_PAGE_V2:
+	case format.PageType_DATA_PAGE_V2:
 		pageInfo.NumValues = &headerInfo.NumValues
 		pageInfo.NumNulls = &headerInfo.NumNulls
 		pageInfo.NumRows = &headerInfo.NumRows
@@ -65,19 +65,19 @@ func (c Cmd) convertPageHeaderInfo(headerInfo reader.PageHeaderInfo, schemaNode 
 			pageInfo.Statistics = c.buildStatistics(headerInfo.Statistics, schemaNode)
 		}
 
-	case parquet.PageType_DICTIONARY_PAGE:
+	case format.PageType_DICTIONARY_PAGE:
 		pageInfo.NumValues = &headerInfo.NumValues
 		pageInfo.Encoding = &headerInfo.Encoding
 		pageInfo.IsSorted = headerInfo.IsSorted
 
-	case parquet.PageType_INDEX_PAGE:
+	case format.PageType_INDEX_PAGE:
 		pageInfo.Note = "Index page (column index)"
 	}
 
 	return pageInfo
 }
 
-func (c Cmd) readPageValues(ctx context.Context, pr *reader.ParquetReader, rowGroupIndex, columnChunkIndex int, col *parquet.ColumnChunk, schemaNode *pschema.SchemaNode, pages []PageInfo, pageIndex int) ([]any, error) {
+func (c Cmd) readPageValues(ctx context.Context, pr *pio.ParquetReader, rowGroupIndex, columnChunkIndex int, schemaNode *pschema.SchemaNode, pages []PageInfo, pageIndex int) ([]any, error) {
 	if pageIndex < 0 || pageIndex >= len(pages) {
 		return nil, fmt.Errorf("page index %d out of range [0, %d)", pageIndex, len(pages))
 	}
@@ -86,9 +86,9 @@ func (c Cmd) readPageValues(ctx context.Context, pr *reader.ParquetReader, rowGr
 
 	// Handle different page types
 	switch pageInfo.Type {
-	case parquet.PageType_DICTIONARY_PAGE:
-		return c.readDictionaryPageValues(ctx, pr, col, schemaNode, pageInfo)
-	case parquet.PageType_DATA_PAGE, parquet.PageType_DATA_PAGE_V2:
+	case format.PageType_DICTIONARY_PAGE:
+		return c.readDictionaryPageValues(ctx, pr, rowGroupIndex, columnChunkIndex, schemaNode)
+	case format.PageType_DATA_PAGE, format.PageType_DATA_PAGE_V2:
 		// Continue to process data pages below
 	default:
 		// For other page types (INDEX_PAGE, etc.), return empty
@@ -111,7 +111,13 @@ func (c Cmd) readPageValues(ctx context.Context, pr *reader.ParquetReader, rowGr
 		firstRow, numRows = 0, rowGroupRows
 	}
 
-	values, err := readColumnRows(ctx, pr, columnChunkIndex, rowsBeforeRowGroup+firstRow, numRows)
+	columnReader, err := pr.OpenColumnReader(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to open column reader: %w", err)
+	}
+	defer func() { _ = columnReader.Close() }()
+
+	values, err := readColumnRows(ctx, columnReader, columnChunkIndex, rowsBeforeRowGroup+firstRow, numRows)
 	if err != nil {
 		return nil, err
 	}
@@ -123,20 +129,14 @@ func (c Cmd) readPageValues(ctx context.Context, pr *reader.ParquetReader, rowGr
 }
 
 // readColumnRows reads numRows rows of one column, skipRows rows into the file.
-func readColumnRows(ctx context.Context, pr *reader.ParquetReader, columnChunkIndex int, skipRows, numRows int64) ([]any, error) {
-	// The reader is shared, so leave no column buffer cursor behind.
-	defer func() {
-		_ = pr.ReadStopWithContext(context.WithoutCancel(ctx))
-		clear(pr.ColumnBuffers)
-	}()
-
+func readColumnRows(ctx context.Context, columnReader *parquet.ColumnReader, columnChunkIndex int, skipRows, numRows int64) ([]any, error) {
 	if skipRows > 0 {
-		if err := pr.SkipRowsByIndexWithContext(ctx, int64(columnChunkIndex), skipRows); err != nil {
+		if err := columnReader.SkipRowsByIndex(ctx, int64(columnChunkIndex), skipRows); err != nil {
 			return nil, fmt.Errorf("failed to skip to page: %w", err)
 		}
 	}
 
-	values, _, _, err := pr.ReadColumnByIndexWithContext(ctx, int64(columnChunkIndex), numRows)
+	values, _, _, err := columnReader.ReadColumnByIndex(ctx, int64(columnChunkIndex), numRows)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read column values: %w", err)
 	}
@@ -145,9 +145,9 @@ func readColumnRows(ctx context.Context, pr *reader.ParquetReader, columnChunkIn
 
 // pageRowRange locates a data page in its row group as (firstRow, numRows).
 // Page headers count values, not rows, and v2 num_rows is too often wrong.
-func pageRowRange(ctx context.Context, pr *reader.ParquetReader, rowGroupIndex, columnChunkIndex int, pages []PageInfo, pageIndex int, rowGroupRows int64) (int64, int64, bool) {
+func pageRowRange(ctx context.Context, pr *pio.ParquetReader, rowGroupIndex, columnChunkIndex int, pages []PageInfo, pageIndex int, rowGroupRows int64) (int64, int64, bool) {
 	// One small read, saves reading the row group's earlier pages.
-	index, err := pr.ReadOffsetIndexWithContext(ctx, rowGroupIndex, columnChunkIndex)
+	index, err := pr.ReadOffsetIndex(ctx, int32(rowGroupIndex), int32(columnChunkIndex))
 	if err == nil && index != nil {
 		if firstRow, numRows, ok := offsetIndexRowRange(index.PageLocations, pages[pageIndex].Offset, rowGroupRows); ok {
 			return firstRow, numRows, true
@@ -160,7 +160,7 @@ func pageRowRange(ctx context.Context, pr *reader.ParquetReader, rowGroupIndex, 
 }
 
 // Page locations cover data pages only, so match on offset, not on index.
-func offsetIndexRowRange(locations []*parquet.PageLocation, pageOffset, rowGroupRows int64) (int64, int64, bool) {
+func offsetIndexRowRange(locations []*format.PageLocation, pageOffset, rowGroupRows int64) (int64, int64, bool) {
 	for i, location := range locations {
 		if location == nil || location.Offset != pageOffset {
 			continue
@@ -178,11 +178,11 @@ func offsetIndexRowRange(locations []*parquet.PageLocation, pageOffset, rowGroup
 }
 
 // An unresolvable path counts as repeated, keeping the caller conservative.
-func columnHasRepetition(pr *reader.ParquetReader, columnChunkIndex int) bool {
+func columnHasRepetition(pr *pio.ParquetReader, columnChunkIndex int) bool {
 	if pr.SchemaHandler == nil || columnChunkIndex < 0 || columnChunkIndex >= len(pr.SchemaHandler.ValueColumns) {
 		return true
 	}
-	level, err := pr.SchemaHandler.MaxRepetitionLevel(common.StrToPath(pr.SchemaHandler.ValueColumns[columnChunkIndex]))
+	level, err := pr.SchemaHandler.MaxRepetitionLevel(parquet.StrToPath(pr.SchemaHandler.ValueColumns[columnChunkIndex]))
 	return err != nil || level > 0
 }
 
@@ -202,7 +202,7 @@ func pageValueOffset(pages []PageInfo, pageIndex int) int64 {
 		if pages[i].NumValues == nil {
 			continue
 		}
-		if pages[i].Type != parquet.PageType_DATA_PAGE && pages[i].Type != parquet.PageType_DATA_PAGE_V2 {
+		if pages[i].Type != format.PageType_DATA_PAGE && pages[i].Type != format.PageType_DATA_PAGE_V2 {
 			continue
 		}
 		offset += int64(*pages[i].NumValues)
@@ -210,10 +210,8 @@ func pageValueOffset(pages []PageInfo, pageIndex int) int64 {
 	return offset
 }
 
-func (c Cmd) readDictionaryPageValues(ctx context.Context, pr *reader.ParquetReader, col *parquet.ColumnChunk, schemaNode *pschema.SchemaNode, pageInfo PageInfo) ([]any, error) {
-	meta := col.MetaData
-
-	values, err := pr.ReadDictionaryPageValuesWithContext(ctx, pageInfo.Offset, meta.Codec, meta.Type)
+func (c Cmd) readDictionaryPageValues(ctx context.Context, pr *pio.ParquetReader, rowGroupIndex, columnChunkIndex int, schemaNode *pschema.SchemaNode) ([]any, error) {
+	values, err := pr.ReadDictionaryPageValues(ctx, int32(rowGroupIndex), int32(columnChunkIndex))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read dictionary page values: %w", err)
 	}

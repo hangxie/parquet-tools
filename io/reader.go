@@ -5,22 +5,18 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/url"
-	"os/user"
 	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 
 	"cloud.google.com/go/storage"
-	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob/blockblob"
-	"github.com/hangxie/parquet-go/v3/reader"
-	"github.com/hangxie/parquet-go/v3/source"
-	pqazblob "github.com/hangxie/parquet-go/v3/source/azblob"
-	"github.com/hangxie/parquet-go/v3/source/gcs"
-	"github.com/hangxie/parquet-go/v3/source/hdfs"
-	pqhttp "github.com/hangxie/parquet-go/v3/source/http"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/source/s3v2"
+	"github.com/parquet-tools/parquet"
+	pqazblob "github.com/parquet-tools/parquet/source/azblob"
+	"github.com/parquet-tools/parquet/source/gcs"
+	"github.com/parquet-tools/parquet/source/hdfs"
+	pqhttp "github.com/parquet-tools/parquet/source/http"
+	pqs3 "github.com/parquet-tools/parquet/source/s3"
 	googleoption "google.golang.org/api/option"
 )
 
@@ -65,7 +61,7 @@ func validateAESKey(name string, key []byte) error {
 	}
 }
 
-func buildReaderOptions(opt ReadOption) ([]reader.ReaderOption, error) {
+func buildReaderOptions(opt ReadOption) ([]parquet.ReaderOption, error) {
 	opts, err := buildLimitOptions(opt)
 	if err != nil {
 		return nil, err
@@ -79,7 +75,7 @@ func buildReaderOptions(opt ReadOption) ([]reader.ReaderOption, error) {
 		if err := validateAESKey("footer key", key); err != nil {
 			return nil, err
 		}
-		opts = append(opts, reader.WithFooterKey(key))
+		opts = append(opts, parquet.WithFooterKey(key))
 	}
 
 	if opt.AADPrefix != nil {
@@ -91,7 +87,7 @@ func buildReaderOptions(opt ReadOption) ([]reader.ReaderOption, error) {
 		if len(prefix) == 0 {
 			return nil, fmt.Errorf("AAD prefix must not be empty")
 		}
-		opts = append(opts, reader.WithAADPrefix(prefix))
+		opts = append(opts, parquet.WithAADPrefix(prefix))
 	}
 
 	for _, ck := range opt.ColumnKeys {
@@ -106,7 +102,7 @@ func buildReaderOptions(opt ReadOption) ([]reader.ReaderOption, error) {
 		if err := validateAESKey("column key for ["+path+"]", key); err != nil {
 			return nil, err
 		}
-		opts = append(opts, reader.WithColumnKey(NormalizeFieldPath(path, opt.FieldDelimiter), key))
+		opts = append(opts, parquet.WithColumnKey(NormalizeFieldPath(path, opt.FieldDelimiter), key))
 	}
 
 	return opts, nil
@@ -137,20 +133,20 @@ func applyKeyFile(kf keyFileSchema, opt *ReadOption) {
 	}
 }
 
-func newLocalReader(_ context.Context, u *url.URL, _ ReadOption) (source.ParquetFileReader, error) {
-	return local.NewLocalFileReader(u.Path)
-}
-
-func newAWSS3Reader(ctx context.Context, u *url.URL, option ReadOption) (source.ParquetFileReader, error) {
+func newAWSS3Reader(ctx context.Context, u *url.URL, option ReadOption) (ReadFile, error) {
 	s3Client, err := getS3Client(ctx, u.Host, option.Anonymous, option.HTTPIgnoreTLSError)
 	if err != nil {
 		return nil, err
 	}
 
-	return s3v2.NewS3FileReaderWithClient(ctx, s3Client, u.Host, strings.TrimLeft(u.Path, "/"), option.ObjectVersion)
+	opts := []pqs3.ReaderOption{pqs3.WithReadClient(s3Client)}
+	if option.ObjectVersion != nil {
+		opts = append(opts, pqs3.WithVersion(*option.ObjectVersion))
+	}
+	return pqs3.NewReader(ctx, u.Host, strings.TrimLeft(u.Path, "/"), opts...)
 }
 
-func newAzureStorageBlobReader(ctx context.Context, u *url.URL, option ReadOption) (source.ParquetFileReader, error) {
+func newAzureStorageBlobReader(ctx context.Context, u *url.URL, option ReadOption) (ReadFile, error) {
 	objectVersion := ""
 	if option.ObjectVersion != nil {
 		objectVersion = *option.ObjectVersion
@@ -160,10 +156,10 @@ func newAzureStorageBlobReader(ctx context.Context, u *url.URL, option ReadOptio
 		return nil, err
 	}
 
-	return pqazblob.NewAzBlobFileReader(ctx, azURL, cred, blockblob.ClientOptions{})
+	return pqazblob.NewReader(ctx, azURL, azureBlobOptions(cred)...)
 }
 
-func newGoogleCloudStorageReader(ctx context.Context, u *url.URL, option ReadOption) (source.ParquetFileReader, error) {
+func newGoogleCloudStorageReader(ctx context.Context, u *url.URL, option ReadOption) (ReadFile, error) {
 	generation := int64(-1)
 	if option.ObjectVersion != nil {
 		var err error
@@ -182,27 +178,24 @@ func newGoogleCloudStorageReader(ctx context.Context, u *url.URL, option ReadOpt
 		return nil, fmt.Errorf("failed to create GCS client: %w", err)
 	}
 
-	return gcs.NewGcsFileReaderWithClient(ctx, client, "", u.Host, strings.TrimLeft(u.Path, "/"), generation)
+	// A negative generation reads the live object.
+	return gcs.NewReader(ctx, u.Host, strings.TrimLeft(u.Path, "/"), gcs.WithClient(client), gcs.WithGeneration(generation))
 }
 
-func newHTTPReader(ctx context.Context, u *url.URL, option ReadOption) (source.ParquetFileReader, error) {
-	return pqhttp.NewHttpReaderWithContext(ctx, u.String(), option.HTTPMultipleConnection, option.HTTPIgnoreTLSError, option.HTTPExtraHeaders)
+func newHTTPReader(ctx context.Context, u *url.URL, option ReadOption) (ReadFile, error) {
+	return pqhttp.NewReader(ctx, u.String(),
+		pqhttp.WithDedicatedTransport(option.HTTPMultipleConnection),
+		pqhttp.WithInsecureSkipVerify(option.HTTPIgnoreTLSError),
+		pqhttp.WithHeaders(option.HTTPExtraHeaders),
+	)
 }
 
-func newHDFSReader(_ context.Context, u *url.URL, _ ReadOption) (source.ParquetFileReader, error) {
-	userName := u.User.Username()
-	if userName == "" {
-		osUser, err := user.Current()
-		if err == nil && osUser != nil {
-			userName = osUser.Username
-		}
-	}
-
-	return hdfs.NewHdfsFileReader([]string{u.Host}, userName, u.Path)
+func newHDFSReader(ctx context.Context, u *url.URL, _ ReadOption) (ReadFile, error) {
+	return hdfs.NewReader(ctx, []string{u.Host}, u.Path, hdfs.WithUser(hdfsUserName(u)))
 }
 
-func newSourceReader(ctx context.Context, URI string, option ReadOption) (source.ParquetFileReader, error) {
-	readerFuncTable := map[string]func(context.Context, *url.URL, ReadOption) (source.ParquetFileReader, error){
+func newSourceReader(ctx context.Context, URI string, option ReadOption) (ReadFile, error) {
+	readerFuncTable := map[string]func(context.Context, *url.URL, ReadOption) (ReadFile, error){
 		schemeLocal:                 newLocalReader,
 		schemeAWSS3:                 newAWSS3Reader,
 		schemeGoogleCloudStorage:    newGoogleCloudStorageReader,
@@ -231,7 +224,7 @@ func newSourceReader(ctx context.Context, URI string, option ReadOption) (source
 	return src, nil
 }
 
-func NewParquetFileReader(ctx context.Context, URI string, option ReadOption) (*reader.ParquetReader, error) {
+func NewParquetFileReader(ctx context.Context, URI string, option ReadOption) (*ParquetReader, error) {
 	if err := applyReadKeyEnv(&option); err != nil {
 		return nil, err
 	}
@@ -254,18 +247,22 @@ func NewParquetFileReader(ctx context.Context, URI string, option ReadOption) (*
 		return nil, err
 	}
 
-	readerOpts := append(encOpts, reader.WithNP(int64(runtime.NumCPU())))
-	pr, err := reader.NewParquetReaderWithContext(ctx, fileReader, nil, readerOpts...)
+	readerOpts := append(encOpts, parquet.WithNP(int64(runtime.NumCPU())))
+	rowReader, err := parquet.NewReader[any](ctx, fileReader, fileReader.Size(), readerOpts...)
 	if err != nil {
-		if pr != nil {
-			_ = pr.ReadStopWithContext(context.WithoutCancel(ctx))
-		}
 		_ = fileReader.Close()
 		return nil, err
 	}
+	pr := &ParquetReader{
+		Reader:        rowReader,
+		PFile:         fileReader,
+		Footer:        rowReader.Footer(),
+		SchemaHandler: rowReader.Schema(),
+		options:       readerOpts,
+	}
 	internalFooter, err := pr.InternalFooter()
 	if err != nil {
-		CloseParquetFileReader(ctx, pr)
+		CloseParquetFileReader(pr)
 		return nil, fmt.Errorf("translate footer to internal names: %w", err)
 	}
 	if internalFooter != nil {
@@ -274,9 +271,8 @@ func NewParquetFileReader(ctx context.Context, URI string, option ReadOption) (*
 	}
 
 	hasEncryptionOptions := option.FooterKey != nil || len(option.ColumnKeys) > 0 || option.AADPrefix != nil
-	isEncrypted := pr.FileCrypto != nil || (pr.Footer != nil && pr.Footer.IsSetEncryptionAlgorithm())
-	if hasEncryptionOptions && !isEncrypted {
-		CloseParquetFileReader(ctx, pr)
+	if hasEncryptionOptions && !pr.Footer.IsSetEncryptionAlgorithm() && pr.FileCryptoMetaData() == nil {
+		CloseParquetFileReader(pr)
 		return nil, fmt.Errorf("encryption keys provided but parquet file is not encrypted")
 	}
 
@@ -284,7 +280,7 @@ func NewParquetFileReader(ctx context.Context, URI string, option ReadOption) (*
 }
 
 // CloseParquetFileReader releases column readers and their shared source.
-func CloseParquetFileReader(ctx context.Context, pr *reader.ParquetReader) {
-	_ = pr.ReadStopWithContext(context.WithoutCancel(ctx))
+func CloseParquetFileReader(pr *ParquetReader) {
+	_ = pr.Close()
 	_ = pr.PFile.Close()
 }

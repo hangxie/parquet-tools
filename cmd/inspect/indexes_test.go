@@ -3,12 +3,12 @@ package inspect
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hangxie/parquet-tools/cmd/internal/testutils"
@@ -21,18 +21,18 @@ func TestInspectShowsSortingAndPageIndexes(t *testing.T) {
 	}
 
 	path := filepath.Join(t.TempDir(), "indexes.parquet")
-	fw, err := local.NewLocalFileWriter(path)
+	fw, err := os.Create(path)
 	require.NoError(t, err)
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(row),
-		writer.WithNP(1),
-		writer.WithPageSize(32),
-		writer.WithSortingColumns(&parquet.SortingColumn{ColumnIdx: 0, NullsFirst: true}),
+	pw, err := parquet.NewWriter[row](context.Background(), fw,
+		parquet.WithNP(1),
+		parquet.WithPageSize(32),
+		parquet.WithSortingColumns(&format.SortingColumn{ColumnIdx: 0, NullsFirst: true}),
 	)
 	require.NoError(t, err)
 	for value := int32(0); value < 64; value++ {
-		require.NoError(t, pw.WriteWithContext(context.Background(), row{Value: value}))
+		require.NoError(t, pw.Write(context.Background(), row{Value: value}))
 	}
-	require.NoError(t, pw.WriteStopWithContext(context.Background()))
+	require.NoError(t, pw.CloseContext(context.Background()))
 	require.NoError(t, fw.Close())
 
 	rowGroupOutput, _ := testutils.CaptureStdoutStderr(func() {
@@ -65,13 +65,13 @@ func TestInspectShowsSortingAndPageIndexes(t *testing.T) {
 func TestColumnIndexMetadataDoesNotDecodeNullPageBounds(t *testing.T) {
 	cmd := Cmd{}
 	schemaNode := &pschema.SchemaNode{
-		SchemaElement: parquet.SchemaElement{Type: parquet.TypePtr(parquet.Type_INT32)},
+		SchemaElement: format.SchemaElement{Type: format.TypePtr(format.Type_INT32)},
 	}
-	index := &parquet.ColumnIndex{
+	index := &format.ColumnIndex{
 		NullPages:                 []bool{true, false},
 		MinValues:                 [][]byte{{0, 0, 0, 0}, {1, 0, 0, 0}},
 		MaxValues:                 [][]byte{{0, 0, 0, 0}, {2, 0, 0, 0}},
-		BoundaryOrder:             parquet.BoundaryOrder_ASCENDING,
+		BoundaryOrder:             format.BoundaryOrder_ASCENDING,
 		NullCounts:                []int64{1, 0},
 		RepetitionLevelHistograms: []int64{2, 3},
 		DefinitionLevelHistograms: []int64{4, 5},
@@ -90,8 +90,8 @@ func TestDecodeIndexBoundsWithoutSchema(t *testing.T) {
 }
 
 func TestOffsetIndexMetadataIncludesUnencodedByteCount(t *testing.T) {
-	metadata := offsetIndexMetadata(&parquet.OffsetIndex{
-		PageLocations:               []*parquet.PageLocation{nil},
+	metadata := offsetIndexMetadata(&format.OffsetIndex{
+		PageLocations:               []*format.PageLocation{nil},
 		UnencodedByteArrayDataBytes: []int64{10, 20},
 	})
 
