@@ -11,7 +11,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/config v1.33.30
 	github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager v0.6.6
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.118.1
-	github.com/aws/smithy-go v1.29.0
+	github.com/aws/smithy-go v1.30.0
 	github.com/google/uuid v1.6.0
 	github.com/hangxie/parquet-go/v3 v3.16.1
 	github.com/posener/complete v1.2.3
