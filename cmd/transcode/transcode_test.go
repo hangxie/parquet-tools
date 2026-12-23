@@ -425,11 +425,12 @@ func testCmdCompressionLevel(t *testing.T) {
 		level       []string
 		errMsg      string
 	}{
+		"lz4-level-0":     {"LZ4", []string{"LZ4=0"}, ""},
 		"lz4-level-1":     {"LZ4", []string{"LZ4=1"}, ""},
 		"lz4-level-9":     {"LZ4", []string{"LZ4=9"}, ""},
 		"lz4-raw-level-0": {"LZ4_RAW", []string{"LZ4_RAW=0"}, ""},
-		"lz4-level-0":     {"LZ4", []string{"LZ4=0"}, "out of range for [LZ4]: expected 1-9"},
-		"lz4-level-10":    {"LZ4", []string{"LZ4=10"}, "out of range for [LZ4]: expected 1-9"},
+		"lz4-level-neg":   {"LZ4", []string{"LZ4=-1"}, "out of range for [LZ4]: expected 0-9"},
+		"lz4-level-10":    {"LZ4", []string{"LZ4=10"}, "out of range for [LZ4]: expected 0-9"},
 	}
 
 	tempDir := t.TempDir()

@@ -101,8 +101,12 @@ func TestParseCompressionLevels(t *testing.T) {
 			errMsg: "out of range",
 		},
 		"lz4-out-of-range": {
-			input:  []string{"LZ4=0"},
+			input:  []string{"LZ4=10"},
 			errMsg: "out of range",
+		},
+		"lz4-level-zero": {
+			input:       []string{"LZ4=0"},
+			expectedLen: 1,
 		},
 		"lz4-raw-level-zero": {
 			input:       []string{"LZ4_RAW=0"},

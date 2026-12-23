@@ -948,7 +948,7 @@ Level validation:
 | `GZIP`   | `1`-`9`         | Parsed and range-checked             |
 | `ZSTD`   | `1`-`22`        | Parsed and range-checked             |
 | `BROTLI` | `0`-`11`        | Parsed and range-checked             |
-| `LZ4`    | `1`-`9`         | Deprecated Parquet codec             |
+| `LZ4`    | `0`-`9`         | Deprecated Parquet codec             |
 | `LZ4_RAW` | `0`-`9`         | Parsed and range-checked             |
 
 `SNAPPY` and `UNCOMPRESSED` do not accept compression levels. Invalid formats, unsupported codecs, and out-of-range values fail before writing output.
