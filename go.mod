@@ -1,6 +1,6 @@
 module github.com/hangxie/parquet-tools
 
-go 1.26.0
+go 1.27.0
 
 require (
 	cloud.google.com/go/storage v1.71.1
