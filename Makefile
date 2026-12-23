@@ -87,7 +87,7 @@ collect-coverage:  ## Run tests and append current coverage to coverage.csv
 		echo "Appended: $$TIMESTAMP,$$COVERAGE"
 
 .PHONY: pages
-pages: pages-coverage pages-star  ## Generate all GitHub Pages content to build/pages/
+pages: pages-coverage pages-star pages-benchmark  ## Generate all GitHub Pages content to build/pages/
 
 .PHONY: pages-coverage
 pages-coverage:  ## Collect coverage and generate chart, report and badge (COLLECT_ARGS="--start 2024-01-01 --end 2024-06-01")
@@ -108,6 +108,12 @@ pages-star:  ## Generate star history charts to build/pages/ (requires GITHUB_TO
 	@echo "==> Generating star history page"
 	@mkdir -p $(PAGES_DIR)
 	@$(PYTHON) scripts/star-history.py $(PAGES_DIR)/star-history.html
+
+.PHONY: pages-benchmark
+pages-benchmark:  ## Generate benchmark history charts to build/pages/
+	@echo "==> Generating benchmark history page"
+	@mkdir -p $(PAGES_DIR)
+	@$(PYTHON) scripts/benchmark-history.py $(PAGES_DIR)/benchmark-history.html benchmarks.md
 
 .PHONY: clean
 clean:  ## Clean up the build dirs

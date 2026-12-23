@@ -7,6 +7,8 @@ on:
   push:
     branches: [main]
     paths:
+      - benchmarks.md
+      - scripts/benchmark-history.py
       - scripts/star-history.py
       - scripts/coverage-history.py
       - .github/workflows/github-pages.yml
@@ -76,8 +78,24 @@ jobs:
           name: star-pages
           path: build/pages/
 
+  benchmark-history:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Python dependencies
+        run: pip install matplotlib
+
+      - name: Generate benchmark history page
+        run: make pages-benchmark
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-pages
+          path: build/pages/
+
   deploy:
-    needs: [coverage-history, star-history]
+    needs: [coverage-history, star-history, benchmark-history]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
