@@ -508,8 +508,12 @@ zone.addEventListener('mousemove', e => {{
   if (best) {{
     tip.textContent = best.d + ' — ' + best.n + '% covered';
     tip.style.display = 'block';
-    tip.style.left = (e.clientX + 14) + 'px';
-    tip.style.top = (e.clientY - 36) + 'px';
+    const tw = tip.offsetWidth;
+    const left = e.clientX - tw - 14 >= 8
+      ? e.clientX - tw - 14
+      : Math.max(8, Math.min(window.innerWidth - tw - 8, e.clientX + 14));
+    tip.style.left = left + 'px';
+    tip.style.top = Math.max(8, e.clientY - 36) + 'px';
   }}
 }});
 zone.addEventListener('mouseleave', () => {{ tip.style.display = 'none'; }});
