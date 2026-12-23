@@ -40,7 +40,7 @@ func (c Cmd) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("failed to read from [%s]: %w", c.Source, err)
 	}
-	defer pio.CloseParquetFileReader(ctx, fileReader)
+	defer pio.CloseParquetFileReader(fileReader)
 
 	// Get schema from source
 	schemaTree, err := pschema.NewSchemaTree(ctx, fileReader, pschema.SchemaOption{})

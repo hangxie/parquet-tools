@@ -6,7 +6,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
 )
 
 func main() {
@@ -21,7 +21,7 @@ func main() {
 	for i := range fields {
 		fields[i] = fmt.Sprintf("name=c%d, type=INT32", i)
 	}
-	w, err := writer.NewCSVWriterFromWriterWithContext(ctx, fields, file, writer.WithNP(1))
+	w, err := parquet.NewCSVWriter(ctx, fields, file, parquet.WithNP(1))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -30,11 +30,11 @@ func main() {
 		for i := range row {
 			row[i] = int32(r*columns + i)
 		}
-		if err := w.WriteWithContext(ctx, row); err != nil {
+		if err := w.Write(ctx, row); err != nil {
 			log.Fatal(err)
 		}
 	}
-	if err := w.WriteStopWithContext(ctx); err != nil {
+	if err := w.CloseContext(ctx); err != nil {
 		log.Fatal(err)
 	}
 	if err := file.Close(); err != nil {

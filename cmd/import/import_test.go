@@ -87,7 +87,7 @@ func TestCmd(t *testing.T) {
 				`CSV row field count: got 2, want 39`,
 			},
 			"csv-target": {
-				Cmd{WriteOption: wOpt, Source: "../../testdata/csv.source", Format: "csv", Schema: "../../testdata/csv.schema", SkipHeader: false, URI: "s3://target"},
+				Cmd{WriteOption: wOpt, Source: "../../testdata/csv.source", Format: "csv", Schema: "../../testdata/csv.schema", SkipHeader: false, URI: "s3://target/target.parquet"},
 				"failed to close [",
 			},
 			"json-schema-file": {
@@ -115,12 +115,12 @@ func TestCmd(t *testing.T) {
 				"is not a valid JSON array",
 			},
 			"json-target": {
-				Cmd{WriteOption: wOpt, Source: "../../testdata/json.source", Format: "json", Schema: "../../testdata/json.schema", SkipHeader: false, URI: "s3://target"},
+				Cmd{WriteOption: wOpt, Source: "../../testdata/json.source", Format: "json", Schema: "../../testdata/json.schema", SkipHeader: false, URI: "s3://target/target.parquet"},
 				"failed to close [",
 			},
 			"json-schema-mismatch": {
 				Cmd{WriteOption: wOpt, Source: "../../testdata/json.bad-source", Format: "json", Schema: "../../testdata/json.schema", SkipHeader: false, URI: filepath.Join(tempDir, "dummy")},
-				"failed to end write",
+				"failed to write to parquet file",
 			},
 			"jsonl-schema-file": {
 				Cmd{WriteOption: wOpt, Source: "does/not/exist", Format: "jsonl", Schema: "schema", SkipHeader: false, URI: "dummy"},
@@ -143,12 +143,12 @@ func TestCmd(t *testing.T) {
 				"invalid JSON string:",
 			},
 			"jsonl-target": {
-				Cmd{WriteOption: wOpt, Source: "../../testdata/jsonl.source", Format: "jsonl", Schema: "../../testdata/jsonl.schema", SkipHeader: false, URI: "s3://target"},
+				Cmd{WriteOption: wOpt, Source: "../../testdata/jsonl.source", Format: "jsonl", Schema: "../../testdata/jsonl.schema", SkipHeader: false, URI: "s3://target/target.parquet"},
 				"failed to close [",
 			},
 			"jsonl-schema-mismatch": {
 				Cmd{WriteOption: wOpt, Source: "../../testdata/jsonl.source", Format: "jsonl", Schema: "../../testdata/json.schema", SkipHeader: false, URI: filepath.Join(tempDir, "dummy")},
-				"failed to end write",
+				"failed to write to parquet file",
 			},
 			"csv-unknown-not-nil": {
 				Cmd{WriteOption: wOpt, Source: "../../testdata/unknown-type-bad.csv", Format: "csv", Schema: "../../testdata/unknown-type-csv.schema", SkipHeader: false, URI: filepath.Join(tempDir, "dummy")},
@@ -252,7 +252,7 @@ func TestCmd(t *testing.T) {
 
 				reader, err := pio.NewParquetFileReader(context.Background(), tc.cmd.URI, pio.ReadOption{})
 				require.NoError(t, err)
-				require.Equal(t, tc.rowCount, reader.GetNumRows())
+				require.Equal(t, tc.rowCount, reader.NumRows())
 			})
 		}
 	})
@@ -469,7 +469,7 @@ func TestCmdJSONLLineSize(t *testing.T) {
 
 			reader, err := pio.NewParquetFileReader(context.Background(), parquetPath, pio.ReadOption{})
 			require.NoError(t, err)
-			require.Equal(t, tc.wantRows, reader.GetNumRows())
+			require.Equal(t, tc.wantRows, reader.NumRows())
 		})
 	}
 }
@@ -546,7 +546,7 @@ func TestCmdJSONLMaxLineSizeBoundary(t *testing.T) {
 
 			reader, err := pio.NewParquetFileReader(context.Background(), parquetPath, pio.ReadOption{})
 			require.NoError(t, err)
-			require.Equal(t, int64(1), reader.GetNumRows())
+			require.Equal(t, int64(1), reader.NumRows())
 		})
 	}
 }
@@ -634,7 +634,7 @@ func TestCmdColumnCompressionLevel(t *testing.T) {
 
 				pr, err := pio.NewParquetFileReader(context.Background(), cmd.URI, pio.ReadOption{})
 				require.NoError(t, err)
-				defer pio.CloseParquetFileReader(context.Background(), pr)
+				defer pio.CloseParquetFileReader(pr)
 				sizes := make([]int64, len(tags))
 				for i, column := range pr.Footer.RowGroups[0].Columns {
 					sizes[i] = column.MetaData.TotalCompressedSize
@@ -1089,13 +1089,13 @@ func TestCmdEncryptionPageOrdinalLimit(t *testing.T) {
 	readOption := pio.ReadOption{FooterKey: importEncryptionFooterKey, ColumnKeys: []string{columnKey}}
 	pr, err := pio.NewParquetFileReader(context.Background(), cmd.URI, readOption)
 	require.NoError(t, err)
-	defer pio.CloseParquetFileReader(context.Background(), pr)
+	defer pio.CloseParquetFileReader(pr)
 	rowGroupRows := make([]int64, len(pr.Footer.RowGroups))
 	for i, rowGroup := range pr.Footer.RowGroups {
 		rowGroupRows[i] = rowGroup.NumRows
 	}
 	require.Equal(t, []int64{maxPages, rows - maxPages}, rowGroupRows)
-	require.Equal(t, int64(rows), pr.GetNumRows())
+	require.Equal(t, int64(rows), pr.NumRows())
 }
 
 // FuzzImportJSONL walks the JSONL source path with arbitrary content: the line
@@ -1436,10 +1436,10 @@ func TestCmdFailureLeavesNoReadableOutput(t *testing.T) {
 		source string
 		errMsg string
 	}{
-		"csv-bad-row":      {"csv", "csv.schema", "csv-malformed.source", `CSV row field count: got 2, want 39`},
-		"json-write-stop":  {"json", "json.schema", "json.bad-source", "failed to end write"},
-		"jsonl-write-stop": {"jsonl", "json.schema", "jsonl.source", "failed to end write"},
-		"jsonl-bad-line":   {"jsonl", "jsonl.schema", "csv.source", "invalid JSON string"},
+		"csv-bad-row":    {"csv", "csv.schema", "csv-malformed.source", `CSV row field count: got 2, want 39`},
+		"json-write":     {"json", "json.schema", "json.bad-source", "failed to write to parquet file"},
+		"jsonl-write":    {"jsonl", "json.schema", "jsonl.source", "failed to write to parquet file"},
+		"jsonl-bad-line": {"jsonl", "jsonl.schema", "csv.source", "invalid JSON string"},
 	}
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {

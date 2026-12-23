@@ -4,9 +4,9 @@ import (
 	"context"
 	"log"
 	"math"
+	"os"
 
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
 )
 
 // Every floating point shape a JSON encoder has to walk: a bare field, an
@@ -20,7 +20,7 @@ type Data struct {
 	Dbl    float64            `parquet:"name=dbl, type=DOUBLE"`
 	Flt    float32            `parquet:"name=flt, type=FLOAT"`
 	OptDbl *float64           `parquet:"name=opt_dbl, type=DOUBLE, repetitiontype=OPTIONAL"`
-	Half   string             `parquet:"name=half, type=FIXED_LEN_BYTE_ARRAY, length=2, logicaltype=FLOAT16"`
+	Half   []byte             `parquet:"name=half, type=FIXED_LEN_BYTE_ARRAY, length=2, logicaltype=FLOAT16"`
 	List   []float64          `parquet:"name=list, type=LIST, valuetype=DOUBLE"`
 	Scores map[string]float64 `parquet:"name=scores, type=MAP, keytype=BYTE_ARRAY, keylogicaltype=STRING, valuetype=DOUBLE"`
 	Rep    []float64          `parquet:"name=rep, type=DOUBLE, repetitiontype=REPEATED"`
@@ -44,22 +44,22 @@ func main() {
 
 	rows := []Data{
 		{
-			Dbl: math.NaN(), Flt: float32(math.NaN()), OptDbl: nil, Half: half16NaN,
+			Dbl: math.NaN(), Flt: float32(math.NaN()), OptDbl: nil, Half: []byte(half16NaN),
 			List: []float64{math.NaN(), 1.5}, Scores: map[string]float64{"a": math.NaN()},
 			Rep: []float64{math.NaN()},
 		},
 		{
-			Dbl: posInf, Flt: float32(posInf), OptDbl: &posInf, Half: half16PosInf,
+			Dbl: posInf, Flt: float32(posInf), OptDbl: &posInf, Half: []byte(half16PosInf),
 			List: []float64{posInf}, Scores: map[string]float64{"b": posInf},
 			Rep: []float64{posInf, negInf},
 		},
 		{
-			Dbl: negInf, Flt: float32(negInf), OptDbl: &negInf, Half: half16NegInf,
+			Dbl: negInf, Flt: float32(negInf), OptDbl: &negInf, Half: []byte(half16NegInf),
 			List: []float64{negInf}, Scores: map[string]float64{"c": negInf},
 			Rep: []float64{negInf},
 		},
 		{
-			Dbl: finite, Flt: 1.5, OptDbl: &finite, Half: half16Finite,
+			Dbl: finite, Flt: 1.5, OptDbl: &finite, Half: []byte(half16Finite),
 			List: []float64{2.5}, Scores: map[string]float64{"d": 4.5},
 			Rep: []float64{9.5},
 		},
@@ -69,23 +69,23 @@ func main() {
 	rows[2].Nested.Inner = float32(negInf)
 	rows[3].Nested.Inner = 9.5
 
-	file, err := local.NewLocalFileWriter("non-finite.parquet")
+	file, err := os.Create("non-finite.parquet")
 	if err != nil {
 		log.Fatalf("Failed to create file: %v", err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), file, new(Data), writer.WithNP(1))
+	pw, err := parquet.NewWriter[Data](context.Background(), file, parquet.WithNP(1))
 	if err != nil {
 		log.Fatalf("Failed to create parquet writer: %v", err)
 	}
 
 	for _, row := range rows {
-		if err := pw.WriteWithContext(context.Background(), row); err != nil {
+		if err := pw.Write(context.Background(), row); err != nil {
 			log.Fatalf("Failed to write data: %v", err)
 		}
 	}
 
-	if err := pw.WriteStopWithContext(context.Background()); err != nil {
+	if err := pw.CloseContext(context.Background()); err != nil {
 		log.Fatalf("Failed to close parquet writer: %v", err)
 	}
 

@@ -4,17 +4,25 @@
 1. Use data set from https://huggingface.co/datasets/hangxie/parquet-tools/tree/main
  * All parquet files have the same schema with testdata/all-types.parquet but with more rows.
  * 10K rows data set was used for all versions.
-2. Benchmark host changed at v1.49.2, numbers on either side of that cutoff are not comparable:
- * v1.49.2 and later, since 2026-05-22: a 2024 Apple MacBook Air with M3/24GB running macOS.
- * v1.49.1 and earlier: an Ubuntu 24.04 LTS with Intel i7-8700B CPU (6c/12T) and 32GB memory.
-3. Run `make benchmark` 3 times, then pick the median number and post here after convert ns/op to ms/op.
-4. Benchmark was added in v1.30.0, old versions need to tweak go benchmarking code to make things work.
+2. Run `make benchmark` 3 times, then pick the median number and post here after convert ns/op to ms/op.
+3. Benchmark was added in v1.30.0, old versions need to tweak go benchmarking code to make things work.
+
+## Benchmark Hosts
+
+Numbers are only directly comparable within the same host range.
+
+| Versions | Since | Host |
+| --- | --- | --- |
+| v1.58.6 and later | 2026-12-22 | 2021 Apple MacBook Pro with M1 Max (8P+2E cores) / 64GB running macOS |
+| v1.49.2 – v1.58.5 | 2026-05-22 | 2024 Apple MacBook Air with M3 (4P+4E cores) / 24GB running macOS |
+| v1.49.1 and earlier | — | Ubuntu 24.04 LTS with Intel i7-8700B (6C/12T) / 32GB |
 
 ## Benchmark Comparisons Between Versions
 
 | **Tag** | **cat** | **merge** | **meta** | **row-count** | **schema** | **size** | **version** |
 | -------: | -------------------------------------------------------------------------: | -------------------------------------------------------------------------: | -------: | ------------: | ---------: | -------: | ----------: |
-| HEAD | 313 | 830 | 0.732 | 0.508 | 1.705 | 0.494 | 0.015 |
+| HEAD | 300 | 613<sup>[note](https://github.com/hangxie/parquet-tools/pull/1236)</sup> | 0.864 | 0.558<sup>[note](https://github.com/hangxie/parquet-tools/pull/1236)</sup> | 3.375<sup>[note](https://github.com/hangxie/parquet-tools/pull/1236)</sup> | 0.559 | 0.017 |
+| v1.58.6<sup>[note](https://github.com/hangxie/parquet-tools/pull/1236)</sup> | 301 | 708 | 0.897 | 0.638 | 2.446 | 0.616 | 0.019 |
 | v1.58.5 | 313 | 830 | 0.732 | 0.508 | 1.705 | 0.494 | 0.015 |
 | v1.58.4 | 310 | 803 | 0.741 | 0.505 | 1.693 | 0.501 | 0.015 |
 | v1.58.3 | 301 | 793 | 0.759 | 0.539 | 1.706 | 0.548 | 0.016 |

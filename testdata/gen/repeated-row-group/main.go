@@ -7,9 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 // Lists of varying length make the column's value count differ from its row count.
@@ -27,15 +26,15 @@ func main() {
 }
 
 func run() error {
-	fw, err := local.NewLocalFileWriter("repeated-row-group.parquet")
+	fw, err := os.Create("repeated-row-group.parquet")
 	if err != nil {
 		return fmt.Errorf("create local file: %w", err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Something),
-		writer.WithNP(1),
-		writer.WithPageSize(64),
-		writer.WithCompressionCodec(parquet.CompressionCodec_SNAPPY),
+	pw, err := parquet.NewWriter[Something](context.Background(), fw,
+		parquet.WithNP(1),
+		parquet.WithPageSize(64),
+		parquet.WithCompressionCodec(format.CompressionCodec_SNAPPY),
 	)
 	if err != nil {
 		return fmt.Errorf("create parquet writer: %w", err)
@@ -52,17 +51,17 @@ func run() error {
 			Tags:  tags,
 			Brand: "the brand is: " + strconv.Itoa(i),
 		}
-		if err := pw.WriteWithContext(context.Background(), value); err != nil {
+		if err := pw.Write(context.Background(), value); err != nil {
 			return fmt.Errorf("write row %d: %w", i, err)
 		}
 		// Explicit boundaries keep the fixture's shape independent of writer sizing.
 		if i == 4 || i == 8 {
-			if err := pw.FlushWithContext(context.Background(), true); err != nil {
+			if err := pw.Flush(context.Background()); err != nil {
 				return fmt.Errorf("flush row group at row %d: %w", i, err)
 			}
 		}
 	}
-	if err := pw.WriteStopWithContext(context.Background()); err != nil {
+	if err := pw.CloseContext(context.Background()); err != nil {
 		return fmt.Errorf("stop writer: %w", err)
 	}
 	if err := fw.Close(); err != nil {

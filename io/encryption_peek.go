@@ -9,7 +9,7 @@ import (
 	"io"
 
 	"github.com/apache/thrift/lib/go/thrift"
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 const (
@@ -45,34 +45,9 @@ func ReadEncryptionKeyHints(ctx context.Context, URI string, option ReadOption) 
 	}
 	defer func() { _ = src.Close() }()
 
-	fileSize, err := src.Seek(0, io.SeekEnd)
+	magic, footerBytes, err := readFooterSection(src)
 	if err != nil {
-		return nil, fmt.Errorf("seek to end: %w", err)
-	}
-	if fileSize < 8 {
-		return nil, fmt.Errorf("file too small to be a parquet file")
-	}
-
-	tail := make([]byte, 8)
-	if _, err := src.Seek(fileSize-8, io.SeekStart); err != nil {
-		return nil, fmt.Errorf("seek to tail: %w", err)
-	}
-	if _, err := io.ReadFull(src, tail); err != nil {
-		return nil, fmt.Errorf("read tail: %w", err)
-	}
-
-	magic := string(tail[4:8])
-	footerLen := int64(binary.LittleEndian.Uint32(tail[:4]))
-	if fileSize < footerLen+8 {
-		return nil, fmt.Errorf("invalid parquet footer length")
-	}
-
-	footerBytes := make([]byte, footerLen)
-	if _, err := src.Seek(fileSize-footerLen-8, io.SeekStart); err != nil {
-		return nil, fmt.Errorf("seek to footer: %w", err)
-	}
-	if _, err := io.ReadFull(src, footerBytes); err != nil {
-		return nil, fmt.Errorf("read footer: %w", err)
+		return nil, err
 	}
 
 	switch magic {
@@ -85,15 +60,50 @@ func ReadEncryptionKeyHints(ctx context.Context, URI string, option ReadOption) 
 	}
 }
 
-func parsePAREKeyHints(footerBytes []byte) (*EncryptionKeyHints, error) {
+// readFooterSection returns the file's trailing magic and the footer section before it.
+func readFooterSection(src ReadFile) (string, []byte, error) {
+	fileSize := src.Size()
+	if fileSize < 8 {
+		return "", nil, fmt.Errorf("file too small to be a parquet file")
+	}
+
+	// ReadFull, since ReadAt may report io.EOF along with a read that reaches the end of the file.
+	tail := make([]byte, 8)
+	if _, err := io.ReadFull(io.NewSectionReader(src, fileSize-8, 8), tail); err != nil {
+		return "", nil, fmt.Errorf("read tail: %w", err)
+	}
+
+	magic := string(tail[4:8])
+	footerLen := int64(binary.LittleEndian.Uint32(tail[:4]))
+	if fileSize < footerLen+8 {
+		return "", nil, fmt.Errorf("invalid parquet footer length")
+	}
+
+	footerBytes := make([]byte, footerLen)
+	if _, err := io.ReadFull(io.NewSectionReader(src, fileSize-footerLen-8, footerLen), footerBytes); err != nil {
+		return "", nil, fmt.Errorf("read footer: %w", err)
+	}
+	return magic, footerBytes, nil
+}
+
+// parseFileCryptoMetaData reads the plaintext FileCryptoMetaData that opens a PARE footer section.
+func parseFileCryptoMetaData(footerBytes []byte) (*format.FileCryptoMetaData, error) {
 	mem := thrift.NewTMemoryBufferLen(len(footerBytes))
 	if _, err := mem.Write(footerBytes); err != nil {
 		return nil, fmt.Errorf("write footer to buffer: %w", err)
 	}
 	protocol := thrift.NewTCompactProtocolConf(mem, &thrift.TConfiguration{})
-	fileCrypto := parquet.NewFileCryptoMetaData()
+	fileCrypto := format.NewFileCryptoMetaData()
 	if err := fileCrypto.Read(context.Background(), protocol); err != nil {
 		return nil, fmt.Errorf("parse FileCryptoMetaData: %w", err)
+	}
+	return fileCrypto, nil
+}
+
+func parsePAREKeyHints(footerBytes []byte) (*EncryptionKeyHints, error) {
+	fileCrypto, err := parseFileCryptoMetaData(footerBytes)
+	if err != nil {
+		return nil, err
 	}
 	km := fileCrypto.GetKeyMetadata()
 	if len(km) == 0 {
@@ -112,7 +122,7 @@ func parsePAR1KeyHints(footerBytes []byte) (*EncryptionKeyHints, error) {
 		),
 		&thrift.TConfiguration{},
 	)
-	footer := parquet.NewFileMetaData()
+	footer := format.NewFileMetaData()
 	if err := footer.Read(context.Background(), protocol); err != nil {
 		return nil, fmt.Errorf("parse FileMetaData: %w", err)
 	}

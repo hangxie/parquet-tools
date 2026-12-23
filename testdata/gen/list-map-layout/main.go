@@ -6,9 +6,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 // LIST and MAP layouts that are valid per the spec but differ from what
@@ -84,45 +83,45 @@ func main() {
 }
 
 func write(name string) (err error) {
-	fw, err := local.NewLocalFileWriter(name)
+	fw, err := os.Create(name)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, fw.Close()) }()
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Row),
-		writer.WithCompressionCodec(parquet.CompressionCodec_UNCOMPRESSED),
+	pw, err := parquet.NewWriter[Row](context.Background(), fw,
+		parquet.WithCompressionCodec(format.CompressionCodec_UNCOMPRESSED),
 	)
 	if err != nil {
 		return err
 	}
 	for _, row := range rows {
-		if err := pw.WriteWithContext(context.Background(), row); err != nil {
+		if err := pw.Write(context.Background(), row); err != nil {
 			return err
 		}
 	}
 	// Levels already match the target layouts, so only the annotations change.
-	listType, mapType := parquet.ConvertedType_LIST, parquet.ConvertedType_MAP
-	for i, se := range pw.Footer.Schema {
+	listType, mapType := format.ConvertedType_LIST, format.ConvertedType_MAP
+	for i, se := range pw.Footer().Schema {
 		element := *se
-		switch pw.SchemaHandler.Infos[i].ExName {
+		switch pw.Schema().Infos[i].ExName {
 		case "athena", "legacy":
 			element.ConvertedType = &listType
-			element.LogicalType = &parquet.LogicalType{LIST: parquet.NewListType()}
+			element.LogicalType = &format.LogicalType{LIST: format.NewListType()}
 		case "athena_logical":
-			element.LogicalType = &parquet.LogicalType{LIST: parquet.NewListType()}
+			element.LogicalType = &format.LogicalType{LIST: format.NewListType()}
 		case "logical_list":
 			element.ConvertedType = nil
-			element.LogicalType = &parquet.LogicalType{LIST: parquet.NewListType()}
+			element.LogicalType = &format.LogicalType{LIST: format.NewListType()}
 		case "entries_map":
 			element.ConvertedType = &mapType
-			element.LogicalType = &parquet.LogicalType{MAP: parquet.NewMapType()}
+			element.LogicalType = &format.LogicalType{MAP: format.NewMapType()}
 		case "logical_map", "entries_logical":
 			element.ConvertedType = nil
-			element.LogicalType = &parquet.LogicalType{MAP: parquet.NewMapType()}
+			element.LogicalType = &format.LogicalType{MAP: format.NewMapType()}
 		default:
 			continue
 		}
-		pw.Footer.Schema[i] = &element
+		pw.Footer().Schema[i] = &element
 	}
-	return pw.WriteStopWithContext(context.Background())
+	return pw.CloseContext(context.Background())
 }

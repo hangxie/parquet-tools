@@ -5,17 +5,17 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 // codecsWithLevels lists codecs that support compression levels.
-var codecsWithLevels = map[string]parquet.CompressionCodec{
-	"GZIP":    parquet.CompressionCodec_GZIP,
-	"ZSTD":    parquet.CompressionCodec_ZSTD,
-	"BROTLI":  parquet.CompressionCodec_BROTLI,
-	"LZ4_RAW": parquet.CompressionCodec_LZ4_RAW,
-	"LZ4":     parquet.CompressionCodec_LZ4,
+var codecsWithLevels = map[string]format.CompressionCodec{
+	"GZIP":    format.CompressionCodec_GZIP,
+	"ZSTD":    format.CompressionCodec_ZSTD,
+	"BROTLI":  format.CompressionCodec_BROTLI,
+	"LZ4_RAW": format.CompressionCodec_LZ4_RAW,
+	"LZ4":     format.CompressionCodec_LZ4,
 }
 
 // codecsWithoutLevels lists codecs that do not support levels.
@@ -27,7 +27,7 @@ var codecsWithoutLevels = map[string]bool{
 // parseCompressionLevel parses a single "CODEC=LEVEL" item and returns the
 // normalized codec name and level. Returns an error for invalid format,
 // unknown/unsupported codecs, or non-integer levels.
-func parseCompressionLevel(item string) (string, int, error) {
+func parseCompressionLevel(item string) (string, int32, error) {
 	codec, levelStr, ok := strings.Cut(item, "=")
 	if !ok {
 		return "", 0, fmt.Errorf("invalid compression level format [%s], expected 'CODEC=LEVEL'", item)
@@ -52,24 +52,24 @@ func parseCompressionLevel(item string) (string, int, error) {
 		return "", 0, fmt.Errorf("unknown codec [%s]; supported: GZIP, ZSTD, BROTLI, LZ4, LZ4_RAW (SNAPPY/UNCOMPRESSED do not accept levels)", codec)
 	}
 
-	level, err := strconv.Atoi(levelStr)
+	level, err := strconv.ParseInt(levelStr, 10, 32)
 	if err != nil {
-		return "", 0, fmt.Errorf("invalid compression level [%s] for codec [%s]: must be an integer", levelStr, codec)
+		return "", 0, fmt.Errorf("invalid compression level [%s] for codec [%s]: must be an integer in the signed 32-bit range", levelStr, codec)
 	}
 
-	return codec, level, nil
+	return codec, int32(level), nil
 }
 
 // ParseCompressionLevels parses compression level specifications and returns
 // writer options for each. Input is a slice of strings, each containing one or
 // more comma-separated CODEC=LEVEL pairs. Inputs are processed left-to-right;
 // later values override earlier ones for the same codec.
-func ParseCompressionLevels(levels []string) ([]writer.WriterOption, error) {
+func ParseCompressionLevels(levels []string) ([]parquet.WriterOption, error) {
 	if len(levels) == 0 {
 		return nil, nil
 	}
 
-	parsed := make(map[string]int)
+	parsed := make(map[string]int32)
 	var order []string
 	for _, entry := range levels {
 		for item := range strings.SplitSeq(entry, ",") {
@@ -97,16 +97,16 @@ func ParseCompressionLevels(levels []string) ([]writer.WriterOption, error) {
 		return nil, nil
 	}
 
-	opts := make([]writer.WriterOption, 0, len(order))
+	opts := make([]parquet.WriterOption, 0, len(order))
 	for _, codec := range order {
-		opts = append(opts, writer.WithCompressionLevel(codecsWithLevels[codec], parsed[codec]))
+		opts = append(opts, parquet.WithCompressionLevel(codecsWithLevels[codec], parsed[codec]))
 	}
 	return opts, nil
 }
 
-func validateCompressionLevel(codec string, level int) error {
+func validateCompressionLevel(codec string, level int32) error {
 	codec = strings.ToUpper(codec)
-	minLevel, maxLevel := 0, 0
+	var minLevel, maxLevel int32
 	switch codec {
 	case "GZIP":
 		minLevel, maxLevel = 1, 9
@@ -114,10 +114,7 @@ func validateCompressionLevel(codec string, level int) error {
 		minLevel, maxLevel = 1, 22
 	case "BROTLI":
 		minLevel, maxLevel = 0, 11
-	case "LZ4":
-		// The deprecated codec maps levels onto lz4's high compression levels, which start at 1.
-		minLevel, maxLevel = 1, 9
-	case "LZ4_RAW":
+	case "LZ4", "LZ4_RAW":
 		minLevel, maxLevel = 0, 9
 	default:
 		return fmt.Errorf("unknown codec [%s]", codec)

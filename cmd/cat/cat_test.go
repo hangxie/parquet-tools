@@ -9,16 +9,14 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/apache/thrift/lib/go/thrift"
-	"github.com/hangxie/parquet-go/v3/reader"
-	"github.com/hangxie/parquet-go/v3/source"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hangxie/parquet-tools/cmd/internal/testutils"
 	pio "github.com/hangxie/parquet-tools/io"
+	pschema "github.com/hangxie/parquet-tools/schema"
 )
 
 func writeTruncatedColumnChunk(t *testing.T) string {
@@ -33,21 +31,8 @@ func writeTruncatedColumnChunk(t *testing.T) string {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, fileReader.PFile.Close()) })
 
-	tempDir := t.TempDir()
+	// The chunk's bytes end after its one three-row page, but its metadata declares two more values.
 	column := fileReader.Footer.RowGroups[0].Columns[0]
-	chunkStart := column.MetaData.DataPageOffset
-	if column.MetaData.DictionaryPageOffset != nil {
-		chunkStart = *column.MetaData.DictionaryPageOffset
-	}
-	chunkEnd := chunkStart + column.MetaData.TotalCompressedSize
-	require.LessOrEqual(t, chunkEnd, int64(len(data)))
-
-	// Store one real three-row chunk in an external file ending immediately after
-	// its page, then make its metadata declare two additional values.
-	chunkPath := filepath.Join(tempDir, "truncated-column-chunk.bin")
-	externalChunk := append(make([]byte, chunkStart), data[chunkStart:chunkEnd]...)
-	require.NoError(t, os.WriteFile(chunkPath, externalChunk, 0o600))
-	column.FilePath = new(chunkPath)
 	column.MetaData.NumValues += 2
 
 	fileReader.Footer.NumRows += 2
@@ -70,7 +55,7 @@ func writeTruncatedColumnChunk(t *testing.T) string {
 	truncated = binary.LittleEndian.AppendUint32(truncated, uint32(len(footer)))
 	truncated = append(truncated, data[len(data)-4:]...)
 
-	path := filepath.Join(tempDir, "truncated-column-chunk.parquet")
+	path := filepath.Join(t.TempDir(), "truncated-column-chunk.parquet")
 	require.NoError(t, os.WriteFile(path, truncated, 0o600))
 	return path
 }
@@ -595,12 +580,12 @@ func TestCmdEncoder(t *testing.T) {
 	rOpt := pio.ReadOption{}
 
 	testCases := map[string]struct {
-		setup       func(t *testing.T) (context.Context, context.CancelFunc, chan any, chan encodedRow, *reader.ParquetReader, []string)
+		setup       func(t *testing.T) (context.Context, context.CancelFunc, chan any, chan encodedRow, *pio.ParquetReader, []string)
 		wantErr     bool
 		errContains string
 	}{
 		"context-cancelled-in-main-loop": {
-			setup: func(t *testing.T) (context.Context, context.CancelFunc, chan any, chan encodedRow, *reader.ParquetReader, []string) {
+			setup: func(t *testing.T) (context.Context, context.CancelFunc, chan any, chan encodedRow, *pio.ParquetReader, []string) {
 				// Create a context that we can cancel
 				ctx, cancel := context.WithCancel(context.Background())
 
@@ -613,7 +598,8 @@ func TestCmdEncoder(t *testing.T) {
 				require.NoError(t, err)
 
 				// Populate rowChan with some data, then cancel context
-				rows, err := fileReader.ReadByNumberWithContext(context.Background(), 5)
+				rows := make([]any, 1)
+				_, err = fileReader.Read(context.Background(), rows)
 				require.NoError(t, err)
 
 				// Send one row and then cancel
@@ -626,7 +612,7 @@ func TestCmdEncoder(t *testing.T) {
 			errContains: "context canceled",
 		},
 		"context-cancelled-before-send": {
-			setup: func(t *testing.T) (context.Context, context.CancelFunc, chan any, chan encodedRow, *reader.ParquetReader, []string) {
+			setup: func(t *testing.T) (context.Context, context.CancelFunc, chan any, chan encodedRow, *pio.ParquetReader, []string) {
 				// Create a context that we can cancel
 				ctx, cancel := context.WithCancel(context.Background())
 
@@ -639,7 +625,8 @@ func TestCmdEncoder(t *testing.T) {
 				require.NoError(t, err)
 
 				// Populate rowChan with data
-				rows, err := fileReader.ReadByNumberWithContext(context.Background(), 5)
+				rows := make([]any, 1)
+				_, err = fileReader.Read(context.Background(), rows)
 				require.NoError(t, err)
 
 				// Fill output channel to block sending
@@ -680,38 +667,59 @@ func TestCmdEncoder(t *testing.T) {
 	}
 }
 
-// cloneCountingFile counts Clone calls, which in cat's path only the per-column
-// page header and bloom filter header reads make, so a nonzero count means cat
-// paid for schema metadata it never outputs.
-type cloneCountingFile struct {
-	source.ParquetFileReader
-	clones *atomic.Int64
+// unreadableFile fails every read; in cat's path only the column readers that look up page encodings read through it.
+type unreadableFile struct {
+	pio.ReadFile
 }
 
-func (f *cloneCountingFile) Clone() (source.ParquetFileReader, error) {
-	f.clones.Add(1)
-	cloned, err := f.ParquetFileReader.Clone()
-	if err != nil {
-		return nil, err
+func (unreadableFile) ReadAt([]byte, int64) (int, error) {
+	return 0, errors.New("read through the reader's file")
+}
+
+// writeGarbledBloomFilters copies uri with every bloom filter header overwritten, so sizing one fails.
+func writeGarbledBloomFilters(t *testing.T, uri string) string {
+	t.Helper()
+	data, err := os.ReadFile(uri)
+	require.NoError(t, err)
+	fileReader, err := pio.NewParquetFileReader(context.Background(), uri, pio.ReadOption{})
+	require.NoError(t, err)
+	defer pio.CloseParquetFileReader(fileReader)
+
+	garbled := 0
+	for _, rowGroup := range fileReader.Footer.RowGroups {
+		for _, column := range rowGroup.Columns {
+			if column.MetaData.IsSetBloomFilterOffset() {
+				copy(data[column.MetaData.GetBloomFilterOffset():], bytes.Repeat([]byte{0xff}, 16))
+				garbled++
+			}
+		}
 	}
-	return &cloneCountingFile{ParquetFileReader: cloned, clones: f.clones}, nil
+	require.Positive(t, garbled)
+	path := filepath.Join(t.TempDir(), "garbled.parquet")
+	require.NoError(t, os.WriteFile(path, data, 0o600))
+	return path
 }
 
 func TestOutputRowsSkipsUnusedSchemaMetadata(t *testing.T) {
-	fixtures := map[string]string{
-		"plain":        "../../testdata/good.parquet",
-		"bloom-filter": "../../testdata/bloom-filter.parquet",
+	// cat outputs neither encoding nor bloom filters, so it must not fail when it cannot read either.
+	fixtures := map[string]struct {
+		uri     string
+		skipped pschema.SchemaOption // what makes a schema tree read only the unreadable metadata
+	}{
+		"plain":        {"../../testdata/good.parquet", pschema.SchemaOption{SkipBloomFilter: true}},
+		"bloom-filter": {writeGarbledBloomFilters(t, "../../testdata/bloom-filter.parquet"), pschema.SchemaOption{SkipPageEncoding: true}},
 	}
 
-	for name, uri := range fixtures {
+	for name, fixture := range fixtures {
 		for _, format := range []string{"json", "csv"} {
 			t.Run(name+"/"+format, func(t *testing.T) {
-				fileReader, err := pio.NewParquetFileReader(context.Background(), uri, pio.ReadOption{})
+				fileReader, err := pio.NewParquetFileReader(context.Background(), fixture.uri, pio.ReadOption{})
 				require.NoError(t, err)
 				defer func() { require.NoError(t, fileReader.PFile.Close()) }()
+				fileReader.PFile = unreadableFile{fileReader.PFile}
 
-				clones := new(atomic.Int64)
-				fileReader.PFile = &cloneCountingFile{ParquetFileReader: fileReader.PFile, clones: clones}
+				_, err = pschema.NewSchemaTree(context.Background(), fileReader, fixture.skipped)
+				require.Error(t, err, "the fixture must make reading that metadata fail")
 
 				cmd := Cmd{Limit: 1, ReadPageSize: 10, SampleRatio: 1.0, Format: format}
 				stdout, stderr := testutils.CaptureStdoutStderr(func() {
@@ -719,7 +727,6 @@ func TestOutputRowsSkipsUnusedSchemaMetadata(t *testing.T) {
 				})
 				require.NotEmpty(t, strings.TrimSpace(stdout))
 				require.Empty(t, stderr)
-				require.Zero(t, clones.Load(), "cat outputs neither encoding nor bloom filter, it should not read their headers")
 			})
 		}
 	}
@@ -752,7 +759,8 @@ func TestCmdEncoderRejectsUnsupportedFormat(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { require.NoError(t, fileReader.PFile.Close()) }()
 
-	rows, err := fileReader.ReadByNumberWithContext(context.Background(), 1)
+	rows := make([]any, 1)
+	_, err = fileReader.Read(context.Background(), rows)
 	require.NoError(t, err)
 	rowChan := make(chan any, 1)
 	rowChan <- rows[0]

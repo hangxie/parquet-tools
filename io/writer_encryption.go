@@ -5,9 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	parquetschema "github.com/hangxie/parquet-go/v3/schema"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
 )
 
 const (
@@ -66,7 +64,7 @@ func applyWriterKeyFileOption(option WriteOption) (WriteOption, error) {
 // user-supplied path verbatim (used in error messages). It must be the
 // file-schema path of a leaf column without the schema root (e.g. "Parent.Child", not
 // "parquet_go_root.Parent.Child"). NormalizedPath uses parquet-go's internal
-// delimiter and is passed to writer.WithColumnEncrypted as well as used for
+// delimiter and is passed to parquet.WithColumnEncrypted as well as used for
 // schema lookup and duplicate detection. Value is the RHS
 // — either the "@footer-key" sentinel or a base64-encoded AES key —
 // interpreted by downstream callers.
@@ -105,7 +103,7 @@ func parseWriterColumnKeys(rawKeys []string, fieldDelimiter string) ([]writerCol
 	return parsed, nil
 }
 
-func writerEncryptionOpts(option WriteOption, columnKeys []writerColumnKey) ([]writer.WriterOption, error) {
+func writerEncryptionOpts(option WriteOption, columnKeys []writerColumnKey) ([]parquet.WriterOption, error) {
 	// Defense in depth: kong's enum constraint already rejects unknown
 	// algorithms at parse time, but Go callers of writerEncryptionOpts (such
 	// as the unit tests) bypass that check, so guard here too. The empty
@@ -132,7 +130,7 @@ func writerEncryptionOpts(option WriteOption, columnKeys []writerColumnKey) ([]w
 		return nil, err
 	}
 
-	opts := []writer.WriterOption{writer.WithFooterKey(footerKey)}
+	opts := []parquet.WriterOption{parquet.WithFooterKey(footerKey)}
 	aadOpts, err := writerAADPrefixOpts(option)
 	if err != nil {
 		return nil, err
@@ -140,7 +138,7 @@ func writerEncryptionOpts(option WriteOption, columnKeys []writerColumnKey) ([]w
 	opts = append(opts, aadOpts...)
 	for _, ck := range columnKeys {
 		if ck.Value == writerColumnKeyFooterSentinel {
-			opts = append(opts, writer.WithColumnEncrypted(ck.NormalizedPath, writer.ColumnFooterKey()))
+			opts = append(opts, parquet.WithColumnEncrypted(ck.NormalizedPath, parquet.ColumnFooterKey()))
 			continue
 		}
 
@@ -152,14 +150,14 @@ func writerEncryptionOpts(option WriteOption, columnKeys []writerColumnKey) ([]w
 			return nil, err
 		}
 
-		opts = append(opts, writer.WithColumnEncrypted(ck.NormalizedPath, writer.ColumnKey(key)))
+		opts = append(opts, parquet.WithColumnEncrypted(ck.NormalizedPath, parquet.ColumnKey(key)))
 	}
 
 	if option.PlaintextFooter {
-		opts = append(opts, writer.WithPlaintextFooter(true))
+		opts = append(opts, parquet.WithPlaintextFooter(true))
 	}
 	if option.EncryptionAlgorithm == writerEncryptionAlgorithmAESGCMCTRV1 {
-		opts = append(opts, writer.WithEncryptionAlgorithm(writer.EncryptionAESGCMCTRV1))
+		opts = append(opts, parquet.WithEncryptionAlgorithm(parquet.EncryptionAESGCMCTRV1))
 	}
 
 	return opts, nil
@@ -179,13 +177,13 @@ func validateWriterColumnKeySchemaPaths(columnKeys []writerColumnKey, pathToLeaf
 
 // writerSchemaPathToLeaf maps the canonical user-facing form of a leaf
 // column path — the external (Tag-name) path with the schema root
-// stripped, in parquet-go's ParGoPathDelimiter-separated form — to the
+// stripped, in parquet-go's PathDelimiter-separated form — to the
 // in-path used in schemaHandler.ValueColumns. Only one form is accepted on
 // purpose: allowing multiple forms lets the same logical column appear twice
 // in a --writer-column-key list under different spellings, which would
 // produce two WithColumnEncrypted calls for the same leaf with
 // conflicting keys.
-func writerSchemaPathToLeaf(schemaHandler *parquetschema.SchemaHandler) map[string]string {
+func writerSchemaPathToLeaf(schemaHandler *parquet.SchemaHandler) map[string]string {
 	m := make(map[string]string, len(schemaHandler.ValueColumns))
 	for _, inPathStr := range schemaHandler.ValueColumns {
 		exPathStr, ok := schemaHandler.InPathToExPath[inPathStr]
@@ -206,11 +204,11 @@ func writerSchemaPathToLeaf(schemaHandler *parquetschema.SchemaHandler) map[stri
 // a path with no children below
 // the root (i.e., nothing to encrypt).
 func stripWriterSchemaRoot(path string) string {
-	parts := common.StrToPath(path)
+	parts := parquet.StrToPath(path)
 	if len(parts) <= 1 {
 		return ""
 	}
-	return common.PathToStr(parts[1:])
+	return parquet.PathToStr(parts[1:])
 }
 
 // writerEncryptAllColumnsOpts returns one WithColumnEncrypted(path,
@@ -227,7 +225,7 @@ func stripWriterSchemaRoot(path string) string {
 // pathToLeaf — writerColumnEncryptionSchemaOpts enforces this by calling
 // validateWriterColumnKeySchemaPaths first; callers must not invoke this
 // helper without satisfying that contract.
-func writerEncryptAllColumnsOpts(option WriteOption, columnKeys []writerColumnKey, schemaHandler *parquetschema.SchemaHandler, pathToLeaf map[string]string) []writer.WriterOption {
+func writerEncryptAllColumnsOpts(option WriteOption, columnKeys []writerColumnKey, schemaHandler *parquet.SchemaHandler, pathToLeaf map[string]string) []parquet.WriterOption {
 	if !option.EncryptAllColumns || schemaHandler == nil {
 		return nil
 	}
@@ -235,7 +233,7 @@ func writerEncryptAllColumnsOpts(option WriteOption, columnKeys []writerColumnKe
 	for _, ck := range columnKeys {
 		listedLeaves[pathToLeaf[ck.NormalizedPath]] = struct{}{}
 	}
-	var opts []writer.WriterOption
+	var opts []parquet.WriterOption
 	for _, inPathStr := range schemaHandler.ValueColumns {
 		if _, ok := listedLeaves[inPathStr]; ok {
 			continue
@@ -248,7 +246,7 @@ func writerEncryptAllColumnsOpts(option WriteOption, columnKeys []writerColumnKe
 		if path == "" {
 			continue
 		}
-		opts = append(opts, writer.WithColumnEncrypted(path, writer.ColumnFooterKey()))
+		opts = append(opts, parquet.WithColumnEncrypted(path, parquet.ColumnFooterKey()))
 	}
 	return opts
 }
@@ -261,9 +259,9 @@ func writerEncryptAllColumnsOpts(option WriteOption, columnKeys []writerColumnKe
 func writerColumnEncryptionSchemaOpts(
 	option WriteOption,
 	columnKeys []writerColumnKey,
-	newSchemaHandler func() (*parquetschema.SchemaHandler, error),
+	newSchemaHandler func() (*parquet.SchemaHandler, error),
 	schemaErrPrefix string,
-) ([]writer.WriterOption, error) {
+) ([]parquet.WriterOption, error) {
 	if len(columnKeys) == 0 && !option.EncryptAllColumns {
 		return nil, nil
 	}

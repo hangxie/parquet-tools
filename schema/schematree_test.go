@@ -4,10 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/reader"
-	pqschema "github.com/hangxie/parquet-go/v3/schema"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
+
 	"github.com/stretchr/testify/require"
 
 	pio "github.com/hangxie/parquet-tools/io"
@@ -22,16 +21,16 @@ func TestSchemaOptionZeroValue(t *testing.T) {
 
 func TestBuildEncodingMapEmptyColumnChunk(t *testing.T) {
 	// A nil PFile proves no read is attempted for an empty column chunk.
-	newColumn := func(path string) *parquet.ColumnChunk {
-		return &parquet.ColumnChunk{
-			MetaData: &parquet.ColumnMetaData{PathInSchema: []string{path}},
+	newColumn := func(path string) *format.ColumnChunk {
+		return &format.ColumnChunk{
+			MetaData: &format.ColumnMetaData{PathInSchema: []string{path}},
 		}
 	}
 
-	pr := &reader.ParquetReader{
-		Footer: &parquet.FileMetaData{
-			RowGroups: []*parquet.RowGroup{
-				{Columns: []*parquet.ColumnChunk{newColumn("a"), newColumn("b")}},
+	pr := &pio.ParquetReader{
+		Footer: &format.FileMetaData{
+			RowGroups: []*format.RowGroup{
+				{Columns: []*format.ColumnChunk{newColumn("a"), newColumn("b")}},
 			},
 		},
 	}
@@ -71,13 +70,13 @@ func TestBuildEncodingMapEmptyFirstRowGroup(t *testing.T) {
 func TestBuildMapsSkipChunkWithoutMetadata(t *testing.T) {
 	// A chunk without metadata names no column path. Dereferencing it panicked
 	// inside the errgroup goroutine, taking the process down with it.
-	pr := &reader.ParquetReader{
-		Footer: &parquet.FileMetaData{
-			RowGroups: []*parquet.RowGroup{
-				{Columns: []*parquet.ColumnChunk{nil, {}}},
+	pr := &pio.ParquetReader{
+		Footer: &format.FileMetaData{
+			RowGroups: []*format.RowGroup{
+				{Columns: []*format.ColumnChunk{nil, {}}},
 			},
 		},
-		SchemaHandler: &pqschema.SchemaHandler{},
+		SchemaHandler: &parquet.SchemaHandler{},
 	}
 
 	require.NotPanics(t, func() {
@@ -98,28 +97,28 @@ func TestBuildMapsUseTheRowGroupHoldingValues(t *testing.T) {
 	// Row group 0 is empty; row group 1 holds the real codec and a filter. Reading
 	// row group 0 reports the wrong codec and hides the filter.
 	offset := int64(2048)
-	emptyChunk := &parquet.ColumnChunk{MetaData: &parquet.ColumnMetaData{
+	emptyChunk := &format.ColumnChunk{MetaData: &format.ColumnMetaData{
 		PathInSchema: []string{"col"},
 		NumValues:    0,
-		Codec:        parquet.CompressionCodec_UNCOMPRESSED,
+		Codec:        format.CompressionCodec_UNCOMPRESSED,
 	}}
-	populatedChunk := &parquet.ColumnChunk{MetaData: &parquet.ColumnMetaData{
+	populatedChunk := &format.ColumnChunk{MetaData: &format.ColumnMetaData{
 		PathInSchema:      []string{"col"},
 		NumValues:         42,
-		Codec:             parquet.CompressionCodec_ZSTD,
+		Codec:             format.CompressionCodec_ZSTD,
 		BloomFilterOffset: &offset,
 	}}
 
-	pr := &reader.ParquetReader{
-		Footer: &parquet.FileMetaData{
-			RowGroups: []*parquet.RowGroup{
-				{Columns: []*parquet.ColumnChunk{emptyChunk}},
-				{Columns: []*parquet.ColumnChunk{populatedChunk}},
+	pr := &pio.ParquetReader{
+		Footer: &format.FileMetaData{
+			RowGroups: []*format.RowGroup{
+				{Columns: []*format.ColumnChunk{emptyChunk}},
+				{Columns: []*format.ColumnChunk{populatedChunk}},
 			},
 		},
-		SchemaHandler: &pqschema.SchemaHandler{
-			Infos:    []*common.Tag{{InName: "Root"}, {InName: "Col"}},
-			MapIndex: map[string]int32{common.PathToStr([]string{"Root", "col"}): 1},
+		SchemaHandler: &parquet.SchemaHandler{
+			Infos:    []*parquet.Tag{{InName: "Root"}, {InName: "Col"}},
+			MapIndex: map[string]int32{parquet.PathToStr([]string{"Root", "col"}): 1},
 		},
 	}
 
@@ -135,8 +134,8 @@ func TestFirstChunkWithBloomFilter(t *testing.T) {
 	// Values in row group 0 with no filter, a filter in row group 2: the first
 	// populated chunk alone would miss it, and the size must come from where it is.
 	offset := int64(4096)
-	chunk := func(numValues int64, bloom *int64) *parquet.ColumnChunk {
-		return &parquet.ColumnChunk{MetaData: &parquet.ColumnMetaData{
+	chunk := func(numValues int64, bloom *int64) *format.ColumnChunk {
+		return &format.ColumnChunk{MetaData: &format.ColumnMetaData{
 			PathInSchema:      []string{"col"},
 			NumValues:         numValues,
 			BloomFilterOffset: bloom,
@@ -144,11 +143,11 @@ func TestFirstChunkWithBloomFilter(t *testing.T) {
 	}
 	filtered := chunk(10, &offset)
 
-	rowGroups := []*parquet.RowGroup{
-		{Columns: []*parquet.ColumnChunk{chunk(10, nil)}},
+	rowGroups := []*format.RowGroup{
+		{Columns: []*format.ColumnChunk{chunk(10, nil)}},
 		// A row group short of this column must be stepped over, not indexed.
-		{Columns: []*parquet.ColumnChunk{}},
-		{Columns: []*parquet.ColumnChunk{filtered}},
+		{Columns: []*format.ColumnChunk{}},
+		{Columns: []*format.ColumnChunk{filtered}},
 	}
 
 	rgIndex, got, ok := firstChunkWithBloomFilter(rowGroups, 0)
@@ -157,10 +156,10 @@ func TestFirstChunkWithBloomFilter(t *testing.T) {
 	require.Same(t, filtered, got)
 
 	// A nil chunk and one without metadata are skipped rather than dereferenced.
-	_, _, ok = firstChunkWithBloomFilter([]*parquet.RowGroup{
-		{Columns: []*parquet.ColumnChunk{nil}},
-		{Columns: []*parquet.ColumnChunk{{}}},
-		{Columns: []*parquet.ColumnChunk{chunk(10, nil)}},
+	_, _, ok = firstChunkWithBloomFilter([]*format.RowGroup{
+		{Columns: []*format.ColumnChunk{nil}},
+		{Columns: []*format.ColumnChunk{{}}},
+		{Columns: []*format.ColumnChunk{chunk(10, nil)}},
 	}, 0)
 	require.False(t, ok, "no chunk carries a filter offset")
 }
@@ -168,22 +167,22 @@ func TestFirstChunkWithBloomFilter(t *testing.T) {
 func TestCompressionCodecUsesFirstPopulatedChunk(t *testing.T) {
 	// A schema leaf holds one codec, so the first populated chunk is
 	// representative by design. Pinned so it reads as a decision.
-	chunk := func(numValues int64, codec parquet.CompressionCodec) *parquet.ColumnChunk {
-		return &parquet.ColumnChunk{MetaData: &parquet.ColumnMetaData{
+	chunk := func(numValues int64, codec format.CompressionCodec) *format.ColumnChunk {
+		return &format.ColumnChunk{MetaData: &format.ColumnMetaData{
 			PathInSchema: []string{"col"},
 			NumValues:    numValues,
 			Codec:        codec,
 		}}
 	}
 
-	forRowGroups := func(rowGroups ...*parquet.RowGroup) *reader.ParquetReader {
-		return &reader.ParquetReader{Footer: &parquet.FileMetaData{RowGroups: rowGroups}}
+	forRowGroups := func(rowGroups ...*format.RowGroup) *pio.ParquetReader {
+		return &pio.ParquetReader{Footer: &format.FileMetaData{RowGroups: rowGroups}}
 	}
 
 	pr := forRowGroups(
-		&parquet.RowGroup{Columns: []*parquet.ColumnChunk{chunk(0, parquet.CompressionCodec_UNCOMPRESSED)}},
-		&parquet.RowGroup{Columns: []*parquet.ColumnChunk{chunk(10, parquet.CompressionCodec_GZIP)}},
-		&parquet.RowGroup{Columns: []*parquet.ColumnChunk{chunk(10, parquet.CompressionCodec_ZSTD)}},
+		&format.RowGroup{Columns: []*format.ColumnChunk{chunk(0, format.CompressionCodec_UNCOMPRESSED)}},
+		&format.RowGroup{Columns: []*format.ColumnChunk{chunk(10, format.CompressionCodec_GZIP)}},
+		&format.RowGroup{Columns: []*format.ColumnChunk{chunk(10, format.CompressionCodec_ZSTD)}},
 	)
 	require.Equal(t, map[string]string{"col": "GZIP"}, buildCompressionCodecMap(pr),
 		"the first populated chunk stands for the column, not the empty one and not the last")
@@ -191,23 +190,23 @@ func TestCompressionCodecUsesFirstPopulatedChunk(t *testing.T) {
 	// With nothing populated there is no representative, so the column's own
 	// chunk is read even though no data was written with that codec.
 	empty := forRowGroups(
-		&parquet.RowGroup{Columns: []*parquet.ColumnChunk{chunk(0, parquet.CompressionCodec_SNAPPY)}},
-		&parquet.RowGroup{Columns: []*parquet.ColumnChunk{chunk(0, parquet.CompressionCodec_ZSTD)}},
+		&format.RowGroup{Columns: []*format.ColumnChunk{chunk(0, format.CompressionCodec_SNAPPY)}},
+		&format.RowGroup{Columns: []*format.ColumnChunk{chunk(0, format.CompressionCodec_ZSTD)}},
 	)
 	require.Equal(t, map[string]string{"col": "SNAPPY"}, buildCompressionCodecMap(empty))
 }
 
 func TestFirstNonEmptyChunk(t *testing.T) {
-	chunk := func(numValues int64) *parquet.ColumnChunk {
-		return &parquet.ColumnChunk{MetaData: &parquet.ColumnMetaData{NumValues: numValues}}
+	chunk := func(numValues int64) *format.ColumnChunk {
+		return &format.ColumnChunk{MetaData: &format.ColumnMetaData{NumValues: numValues}}
 	}
-	rowGroup := func(chunks ...*parquet.ColumnChunk) *parquet.RowGroup {
-		return &parquet.RowGroup{Columns: chunks}
+	rowGroup := func(chunks ...*format.ColumnChunk) *format.RowGroup {
+		return &format.RowGroup{Columns: chunks}
 	}
 
 	tests := []struct {
 		name        string
-		rowGroups   []*parquet.RowGroup
+		rowGroups   []*format.RowGroup
 		colIndex    int
 		wantRGIndex int
 		wantOK      bool
@@ -215,37 +214,37 @@ func TestFirstNonEmptyChunk(t *testing.T) {
 		{name: "no row groups", colIndex: 0},
 		{
 			name:      "values in the first row group",
-			rowGroups: []*parquet.RowGroup{rowGroup(chunk(5)), rowGroup(chunk(5))},
+			rowGroups: []*format.RowGroup{rowGroup(chunk(5)), rowGroup(chunk(5))},
 			colIndex:  0, wantRGIndex: 0, wantOK: true,
 		},
 		{
 			name:      "first row group empty, second holds values",
-			rowGroups: []*parquet.RowGroup{rowGroup(chunk(0)), rowGroup(chunk(5))},
+			rowGroups: []*format.RowGroup{rowGroup(chunk(0)), rowGroup(chunk(5))},
 			colIndex:  0, wantRGIndex: 1, wantOK: true,
 		},
 		{
 			name:      "only the last row group holds values",
-			rowGroups: []*parquet.RowGroup{rowGroup(chunk(0)), rowGroup(chunk(0)), rowGroup(chunk(3))},
+			rowGroups: []*format.RowGroup{rowGroup(chunk(0)), rowGroup(chunk(0)), rowGroup(chunk(3))},
 			colIndex:  0, wantRGIndex: 2, wantOK: true,
 		},
 		{
 			name:      "empty in every row group",
-			rowGroups: []*parquet.RowGroup{rowGroup(chunk(0)), rowGroup(chunk(0))},
+			rowGroups: []*format.RowGroup{rowGroup(chunk(0)), rowGroup(chunk(0))},
 			colIndex:  0,
 		},
 		{
 			name:      "columns are tracked independently",
-			rowGroups: []*parquet.RowGroup{rowGroup(chunk(5), chunk(0)), rowGroup(chunk(5), chunk(7))},
+			rowGroups: []*format.RowGroup{rowGroup(chunk(5), chunk(0)), rowGroup(chunk(5), chunk(7))},
 			colIndex:  1, wantRGIndex: 1, wantOK: true,
 		},
 		{
 			name:      "column index past the row group",
-			rowGroups: []*parquet.RowGroup{rowGroup(chunk(5))},
+			rowGroups: []*format.RowGroup{rowGroup(chunk(5))},
 			colIndex:  3,
 		},
 		{
 			name:      "nil chunk and nil metadata are skipped",
-			rowGroups: []*parquet.RowGroup{rowGroup(nil), rowGroup(&parquet.ColumnChunk{}), rowGroup(chunk(2))},
+			rowGroups: []*format.RowGroup{rowGroup(nil), rowGroup(&format.ColumnChunk{}), rowGroup(chunk(2))},
 			colIndex:  0, wantRGIndex: 2, wantOK: true,
 		},
 	}

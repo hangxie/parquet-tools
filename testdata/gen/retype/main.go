@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"time"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/types"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
+
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -22,14 +22,14 @@ type DeepNestedBson struct {
 // MapValueStruct is used as the value type in a map
 type MapValueStruct struct {
 	ValueBson   []byte         `parquet:"name=ValueBson, type=BYTE_ARRAY, convertedtype=BSON, encoding=PLAIN, compression=SNAPPY"`
-	ValueInt96  string         `parquet:"name=ValueInt96, type=INT96, compression=LZ4_RAW"`
+	ValueInt96  []byte         `parquet:"name=ValueInt96, type=INT96, compression=LZ4_RAW"`
 	ValueNested DeepNestedBson `parquet:"name=ValueNested"`
 }
 
 // ListElementStruct is used as elements in a list
 type ListElementStruct struct {
 	ElemBson  []byte `parquet:"name=ElemBson, type=BYTE_ARRAY, logicaltype=BSON, encoding=DELTA_BYTE_ARRAY, compression=LZ4_RAW"`
-	ElemInt96 string `parquet:"name=ElemInt96, type=INT96, compression=LZ4_RAW"`
+	ElemInt96 []byte `parquet:"name=ElemInt96, type=INT96, compression=LZ4_RAW"`
 	ElemName  string `parquet:"name=ElemName, type=BYTE_ARRAY, convertedtype=UTF8, encoding=DELTA_LENGTH_BYTE_ARRAY, compression=ZSTD"`
 }
 
@@ -51,8 +51,8 @@ type RetypeTest struct {
 	Name string `parquet:"name=Name, type=BYTE_ARRAY, convertedtype=UTF8"`
 
 	// Top-level INT96 fields
-	Int96Field  string  `parquet:"name=Int96Field, type=INT96"`
-	Int96Field2 *string `parquet:"name=Int96Field2, type=INT96, repetitiontype=OPTIONAL"`
+	Int96Field  []byte  `parquet:"name=Int96Field, type=INT96"`
+	Int96Field2 *[]byte `parquet:"name=Int96Field2, type=INT96, repetitiontype=OPTIONAL"`
 
 	// Top-level BSON fields (both convertedtype and logicaltype variants)
 	// bsonField uses a lowercase-starting parquet name so InName != ExName, exercising
@@ -65,7 +65,7 @@ type RetypeTest struct {
 	JsonField2 []byte `parquet:"name=JsonField2, type=BYTE_ARRAY, logicaltype=JSON"`
 
 	// Top-level FLOAT16 fields
-	Float16Field string `parquet:"name=Float16Field, type=FIXED_LEN_BYTE_ARRAY, length=2, logicaltype=FLOAT16"`
+	Float16Field []byte `parquet:"name=Float16Field, type=FIXED_LEN_BYTE_ARRAY, length=2, logicaltype=FLOAT16"`
 
 	// Nested struct containing BSON (1 level deep)
 	Nested NestedContainer `parquet:"name=Nested"`
@@ -87,81 +87,46 @@ type RetypeTest struct {
 }
 
 func main() {
-	fw, err := local.NewLocalFileWriter("retype.parquet")
+	fw, err := os.Create("retype.parquet")
 	if err != nil {
 		log.Fatalln("Can't create local file", err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(
-		context.Background(), fw, new(RetypeTest),
-		writer.WithNP(4),
-		writer.WithRowGroupSize(128*1024*1024),
-		writer.WithPageSize(8*1024),
-		writer.WithCompressionCodec(parquet.CompressionCodec_SNAPPY),
-		writer.WithDataPageVersion(2),
+	pw, err := parquet.NewWriter[RetypeTest](
+		context.Background(), fw,
+		parquet.WithNP(4),
+		parquet.WithRowGroupSize(128*1024*1024),
+		parquet.WithPageSize(8*1024),
+		parquet.WithCompressionCodec(format.CompressionCodec_SNAPPY),
+		parquet.WithDataPageVersion(2),
 	)
 	if err != nil {
 		log.Fatalln("Can't create parquet writer", err)
 	}
 
 	for i := range 3 {
-		ts, _ := time.Parse("2006-01-02T15:04:05.000000Z", fmt.Sprintf("2022-01-01T%02d:%02d:%02d.%03d%03dZ", i, i, i, i, i))
-		int96Str := types.TimeToINT96(ts)
+		ts := time.Date(2022, time.January, 1, i, i, i, i*1_001_000, time.UTC)
+		int96Bytes := parquet.TimeToINT96(ts)
 
-		// Create JSON/BSON data
-		jsonObj := map[string]any{
-			"id":    i,
-			"value": fmt.Sprintf("item-%d", i),
+		label := fmt.Sprintf("item-%d", i)
+		jsonStr, err := json.Marshal(map[string]any{"id": i, "value": label})
+		if err != nil {
+			log.Fatal(err)
 		}
-		jsonStr, _ := json.Marshal(jsonObj)
-		bsonStr, _ := bson.Marshal(jsonObj)
-
-		nestedBsonObj := map[string]any{
-			"nested_id": i * 10,
-			"nested":    true,
-		}
-		nestedBsonStr, _ := bson.Marshal(nestedBsonObj)
-
-		deepBsonObj := map[string]any{
-			"deep": i * 100,
-		}
-		deepBsonStr, _ := bson.Marshal(deepBsonObj)
-
-		listElemBsonObj := map[string]any{
-			"elem_index": i,
-		}
-		listElemBsonStr, _ := bson.Marshal(listElemBsonObj)
-
-		mapValueBsonObj := map[string]any{
-			"map_key": fmt.Sprintf("key-%d", i),
-		}
-		mapValueBsonStr, _ := bson.Marshal(mapValueBsonObj)
-
-		// Float16 values (little endian)
-		// 0: 0.0 (0x0000) -> \x00\x00
-		// 1: 1.0 (0x3c00) -> \x00\x3c
-		// 2: 2.0 (0x4000) -> \x00\x40
-		// 3: 3.0 (0x4200) -> \x00\x42
-		// 4: -2.0 (0xc000) -> \x00\xc0
-		float16Vals := []string{
-			"\x00\x00",
-			"\x00\x3c",
-			"\x00\x40",
-			"\x00\x42",
-			"\x00\xc0",
-		}
-		float16Val := float16Vals[i%len(float16Vals)]
+		bsonStr := mustBSON(bson.D{{Key: "id", Value: i}, {Key: "value", Value: label}})
+		nestedBsonStr := mustBSON(bson.D{{Key: "nested_id", Value: i * 10}, {Key: "nested", Value: true}})
+		deepBsonStr := mustBSON(bson.D{{Key: "deep", Value: i * 100}})
 
 		// Build the record
 		value := RetypeTest{
 			Id:           int32(i),
 			Name:         fmt.Sprintf("record-%d", i),
-			Int96Field:   int96Str,
+			Int96Field:   int96Bytes,
 			BsonField:    bsonStr,
 			BsonField2:   bsonStr,
 			JsonField:    jsonStr,
 			JsonField2:   jsonStr,
-			Float16Field: float16Val,
+			Float16Field: parquet.Float32ToFloat16(float32(i)),
 			Nested: NestedContainer{
 				ContainerBson: nestedBsonStr,
 			},
@@ -174,7 +139,7 @@ func main() {
 
 		// Set optional INT96 field for even rows
 		if i%2 == 0 {
-			value.Int96Field2 = &int96Str
+			value.Int96Field2 = &int96Bytes
 		}
 
 		// Populate LegacyRepeated
@@ -184,10 +149,9 @@ func main() {
 
 		// Add elements to list of structs (variable number based on i)
 		for j := range i {
-			elemTs, _ := time.Parse("2006-01-02T15:04:05.000000Z", fmt.Sprintf("2022-02-%02dT%02d:%02d:%02d.000000Z", j+1, j, j, j))
-			elemInt96 := types.TimeToINT96(elemTs)
-			elemBsonObj := map[string]any{"elem": j, "parent": i}
-			elemBsonStr, _ := bson.Marshal(elemBsonObj)
+			elemTs := time.Date(2022, time.February, j+1, j, j, j, 0, time.UTC)
+			elemInt96 := parquet.TimeToINT96(elemTs)
+			elemBsonStr := mustBSON(bson.D{{Key: "elem", Value: j}, {Key: "parent", Value: i}})
 
 			value.ListOfStructs = append(value.ListOfStructs, ListElementStruct{
 				ElemBson:  elemBsonStr,
@@ -199,10 +163,9 @@ func main() {
 		// Add entries to map of structs
 		for j := range i {
 			mapKey := fmt.Sprintf("key-%d", j)
-			mapTs, _ := time.Parse("2006-01-02T15:04:05.000000Z", fmt.Sprintf("2022-03-%02dT%02d:%02d:%02d.000000Z", j+1, j, j, j))
-			mapInt96 := types.TimeToINT96(mapTs)
-			valueBsonObj := map[string]any{"map_value": j, "parent": i}
-			valueBsonStr, _ := bson.Marshal(valueBsonObj)
+			mapTs := time.Date(2022, time.March, j+1, j, j, j, 0, time.UTC)
+			mapInt96 := parquet.TimeToINT96(mapTs)
+			valueBsonStr := mustBSON(bson.D{{Key: "map_value", Value: j}, {Key: "parent", Value: i}})
 
 			value.MapOfStructs[mapKey] = MapValueStruct{
 				ValueBson:  valueBsonStr,
@@ -215,31 +178,34 @@ func main() {
 
 		// Add BSON values directly to list
 		for j := range i {
-			listBsonObj := map[string]any{"list_item": j}
-			listBsonStr, _ := bson.Marshal(listBsonObj)
+			listBsonStr := mustBSON(bson.D{{Key: "list_item", Value: j}})
 			value.BsonList = append(value.BsonList, listBsonStr)
 		}
 
 		// Add BSON values directly to map
 		for j := range i {
-			mapBsonObj := map[string]any{"map_item": j}
-			mapBsonStr, _ := bson.Marshal(mapBsonObj)
+			mapBsonStr := mustBSON(bson.D{{Key: "map_item", Value: j}})
 			value.BsonMap[fmt.Sprintf("bson-key-%d", j)] = mapBsonStr
 		}
 
-		// Use the prepared BSON strings for consistency
-		_ = listElemBsonStr
-		_ = mapValueBsonStr
-
-		if err = pw.WriteWithContext(context.Background(), value); err != nil {
+		if err = pw.Write(context.Background(), value); err != nil {
 			log.Fatalln("Write error", err)
 		}
 	}
 
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		log.Fatalln("WriteStop error", err)
+	if err = pw.CloseContext(context.Background()); err != nil {
+		log.Fatalln("close parquet writer", err)
 	}
 	if err := fw.Close(); err != nil {
 		log.Fatalln("Close error", err)
 	}
+}
+
+// BSON field order is visible in the Extended JSON golden files.
+func mustBSON(doc bson.D) []byte {
+	data, err := bson.Marshal(doc)
+	if err != nil {
+		log.Fatal(err)
+	}
+	return data
 }

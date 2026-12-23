@@ -3,7 +3,7 @@ package retype
 import (
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet/format"
 	"github.com/stretchr/testify/require"
 
 	pschema "github.com/hangxie/parquet-tools/schema"
@@ -46,16 +46,16 @@ func TestDisplayPath(t *testing.T) {
 }
 
 func TestCollectListPaths(t *testing.T) {
-	repeated := parquet.FieldRepetitionType_REPEATED
-	required := parquet.FieldRepetitionType_REQUIRED
-	listCT := parquet.ConvertedType_LIST
-	node := func(rep *parquet.FieldRepetitionType, path ...string) *pschema.SchemaNode {
+	repeated := format.FieldRepetitionType_REPEATED
+	required := format.FieldRepetitionType_REQUIRED
+	listCT := format.ConvertedType_LIST
+	node := func(rep *format.FieldRepetitionType, path ...string) *pschema.SchemaNode {
 		return &pschema.SchemaNode{
-			SchemaElement: parquet.SchemaElement{RepetitionType: rep},
+			SchemaElement: format.SchemaElement{RepetitionType: rep},
 			InNamePath:    append([]string{"Parquet_go_root"}, path...),
 		}
 	}
-	list := func(name, wrapper, element string, elementRep *parquet.FieldRepetitionType) *pschema.SchemaNode {
+	list := func(name, wrapper, element string, elementRep *format.FieldRepetitionType) *pschema.SchemaNode {
 		group := node(&required, name)
 		group.ConvertedType = &listCT
 		w := node(&repeated, name, wrapper)
@@ -66,7 +66,7 @@ func TestCollectListPaths(t *testing.T) {
 
 	logical := list("Logical", "List", "Element", &required)
 	logical.ConvertedType = nil
-	logical.LogicalType = &parquet.LogicalType{LIST: &parquet.ListType{}}
+	logical.LogicalType = &format.LogicalType{LIST: &format.ListType{}}
 	unannotated := list("Plain", "List", "Element", &required)
 	unannotated.ConvertedType = nil
 	notRepeatedWrapper := list("Wrapper", "List", "Element", &required)

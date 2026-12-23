@@ -1,16 +1,18 @@
 package inspect
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/reader"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 
 	"github.com/stretchr/testify/require"
 
@@ -28,6 +30,13 @@ var (
 )
 
 func TestInspect(t *testing.T) {
+	const badIndex = "../../testdata/page-index-past-eof.parquet"
+	info, err := os.Stat(badIndex)
+	require.NoError(t, err)
+	reader, err := parquet.OpenColumnFile(t.Context(), badIndex)
+	require.NoError(t, err)
+	indexOffset := reader.Footer().RowGroups[0].Columns[0].GetColumnIndexOffset()
+	require.NoError(t, reader.Close())
 	rOpt := pio.ReadOption{}
 	testCases := map[string]struct {
 		cmd    Cmd
@@ -201,7 +210,7 @@ func TestInspect(t *testing.T) {
 		},
 		"column-chunk/page-index-past-eof": {
 			cmd:    Cmd{ReadOption: rOpt, URI: "page-index-past-eof.parquet", RowGroup: new(0), ColumnChunk: new(0)},
-			errMsg: "index at offset 346 with length 1073741824 exceeds file size 871",
+			errMsg: fmt.Sprintf("index at offset %d with length 1073741824 exceeds file size %d", indexOffset, info.Size()),
 		},
 		// page level
 		"page/good-page-0": {
@@ -308,7 +317,7 @@ func TestInspect(t *testing.T) {
 		},
 		"page/encrypted-columns-cc4-dictionary": {
 			cmd:    Cmd{ReadOption: pio.ReadOption{FooterKey: encFooterKey, ColumnKeys: []string{"double_field=" + encDoubleKey, "float_field=" + encFloatKey}}, URI: "encrypted-columns.parquet", RowGroup: new(0), ColumnChunk: new(4), Page: new(0)},
-			errMsg: "dictionary page inspection is not supported for encrypted columns",
+			golden: "inspect-enc-columns-rg0-cc4-pg0.json",
 		},
 		"page/encrypted-columns-cc4-no-key": {
 			cmd:    Cmd{ReadOption: pio.ReadOption{FooterKey: encFooterKey}, URI: "encrypted-columns.parquet", RowGroup: new(0), ColumnChunk: new(4), Page: new(1)},
@@ -449,12 +458,12 @@ func TestBuildStatistics(t *testing.T) {
 	cmd := Cmd{}
 
 	testCases := map[string]struct {
-		statistics *parquet.Statistics
+		statistics *format.Statistics
 		schemaNode *pschema.SchemaNode
 		want       map[string]any
 	}{
 		"all-fields": {
-			statistics: &parquet.Statistics{
+			statistics: &format.Statistics{
 				NullCount:       new(int64(10)),
 				DistinctCount:   new(int64(5)),
 				MinValue:        []byte{1, 0, 0, 0},
@@ -463,8 +472,8 @@ func TestBuildStatistics(t *testing.T) {
 				IsMaxValueExact: new(true),
 			},
 			schemaNode: &pschema.SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT32),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT32),
 				},
 			},
 			want: map[string]any{
@@ -477,14 +486,14 @@ func TestBuildStatistics(t *testing.T) {
 			},
 		},
 		"without-distinct-count": {
-			statistics: &parquet.Statistics{
+			statistics: &format.Statistics{
 				NullCount: new(int64(10)),
 				MinValue:  []byte{1, 0, 0, 0},
 				MaxValue:  []byte{100, 0, 0, 0},
 			},
 			schemaNode: &pschema.SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT32),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT32),
 				},
 			},
 			want: map[string]any{
@@ -494,14 +503,14 @@ func TestBuildStatistics(t *testing.T) {
 			},
 		},
 		"without-null-count": {
-			statistics: &parquet.Statistics{
+			statistics: &format.Statistics{
 				DistinctCount: new(int64(5)),
 				MinValue:      []byte{1, 0, 0, 0},
 				MaxValue:      []byte{100, 0, 0, 0},
 			},
 			schemaNode: &pschema.SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT32),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT32),
 				},
 			},
 			want: map[string]any{
@@ -511,7 +520,7 @@ func TestBuildStatistics(t *testing.T) {
 			},
 		},
 		"nil-schema-node": {
-			statistics: &parquet.Statistics{
+			statistics: &format.Statistics{
 				NullCount:     new(int64(10)),
 				DistinctCount: new(int64(5)),
 			},
@@ -560,14 +569,14 @@ func TestResolvePathInSchema(t *testing.T) {
 		"nested-path-found": {
 			pathInSchema: []string{"parent", "child"},
 			inExNameMap: map[string][]string{
-				"parent" + common.ParGoPathDelimiter + "child": {"ExternalParent", "ExternalChild"},
+				"parent" + parquet.PathDelimiter + "child": {"ExternalParent", "ExternalChild"},
 			},
 			want: []string{"ExternalParent", "ExternalChild"},
 		},
 		"nested-path-not-found": {
 			pathInSchema: []string{"parent", "child"},
 			inExNameMap: map[string][]string{
-				"other" + common.ParGoPathDelimiter + "path": {"External"},
+				"other" + parquet.PathDelimiter + "path": {"External"},
 			},
 			want: []string{"parent", "child"},
 		},
@@ -592,11 +601,11 @@ func TestAddTypeInformation(t *testing.T) {
 		"with-converted-and-logical-type": {
 			output: map[string]any{},
 			schemaNode: &pschema.SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type:          parquet.TypePtr(parquet.Type_INT32),
-					ConvertedType: parquet.ConvertedTypePtr(parquet.ConvertedType_DATE),
-					LogicalType: &parquet.LogicalType{
-						DATE: &parquet.DateType{},
+				SchemaElement: format.SchemaElement{
+					Type:          format.TypePtr(format.Type_INT32),
+					ConvertedType: format.ConvertedTypePtr(format.ConvertedType_DATE),
+					LogicalType: &format.LogicalType{
+						DATE: &format.DateType{},
 					},
 				},
 			},
@@ -613,8 +622,8 @@ func TestAddTypeInformation(t *testing.T) {
 		"no-types": {
 			output: map[string]any{},
 			schemaNode: &pschema.SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT32),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT32),
 				},
 			},
 			want: map[string]any{},
@@ -633,89 +642,89 @@ func TestConvertPageHeaderInfo(t *testing.T) {
 	cmd := Cmd{}
 
 	testCases := map[string]struct {
-		headerInfo reader.PageHeaderInfo
+		headerInfo parquet.PageHeaderInfo
 		schemaNode *pschema.SchemaNode
 		want       PageInfo
 	}{
 		"data-page-without-crc": {
-			headerInfo: reader.PageHeaderInfo{
+			headerInfo: parquet.PageHeaderInfo{
 				Index:            0,
 				Offset:           1000,
-				PageType:         parquet.PageType_DATA_PAGE,
+				PageType:         format.PageType_DATA_PAGE,
 				CompressedSize:   500,
 				UncompressedSize: 600,
 				NumValues:        100,
-				Encoding:         parquet.Encoding_PLAIN,
-				DefLevelEncoding: parquet.Encoding_RLE,
-				RepLevelEncoding: parquet.Encoding_RLE,
+				Encoding:         format.Encoding_PLAIN,
+				DefLevelEncoding: format.Encoding_RLE,
+				RepLevelEncoding: format.Encoding_RLE,
 				HasCRC:           false,
 				HasStatistics:    false,
 			},
 			schemaNode: &pschema.SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT32),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT32),
 				},
 			},
 			want: PageInfo{
 				Index:                   0,
 				Offset:                  1000,
-				Type:                    parquet.PageType_DATA_PAGE,
+				Type:                    format.PageType_DATA_PAGE,
 				CompressedSize:          500,
 				UncompressedSize:        600,
 				NumValues:               new(int32(100)),
-				Encoding:                new(parquet.Encoding_PLAIN),
-				DefinitionLevelEncoding: new(parquet.Encoding_RLE),
-				RepetitionLevelEncoding: new(parquet.Encoding_RLE),
+				Encoding:                new(format.Encoding_PLAIN),
+				DefinitionLevelEncoding: new(format.Encoding_RLE),
+				RepetitionLevelEncoding: new(format.Encoding_RLE),
 			},
 		},
 		"dictionary-page-with-nil-is-sorted": {
-			headerInfo: reader.PageHeaderInfo{
+			headerInfo: parquet.PageHeaderInfo{
 				Index:            1,
 				Offset:           2000,
-				PageType:         parquet.PageType_DICTIONARY_PAGE,
+				PageType:         format.PageType_DICTIONARY_PAGE,
 				CompressedSize:   300,
 				UncompressedSize: 400,
 				NumValues:        50,
-				Encoding:         parquet.Encoding_PLAIN,
+				Encoding:         format.Encoding_PLAIN,
 				HasCRC:           true,
 				CRC:              12345,
 				IsSorted:         nil,
 			},
 			schemaNode: &pschema.SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_BYTE_ARRAY),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_BYTE_ARRAY),
 				},
 			},
 			want: PageInfo{
 				Index:            1,
 				Offset:           2000,
-				Type:             parquet.PageType_DICTIONARY_PAGE,
+				Type:             format.PageType_DICTIONARY_PAGE,
 				CompressedSize:   300,
 				UncompressedSize: 400,
 				HasCrc:           true,
 				Crc:              "00003039",
 				NumValues:        new(int32(50)),
-				Encoding:         new(parquet.Encoding_PLAIN),
+				Encoding:         new(format.Encoding_PLAIN),
 			},
 		},
 		"index-page": {
-			headerInfo: reader.PageHeaderInfo{
+			headerInfo: parquet.PageHeaderInfo{
 				Index:            2,
 				Offset:           3000,
-				PageType:         parquet.PageType_INDEX_PAGE,
+				PageType:         format.PageType_INDEX_PAGE,
 				CompressedSize:   200,
 				UncompressedSize: 250,
 				HasCRC:           false,
 			},
 			schemaNode: &pschema.SchemaNode{
-				SchemaElement: parquet.SchemaElement{
-					Type: parquet.TypePtr(parquet.Type_INT32),
+				SchemaElement: format.SchemaElement{
+					Type: format.TypePtr(format.Type_INT32),
 				},
 			},
 			want: PageInfo{
 				Index:            2,
 				Offset:           3000,
-				Type:             parquet.PageType_INDEX_PAGE,
+				Type:             format.PageType_INDEX_PAGE,
 				CompressedSize:   200,
 				UncompressedSize: 250,
 				Note:             "Index page (column index)",
@@ -777,19 +786,17 @@ func TestReadPageValuesEdgeCases(t *testing.T) {
 	cmd := Cmd{}
 
 	t.Run("index-page-returns-empty", func(t *testing.T) {
-		col := &parquet.ColumnChunk{MetaData: &parquet.ColumnMetaData{}}
-		pages := []PageInfo{{Type: parquet.PageType_INDEX_PAGE}}
+		pages := []PageInfo{{Type: format.PageType_INDEX_PAGE}}
 
-		values, err := cmd.readPageValues(context.Background(), nil, 0, 0, col, nil, pages, 0)
+		values, err := cmd.readPageValues(context.Background(), nil, 0, 0, nil, pages, 0)
 		require.NoError(t, err)
 		require.Equal(t, []any{}, values)
 	})
 
 	t.Run("page-index-out-of-range", func(t *testing.T) {
-		col := &parquet.ColumnChunk{MetaData: &parquet.ColumnMetaData{}}
-		pages := []PageInfo{{Type: parquet.PageType_DATA_PAGE}}
+		pages := []PageInfo{{Type: format.PageType_DATA_PAGE}}
 
-		_, err := cmd.readPageValues(context.Background(), nil, 0, 0, col, nil, pages, 5)
+		_, err := cmd.readPageValues(context.Background(), nil, 0, 0, nil, pages, 5)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "page index 5 out of range")
 	})
@@ -800,15 +807,15 @@ func TestReadPageValuesEdgeCases(t *testing.T) {
 		defer func() { _ = fileReader.PFile.Close() }()
 
 		col := fileReader.Footer.RowGroups[0].Columns[0]
-		pathKey := strings.Join(col.MetaData.PathInSchema, common.ParGoPathDelimiter)
+		pathKey := strings.Join(col.MetaData.PathInSchema, parquet.PathDelimiter)
 
 		schemaRoot, err := pschema.NewSchemaTree(context.Background(), fileReader, pschema.SchemaOption{})
 		require.NoError(t, err)
 		schemaNode := schemaRoot.GetPathMap()[pathKey]
 
-		pages := []PageInfo{{Type: parquet.PageType_DATA_PAGE, NumValues: nil}}
+		pages := []PageInfo{{Type: format.PageType_DATA_PAGE, NumValues: nil}}
 
-		_, err = cmd.readPageValues(context.Background(), fileReader, 0, 0, col, schemaNode, pages, 0)
+		_, err = cmd.readPageValues(context.Background(), fileReader, 0, 0, schemaNode, pages, 0)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "unable to get numValues for page")
 	})
@@ -827,11 +834,11 @@ func TestReadPagesError(t *testing.T) {
 	schemaRoot, err := pschema.NewSchemaTree(context.Background(), pr, pschema.SchemaOption{SkipPageEncoding: true})
 	require.NoError(t, err)
 
-	pathKey := strings.Join(pr.Footer.RowGroups[0].Columns[0].MetaData.PathInSchema, common.ParGoPathDelimiter)
+	pathKey := strings.Join(pr.Footer.RowGroups[0].Columns[0].MetaData.PathInSchema, parquet.PathDelimiter)
 	schemaNode := schemaRoot.GetPathMap()[pathKey]
 
-	// Nullify column metadata so readAllPageHeaders returns an error
-	pr.Footer.RowGroups[0].Columns[0].MetaData = nil
+	// Nullify column metadata so readAllPageHeaders returns an error; the library reads its own footer.
+	pr.Reader.Footer().RowGroups[0].Columns[0].MetaData = nil
 
 	_, err = Cmd{}.readPages(context.Background(), pr, 0, 0, schemaNode)
 	require.Error(t, err)
@@ -848,33 +855,27 @@ func TestRunCorruptFile(t *testing.T) {
 }
 
 func TestReadDictionaryPageValuesError(t *testing.T) {
-	tmpFile := t.TempDir() + "/dict-error.parquet"
-	data, err := os.ReadFile("../../testdata/dict-page.parquet")
+	const fixture = "../../testdata/dict-page.parquet"
+	pr, err := pio.NewParquetFileReader(context.Background(), fixture, pio.ReadOption{})
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(tmpFile, data, 0o644))
+	columnMeta := pr.Footer.RowGroups[0].Columns[0].MetaData
+	pio.CloseParquetFileReader(pr)
+	require.True(t, columnMeta.IsSetDictionaryPageOffset())
 
-	pr, err := pio.NewParquetFileReader(context.Background(), tmpFile, pio.ReadOption{})
+	// Garble the dictionary page header; the reader holds a small file whole once open, so this happens first.
+	data, err := os.ReadFile(fixture)
 	require.NoError(t, err)
-	defer func() { _ = pr.PFile.Close() }()
+	copy(data[columnMeta.GetDictionaryPageOffset():], bytes.Repeat([]byte{0xff}, 8))
+	tmpFile := filepath.Join(t.TempDir(), "dict-error.parquet")
+	require.NoError(t, os.WriteFile(tmpFile, data, 0o600))
 
-	col := pr.Footer.RowGroups[0].Columns[0]
-	pathKey := strings.Join(col.MetaData.PathInSchema, common.ParGoPathDelimiter)
-
+	pr, err = pio.NewParquetFileReader(context.Background(), tmpFile, pio.ReadOption{})
+	require.NoError(t, err)
+	defer pio.CloseParquetFileReader(pr)
 	schemaRoot, err := pschema.NewSchemaTree(context.Background(), pr, pschema.SchemaOption{SkipPageEncoding: true})
 	require.NoError(t, err)
-	schemaNode := schemaRoot.GetPathMap()[pathKey]
+	schemaNode := schemaRoot.GetPathMap()[strings.Join(columnMeta.PathInSchema, parquet.PathDelimiter)]
 
-	// Get the dictionary page info before corrupting the file
-	pages, err := Cmd{}.readPages(context.Background(), pr, 0, 0, schemaNode)
-	require.NoError(t, err)
-	require.NotEmpty(t, pages)
-	require.Equal(t, parquet.PageType_DICTIONARY_PAGE, pages[0].Type)
-
-	// Truncate file so ReadDictionaryPageValues fails
-	require.NoError(t, os.Truncate(tmpFile, 4))
-
-	cmd := Cmd{}
-	_, err = cmd.readDictionaryPageValues(context.Background(), pr, col, schemaNode, pages[0])
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "failed to read dictionary page values")
+	_, err = Cmd{}.readDictionaryPageValues(context.Background(), pr, 0, 0, schemaNode)
+	require.ErrorContains(t, err, "failed to read dictionary page values")
 }

@@ -12,14 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hangxie/parquet-go/v3/schema"
+	"github.com/parquet-tools/parquet"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hangxie/parquet-tools/cmd/internal/testutils"
 )
 
 func TestEncoderValueMode(t *testing.T) {
-	handler, err := schema.NewSchemaHandlerFromJSON(`{"Tag":"name=root","Fields":[{"Tag":"name=Amount, type=INT64, convertedtype=DECIMAL, precision=18, scale=2"},{"Tag":"name=Unknown, type=INT32, repetitiontype=OPTIONAL, logicaltype=UNKNOWN"}]}`)
+	handler, err := parquet.NewSchemaHandlerFromJSON(`{"Tag":"name=root","Fields":[{"Tag":"name=Amount, type=INT64, convertedtype=DECIMAL, precision=18, scale=2"},{"Tag":"name=Unknown, type=INT32, repetitiontype=OPTIONAL, logicaltype=UNKNOWN"}]}`)
 	require.NoError(t, err)
 	for _, tc := range []struct{ mode, geo, want string }{
 		{"", "geojson", `{"Amount":1.23,"Unknown":null}`},
@@ -50,6 +50,21 @@ func TestEncoderValueMode(t *testing.T) {
 				t.Fatal(ctx.Err())
 			}
 			require.NoError(t, <-done)
+		})
+	}
+}
+
+func TestEncoderConversionError(t *testing.T) {
+	handler, err := parquet.NewSchemaHandlerFromJSON(`{"Tag":"name=root","Fields":[{"Tag":"name=Id, type=FIXED_LEN_BYTE_ARRAY, length=16, logicaltype=UUID"}]}`)
+	require.NoError(t, err)
+	for _, mode := range []string{"interpreted", "raw"} {
+		t.Run(mode, func(t *testing.T) {
+			input := make(chan any, 1)
+			input <- struct{ Id string }{Id: "short"}
+			close(input)
+			cmd := Cmd{Format: "json", ValueMode: mode}
+			err := cmd.encoder(context.Background(), input, make(chan encodedRow, 1), newOutputBudget(maxOutputBytes), handler, nil, nil)
+			require.ErrorContains(t, err, "must be 16")
 		})
 	}
 }
@@ -154,7 +169,7 @@ func BenchmarkRowFormatterLargeValue(b *testing.B) {
 }
 
 func TestEncoderCancelledWhileWaitingForPrinter(t *testing.T) {
-	handler, err := schema.NewSchemaHandlerFromJSON(`{"Tag":"name=root","Fields":[{"Tag":"name=Value, type=INT64"}]}`)
+	handler, err := parquet.NewSchemaHandlerFromJSON(`{"Tag":"name=root","Fields":[{"Tag":"name=Value, type=INT64"}]}`)
 	require.NoError(t, err)
 	input := make(chan any, formatterPoolSize+1)
 	for i := range formatterPoolSize + 1 {
@@ -187,7 +202,7 @@ func TestEncoderCancelledWhileWaitingForPrinter(t *testing.T) {
 }
 
 func TestEncoderReusesReleasedBuffers(t *testing.T) {
-	handler, err := schema.NewSchemaHandlerFromJSON(`{"Tag":"name=root","Fields":[{"Tag":"name=Value, type=INT64"}]}`)
+	handler, err := parquet.NewSchemaHandlerFromJSON(`{"Tag":"name=root","Fields":[{"Tag":"name=Value, type=INT64"}]}`)
 	require.NoError(t, err)
 	const rows = formatterPoolSize * 3
 	input := make(chan any, rows)
@@ -218,7 +233,7 @@ func TestEncoderReusesReleasedBuffers(t *testing.T) {
 }
 
 func TestEncoderWaitsForOutputBudget(t *testing.T) {
-	handler, err := schema.NewSchemaHandlerFromJSON(`{"Tag":"name=root","Fields":[{"Tag":"name=Value, type=INT64"}]}`)
+	handler, err := parquet.NewSchemaHandlerFromJSON(`{"Tag":"name=root","Fields":[{"Tag":"name=Value, type=INT64"}]}`)
 	require.NoError(t, err)
 	input := make(chan any, 2)
 	input <- struct{ Value int64 }{1}
@@ -251,7 +266,7 @@ func TestEncoderWaitsForOutputBudget(t *testing.T) {
 }
 
 func TestEncoderSendsRowLargerThanBudget(t *testing.T) {
-	handler, err := schema.NewSchemaHandlerFromJSON(`{"Tag":"name=root","Fields":[{"Tag":"name=Value, type=INT64"}]}`)
+	handler, err := parquet.NewSchemaHandlerFromJSON(`{"Tag":"name=root","Fields":[{"Tag":"name=Value, type=INT64"}]}`)
 	require.NoError(t, err)
 	input := make(chan any, 1)
 	input <- struct{ Value int64 }{1}
@@ -293,7 +308,7 @@ func TestRowFormatterRecycle(t *testing.T) {
 }
 
 func TestEncoderChargesBufferCapacity(t *testing.T) {
-	handler, err := schema.NewSchemaHandlerFromJSON(`{"Tag":"name=root","Fields":[{"Tag":"name=Value, type=INT64"}]}`)
+	handler, err := parquet.NewSchemaHandlerFromJSON(`{"Tag":"name=root","Fields":[{"Tag":"name=Value, type=INT64"}]}`)
 	require.NoError(t, err)
 	input := make(chan any, 2)
 	input <- struct{ Value int64 }{1}
