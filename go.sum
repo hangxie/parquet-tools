@@ -90,8 +90,6 @@ github.com/aws/aws-sdk-go-v2/service/sts v1.56.1 h1:qPglvwzK4FOvCm8sZGNJboohdZEb
 github.com/aws/aws-sdk-go-v2/service/sts v1.56.1/go.mod h1:4ahSZmLh0i3JnZlNIe8n6JyJTul+3aHLvXvi8MHspVQ=
 github.com/aws/smithy-go v1.30.0 h1:D9Simm8hcDgzOd7Ai/IQxv3AUCEgFq6Ntfch56WNbOk=
 github.com/aws/smithy-go v1.30.0/go.mod h1:YE2RhdIuDbA5E5bTdciG9KrW3+TiEONeUWCqxX9i1Fc=
-github.com/bobg/gcsobj v0.3.0 h1:Q1OgAotuf8bhQ3SozdR1jR9txs1gZDzgINC9YYV4gLI=
-github.com/bobg/gcsobj v0.3.0/go.mod h1:eKHyWCFGJLqrMT3ADlkpVLRF0Mj9z097/GU1RAx698g=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
 github.com/cespare/xxhash/v2 v2.3.0/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XLFGgcrjCOs=
 github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2 h1:aBangftG7EVZoUb69Os8IaYg++6uMOdKK83QtkkvJik=
@@ -145,8 +143,6 @@ github.com/gorilla/securecookie v1.1.1 h1:miw7JPhV+b/lAHSXz4qd/nN9jRiAFV5FwjeKyC
 github.com/gorilla/securecookie v1.1.1/go.mod h1:ra0sb63/xPlUeL+yeDciTfxMRAA+MP+HVt/4epWDjd4=
 github.com/gorilla/sessions v1.2.1 h1:DHd3rPN5lE3Ts3D8rKkQ8x/0kqfeNmBAaiSi+o7FsgI=
 github.com/gorilla/sessions v1.2.1/go.mod h1:dk2InVEVJ0sfLlnXv9EAgkf6ecYs/i80K/zI+bUmuGM=
-github.com/hangxie/parquet-go/v3 v3.16.1 h1:LYhxTFZHHoQY/hARX/+byvgQg4I1IlUw7AhqjRF4GmI=
-github.com/hangxie/parquet-go/v3 v3.16.1/go.mod h1:jGoyFD2/ADs9SrYCx/c54emj9nQ2EoOJJHmuHIv2gwE=
 github.com/hashicorp/errwrap v1.0.0/go.mod h1:YH+1FKiLXxHSkmPseP+kNlulaMuP3n2brvKWEqk/Jc4=
 github.com/hashicorp/errwrap v1.1.0 h1:OxrOeh75EUXMY8TBjag2fzXGZ40LB6IKw45YeGUDY2I=
 github.com/hashicorp/errwrap v1.1.0/go.mod h1:YH+1FKiLXxHSkmPseP+kNlulaMuP3n2brvKWEqk/Jc4=
@@ -176,6 +172,18 @@ github.com/klauspost/cpuid/v2 v2.4.0 h1:S6Hrbc7+ywsr0r+RLapfGBHfyefhCTwEh3A0tV91
 github.com/klauspost/cpuid/v2 v2.4.0/go.mod h1:19jmZ9mjzoF//ddRSUsv0zfBTJWh3QJh9FNxZTMrGxU=
 github.com/kylelemons/godebug v1.1.0 h1:RPNrshWIDI6G2gRW9EHilWtl7Z6Sb1BR0xunSBf0SNc=
 github.com/kylelemons/godebug v1.1.0/go.mod h1:9/0rRGxNHcop5bhtWyNeEfOS8JIWk580+fNqagV/RAw=
+github.com/parquet-tools/parquet v0.9.1-0.20261223035115-8427b01108d0 h1:8RIOLNBdgliu80dK1WEYjfv6XNbAZBO3mrLD15IyGsE=
+github.com/parquet-tools/parquet v0.9.1-0.20261223035115-8427b01108d0/go.mod h1:HGuWQYknGTLo3/qwwDnFXMI8J0PAnRPgngU6qrcQhyI=
+github.com/parquet-tools/parquet/source/azblob v0.9.1-0.20261223035115-8427b01108d0 h1:rR3+DO8iDOOwH5KEieWgTCxwHCut9CndD3SqcSEhdHs=
+github.com/parquet-tools/parquet/source/azblob v0.9.1-0.20261223035115-8427b01108d0/go.mod h1:Yu/Zn3wjBB4DcsqpRhF9S0k8H5mXL/t7zZ4IhApjEk8=
+github.com/parquet-tools/parquet/source/gcs v0.9.1-0.20261223035115-8427b01108d0 h1:us0K8r+xvpQWiqEFepQutYuu6vreyHyDxO+9U2ELXfc=
+github.com/parquet-tools/parquet/source/gcs v0.9.1-0.20261223035115-8427b01108d0/go.mod h1:Qhg8W44wLOi/mTpBg1sF/kl88Vtcr/MPp6F/QnDIR2w=
+github.com/parquet-tools/parquet/source/hdfs v0.9.1-0.20261223035115-8427b01108d0 h1:F+b2u8Jhr2G6bukwvwt+jyoVbqatbRCOfEPzV7YhsDs=
+github.com/parquet-tools/parquet/source/hdfs v0.9.1-0.20261223035115-8427b01108d0/go.mod h1:hvVmS8b2OonIyN80ww0xzs0SrdlhOErCCb/L7Xzg4S0=
+github.com/parquet-tools/parquet/source/http v0.9.1-0.20261223035115-8427b01108d0 h1:LKf2PC8oceohQqANMR8QR7s+rMmNiH6DxRdyfkUCFRk=
+github.com/parquet-tools/parquet/source/http v0.9.1-0.20261223035115-8427b01108d0/go.mod h1:gtC9masVLALy/EdEGyZTCnPpGsl61vM9luRINTchUtM=
+github.com/parquet-tools/parquet/source/s3 v0.9.1-0.20261223035115-8427b01108d0 h1:4TvLjf+wuu9R/xr9lP7lNcR/AL4l5odDicLLFFgzFhg=
+github.com/parquet-tools/parquet/source/s3 v0.9.1-0.20261223035115-8427b01108d0/go.mod h1:UpVfh7piMC7C5iZkqt9g5gfpBsTYv12FJzYdCNGRgKQ=
 github.com/pierrec/lz4/v4 v4.1.34 h1:5cPY8+z/ffHDpF6Pvv5FffjtZOJJQEiG75267Ol3QtU=
 github.com/pierrec/lz4/v4 v4.1.34/go.mod h1:R7aiqKav9M7+k1JW19D7y7rcavDvw9Te/YTdFJyNXBs=
 github.com/pkg/browser v0.0.0-20240102092130-5ac0b6a4141c h1:+mdjkGKdHQG3305AYmdv1U2eRNDiU2ErMBj1gwrq8eQ=

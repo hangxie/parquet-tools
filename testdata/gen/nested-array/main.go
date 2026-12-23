@@ -6,9 +6,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 // Repeated group and leaf both named array: without a LIST annotation this is a
@@ -30,12 +29,12 @@ var rows = []Row{
 func main() {
 	fixtures := []struct {
 		name     string
-		annotate func(*parquet.SchemaElement)
+		annotate func(*format.SchemaElement)
 	}{
-		{"nested-array.parquet", func(*parquet.SchemaElement) {}},
+		{"nested-array.parquet", func(*format.SchemaElement) {}},
 		// Logical type only, no converted type, as some newer writers emit.
-		{"nested-array-logical-list.parquet", func(e *parquet.SchemaElement) {
-			e.LogicalType = &parquet.LogicalType{LIST: parquet.NewListType()}
+		{"nested-array-logical-list.parquet", func(e *format.SchemaElement) {
+			e.LogicalType = &format.LogicalType{LIST: format.NewListType()}
 		}},
 	}
 	for _, f := range fixtures {
@@ -46,26 +45,26 @@ func main() {
 	}
 }
 
-func write(name string, annotate func(*parquet.SchemaElement)) (err error) {
-	fw, err := local.NewLocalFileWriter(name)
+func write(name string, annotate func(*format.SchemaElement)) (err error) {
+	fw, err := os.Create(name)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, fw.Close()) }()
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Row),
-		writer.WithCompressionCodec(parquet.CompressionCodec_UNCOMPRESSED),
+	pw, err := parquet.NewWriter[Row](context.Background(), fw,
+		parquet.WithCompressionCodec(format.CompressionCodec_UNCOMPRESSED),
 	)
 	if err != nil {
 		return err
 	}
 	for _, row := range rows {
-		if err := pw.WriteWithContext(context.Background(), row); err != nil {
+		if err := pw.Write(context.Background(), row); err != nil {
 			return err
 		}
 	}
 	// Two-level levels match the unannotated nesting, so only the footer differs.
-	group := *pw.Footer.Schema[1]
+	group := *pw.Footer().Schema[1]
 	annotate(&group)
-	pw.Footer.Schema[1] = &group
-	return pw.WriteStopWithContext(context.Background())
+	pw.Footer().Schema[1] = &group
+	return pw.CloseContext(context.Background())
 }

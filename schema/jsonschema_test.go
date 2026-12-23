@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet/format"
 	"github.com/stretchr/testify/require"
 
 	pio "github.com/hangxie/parquet-tools/io"
@@ -34,11 +34,11 @@ func TestJSONSchemaNode(t *testing.T) {
 }
 
 func TestNormalizeMapForRenderingRejectsInvalidLayer(t *testing.T) {
-	mapType := parquet.ConvertedType_MAP
-	listType := parquet.ConvertedType_LIST
-	node := jsonSchemaNode{SchemaNode{SchemaElement: parquet.SchemaElement{ConvertedType: &mapType}, Children: []*SchemaNode{
+	mapType := format.ConvertedType_MAP
+	listType := format.ConvertedType_LIST
+	node := jsonSchemaNode{SchemaNode{SchemaElement: format.SchemaElement{ConvertedType: &mapType}, Children: []*SchemaNode{
 		{
-			SchemaElement: parquet.SchemaElement{ConvertedType: &listType},
+			SchemaElement: format.SchemaElement{ConvertedType: &listType},
 			Children:      []*SchemaNode{{}, {}},
 		},
 	}}}
@@ -47,4 +47,18 @@ func TestNormalizeMapForRenderingRejectsInvalidLayer(t *testing.T) {
 	node.normalizeMapForRendering()
 
 	require.Same(t, originalChild, node.Children[0])
+}
+
+func TestJSONSchemaLegacyNestedListIsValidForWriter(t *testing.T) {
+	pr, err := pio.NewParquetFileReader(context.Background(), "../testdata/old-style-list.parquet", pio.ReadOption{})
+	require.NoError(t, err)
+	defer pio.CloseParquetFileReader(pr)
+
+	root, err := NewSchemaTree(context.Background(), pr, SchemaOption{})
+	require.NoError(t, err)
+
+	schemaJSON := root.JSONSchema()
+	require.Contains(t, schemaJSON, `"Tag":"name=a, inname=A, type=LIST"`)
+	require.Contains(t, schemaJSON, `"Tag":"name=array, inname=Element, type=LIST"`)
+	require.Contains(t, schemaJSON, `"Tag":"name=array, inname=Element, type=INT32, encoding=PLAIN, compression=UNCOMPRESSED"`)
 }

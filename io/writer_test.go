@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/hangxie/parquet-go/v3/parquet"
-	parquetschema "github.com/hangxie/parquet-go/v3/schema"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 	"github.com/stretchr/testify/require"
 )
 
@@ -20,10 +20,10 @@ func testWriterKeyBase64(size int) *string {
 	return &s
 }
 
-func testWriterNestedSchemaHandler(t *testing.T) *parquetschema.SchemaHandler {
+func testWriterNestedSchemaHandler(t *testing.T) *parquet.SchemaHandler {
 	t.Helper()
 
-	schemaHandler, err := parquetschema.NewSchemaHandlerFromJSON(`{
+	schemaHandler, err := parquet.NewSchemaHandlerFromJSON(`{
 		"Tag": "name=root",
 		"Fields": [
 			{
@@ -492,9 +492,9 @@ func TestBinaryMinMaxTruncateLength(t *testing.T) {
 			pw, err := NewJSONWriter(ctx, path, WriteOption{BinaryMinMaxTruncateLength: tc.length}, schema)
 			require.NoError(t, err)
 			for _, value := range []string{"alphabet", "zulu"} {
-				require.NoError(t, pw.WriteWithContext(ctx, fmt.Sprintf(`{"value":%q}`, value)))
+				require.NoError(t, pw.Write(ctx, fmt.Sprintf(`{"value":%q}`, value)))
 			}
-			require.NoError(t, pw.WriteStopWithContext(ctx))
+			require.NoError(t, pw.CloseContext(ctx))
 			require.NoError(t, pw.PFile.Close())
 
 			pr, err := NewParquetFileReader(ctx, path, ReadOption{})
@@ -506,7 +506,7 @@ func TestBinaryMinMaxTruncateLength(t *testing.T) {
 			require.Equal(t, tc.wantExact, statistics.GetIsMinValueExact())
 			require.Equal(t, tc.wantExact, statistics.GetIsMaxValueExact())
 
-			columnIndex, err := pr.ReadColumnIndexWithContext(ctx, 0, 0)
+			columnIndex, err := pr.ReadColumnIndex(ctx, 0, 0)
 			require.NoError(t, err)
 			require.Equal(t, tc.wantMin, string(columnIndex.MinValues[0]))
 			require.Equal(t, tc.wantMax, string(columnIndex.MaxValues[len(columnIndex.MaxValues)-1]))
@@ -535,17 +535,17 @@ func TestMaxDictionarySizeFallsBackToPlainEncoding(t *testing.T) {
 	}, schema)
 	require.NoError(t, err)
 	for _, value := range []string{"alpha", "bravo", "charlie", "delta"} {
-		require.NoError(t, pw.WriteWithContext(ctx, fmt.Sprintf(`{"value":%q}`, value)))
+		require.NoError(t, pw.Write(ctx, fmt.Sprintf(`{"value":%q}`, value)))
 	}
-	require.NoError(t, pw.WriteStopWithContext(ctx))
+	require.NoError(t, pw.CloseContext(ctx))
 	require.NoError(t, pw.PFile.Close())
 
 	pr, err := NewParquetFileReader(ctx, path, ReadOption{})
 	require.NoError(t, err)
 	defer func() { require.NoError(t, pr.PFile.Close()) }()
 	encodings := pr.Footer.RowGroups[0].Columns[0].MetaData.Encodings
-	require.Contains(t, encodings, parquet.Encoding_RLE_DICTIONARY)
-	require.Contains(t, encodings, parquet.Encoding_PLAIN)
+	require.Contains(t, encodings, format.Encoding_RLE_DICTIONARY)
+	require.Contains(t, encodings, format.Encoding_PLAIN)
 }
 
 func TestMaxDictionarySizeRejectsNegativeValue(t *testing.T) {
@@ -568,9 +568,9 @@ func TestEnforceUTF8(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "enc.parquet")
 		pw, err := NewJSONWriter(ctx, path, WriteOption{EnforceUTF8: true}, schema)
 		require.NoError(t, err)
-		err = pw.WriteWithContext(ctx, invalid)
+		err = pw.Write(ctx, invalid)
 		if err == nil {
-			err = pw.WriteStopWithContext(ctx)
+			err = pw.CloseContext(ctx)
 		}
 		require.Error(t, err)
 	})
@@ -579,8 +579,8 @@ func TestEnforceUTF8(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "enc.parquet")
 		pw, err := NewJSONWriter(ctx, path, WriteOption{}, schema)
 		require.NoError(t, err)
-		require.NoError(t, pw.WriteWithContext(ctx, invalid))
-		require.NoError(t, pw.WriteStopWithContext(ctx))
+		require.NoError(t, pw.Write(ctx, invalid))
+		require.NoError(t, pw.CloseContext(ctx))
 		require.NoError(t, pw.PFile.Close())
 	})
 
@@ -588,8 +588,8 @@ func TestEnforceUTF8(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "enc.parquet")
 		pw, err := NewJSONWriter(ctx, path, WriteOption{EnforceUTF8: true}, schema)
 		require.NoError(t, err)
-		require.NoError(t, pw.WriteWithContext(ctx, valid))
-		require.NoError(t, pw.WriteStopWithContext(ctx))
+		require.NoError(t, pw.Write(ctx, valid))
+		require.NoError(t, pw.CloseContext(ctx))
 		require.NoError(t, pw.PFile.Close())
 	})
 }
@@ -613,9 +613,9 @@ func TestEnforceUTF8CSV(t *testing.T) {
 					pw, err := NewCSVWriter(ctx, path, WriteOption{EnforceUTF8: tc.enforce}, []string{"name=value, type=BYTE_ARRAY, " + annotation})
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, pw.PFile.Close()) })
-					err = pw.WriteStringWithContext(ctx, []*string{&tc.value})
+					err = pw.WriteString(ctx, []*string{&tc.value})
 					if err == nil {
-						err = pw.WriteStopWithContext(ctx)
+						err = pw.CloseContext(ctx)
 					}
 					if tc.wantErr != "" {
 						require.ErrorContains(t, err, tc.wantErr)
@@ -645,15 +645,15 @@ func TestWriteCRC(t *testing.T) {
 			pw, err := NewJSONWriter(ctx, path, WriteOption{WriteCRC: tc.writeCRC, CompressionCodec: "UNCOMPRESSED"}, schema)
 			require.NoError(t, err)
 			for i := int64(0); i < 4; i++ {
-				require.NoError(t, pw.WriteWithContext(ctx, fmt.Sprintf(`{"value":%d}`, i)))
+				require.NoError(t, pw.Write(ctx, fmt.Sprintf(`{"value":%d}`, i)))
 			}
-			require.NoError(t, pw.WriteStopWithContext(ctx))
+			require.NoError(t, pw.CloseContext(ctx))
 			require.NoError(t, pw.PFile.Close())
 
 			pr, err := NewParquetFileReader(ctx, path, ReadOption{})
 			require.NoError(t, err)
 			defer func() { require.NoError(t, pr.PFile.Close()) }()
-			headers, err := pr.GetAllPageHeadersWithContext(ctx, 0, 0)
+			headers, err := pr.GetAllPageHeaders(ctx, 0, 0)
 			require.NoError(t, err)
 			require.NotEmpty(t, headers)
 			for _, h := range headers {

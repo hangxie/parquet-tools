@@ -5,8 +5,8 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	parquetschema "github.com/hangxie/parquet-go/v3/schema"
+	"github.com/parquet-tools/parquet"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -19,7 +19,7 @@ func TestValidateWriterColumnKeySchemaPaths(t *testing.T) {
 	testCases := []struct {
 		name   string
 		option WriteOption
-		schema *parquetschema.SchemaHandler
+		schema *parquet.SchemaHandler
 		errMsg string
 	}{
 		{
@@ -195,7 +195,7 @@ func TestWriterSchemaPathToLeaf(t *testing.T) {
 	strippedEx := stripWriterSchemaRoot(nestedExPath)
 
 	// Only the stripped-external (file-schema) form is registered. Map keys
-	// are normalized to the ParGoPathDelimiter form, matching how callers look
+	// are normalized to the PathDelimiter form, matching how callers look
 	// up entries via NormalizeFieldPath(userInput, delimiter).
 	require.Equal(t, nestedLeaf, pathToLeaf[strippedEx])
 	// The unstripped forms must NOT be registered, so that users cannot
@@ -214,9 +214,9 @@ func TestWriterSchemaPathToLeaf(t *testing.T) {
 // stripWriterSchemaRoot result is empty.
 func TestWriterSchemaPathToLeafDefensive(t *testing.T) {
 	root := "synthetic"
-	missingMapping := root + common.ParGoPathDelimiter + "Field"
+	missingMapping := root + parquet.PathDelimiter + "Field"
 	rootOnly := "RootOnly"
-	schemaHandler := &parquetschema.SchemaHandler{
+	schemaHandler := &parquet.SchemaHandler{
 		ValueColumns:   []string{missingMapping, rootOnly},
 		InPathToExPath: map[string]string{
 			// Intentionally omit missingMapping to exercise the !ok branch.
@@ -248,7 +248,7 @@ func TestWriterEncryptAllColumnsOpts(t *testing.T) {
 	testCases := []struct {
 		name        string
 		option      WriteOption
-		schema      *parquetschema.SchemaHandler
+		schema      *parquet.SchemaHandler
 		expectedLen int
 	}{
 		{

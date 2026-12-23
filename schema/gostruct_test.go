@@ -3,13 +3,13 @@ package schema
 import (
 	"context"
 	"fmt"
-	"go/format"
+	goformat "go/format"
 	"go/token"
 	"go/types"
 	"os"
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet/format"
 	"github.com/stretchr/testify/require"
 
 	pio "github.com/hangxie/parquet-tools/io"
@@ -31,7 +31,7 @@ func TestGoStructNode(t *testing.T) {
 
 		typeStr, err := goStructNode{SchemaNode: *schemaRoot}.String()
 		require.NoError(t, err)
-		formatted, err := format.Source([]byte(typeStr))
+		formatted, err := goformat.Source([]byte(typeStr))
 		require.NoError(t, err)
 		typeStr = string(formatted)
 
@@ -54,7 +54,7 @@ func TestGoStructNode(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, schemaRoot)
 
-		mapType := parquet.ConvertedType_MAP
+		mapType := format.ConvertedType_MAP
 		// 2nd field is "Scores", whose 1st field is "Key_value", whose 1st field is map's key
 		schemaRoot.Children[1].Children[0].Children[0].ConvertedType = &mapType
 		_, err = goStructNode{SchemaNode: *schemaRoot}.String()
@@ -113,7 +113,7 @@ func TestGoStructNode(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, schemaRoot)
 
-		invalidType := parquet.Type(999)
+		invalidType := format.Type(999)
 		// 45th field is "List", whose 1st field is "List", whose 1st field is "Element"
 		schemaRoot.Children[45].Children[0].Children[0].Type = &invalidType
 		_, err = goStructNode{SchemaNode: *schemaRoot}.String()
@@ -134,7 +134,7 @@ func TestGoStructNode(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, schemaRoot)
 
-		invalidType := parquet.Type(999)
+		invalidType := format.Type(999)
 		// 45th field is "Map", whose 1st field is "Key_value", whose 1st field is map's key
 		schemaRoot.Children[45].Children[0].Children[0].Type = &invalidType
 		_, err = goStructNode{SchemaNode: *schemaRoot}.String()
@@ -157,7 +157,7 @@ func TestGoStructNode(t *testing.T) {
 
 		// 45th field is "Map", whose 1st field is "Key_value", whose 3rd field is map's value
 		schemaRoot.Children[45].Children[0].Children[1].Type = nil
-		schemaRoot.Children[45].Children[0].Children[1].ConvertedType = new(parquet.ConvertedType_BSON)
+		schemaRoot.Children[45].Children[0].Children[1].ConvertedType = new(format.ConvertedType_BSON)
 		_, err = goStructNode{SchemaNode: *schemaRoot}.String()
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "type not set")
@@ -199,13 +199,13 @@ func TestGoStructNode(t *testing.T) {
 			},
 			"logical-type-element-not-repeated": func(list *SchemaNode) {
 				element := list.Children[0].Children[0].Children[0].Children[0]
-				element.RepetitionType = parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_OPTIONAL)
+				element.RepetitionType = format.FieldRepetitionTypePtr(format.FieldRepetitionType_OPTIONAL)
 				list.Children[0] = element
 			},
 			"struct-element-not-repeated": func(list *SchemaNode) {
 				element := list.Children[0]
 				element.Children = append(element.Children, element.Children[0])
-				element.RepetitionType = parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_REQUIRED)
+				element.RepetitionType = format.FieldRepetitionTypePtr(format.FieldRepetitionType_REQUIRED)
 			},
 			"interim-layer-not-repeated": func(list *SchemaNode) {
 				list.Children[0].RepetitionType = nil
@@ -213,8 +213,8 @@ func TestGoStructNode(t *testing.T) {
 			"scalar-element-not-repeated": func(list *SchemaNode) {
 				list.Children[0].Children = nil
 				list.Children[0].LogicalType = nil
-				list.Children[0].Type = parquet.TypePtr(parquet.Type_INT32)
-				list.Children[0].RepetitionType = parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_OPTIONAL)
+				list.Children[0].Type = format.TypePtr(format.Type_INT32)
+				list.Children[0].RepetitionType = format.FieldRepetitionTypePtr(format.FieldRepetitionType_OPTIONAL)
 			},
 		}
 
@@ -257,10 +257,10 @@ func TestGoStructNode(t *testing.T) {
 		// without any logical type, ie "lol -> element" instead of
 		// "lol -> list -> element"
 		element := schemaRoot.Children[0].Children[0].Children[0]
-		element.Type = parquet.TypePtr(parquet.Type_INT32)
+		element.Type = format.TypePtr(format.Type_INT32)
 		element.ConvertedType = nil
 		element.LogicalType = nil
-		element.RepetitionType = parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_REPEATED)
+		element.RepetitionType = format.FieldRepetitionTypePtr(format.FieldRepetitionType_REPEATED)
 		element.Children = nil
 		schemaRoot.Children[0].Children[0] = element
 
@@ -268,7 +268,7 @@ func TestGoStructNode(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "Lol []int32 `parquet:\"name=lol, type=LIST, valuetype=INT32, convertedtype=LIST\"`", fieldStr)
 
-		element.Type = parquet.TypePtr(parquet.Type(999))
+		element.Type = format.TypePtr(format.Type(999))
 		_, err = goStructNode{SchemaNode: *schemaRoot}.String()
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "unknown type: 999")
@@ -292,12 +292,12 @@ func TestGoStructNode(t *testing.T) {
 		// whose element is repeated
 		for _, list := range root.Children {
 			element := list.Children[0].Children[0]
-			element.RepetitionType = parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_REPEATED)
+			element.RepetitionType = format.FieldRepetitionTypePtr(format.FieldRepetitionType_REPEATED)
 			list.Children[0] = element
 		}
 		typeStr, err := goStructNode{SchemaNode: *root}.String()
 		require.NoError(t, err)
-		formatted, err := format.Source([]byte(typeStr))
+		formatted, err := goformat.Source([]byte(typeStr))
 		require.NoError(t, err)
 		typeStr = string(formatted)
 
@@ -344,17 +344,17 @@ func TestGoStructMapKeyShapes(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name, column  string
-		repetition    parquet.FieldRepetitionType
+		repetition    format.FieldRepetitionType
 		list, variant bool
 		want, wantErr string
 	}{
-		{name: "optional scalar key", column: "string_key", repetition: parquet.FieldRepetitionType_OPTIONAL, want: "map[string]int32"},
-		{name: "required member", column: "struct_key", repetition: parquet.FieldRepetitionType_REQUIRED, want: "X int32"},
-		{name: "required variant", column: "struct_key", repetition: parquet.FieldRepetitionType_REQUIRED, variant: true, wantErr: "VARIANT MAP key field [Parquet_go_root.Struct_key.Key_value.Key.X] can hold a non-comparable Go value"},
-		{name: "optional variant", column: "struct_key", repetition: parquet.FieldRepetitionType_OPTIONAL, variant: true, wantErr: "VARIANT MAP key field [Parquet_go_root.Struct_key.Key_value.Key.X] can hold a non-comparable Go value"},
-		{name: "optional member", column: "struct_key", repetition: parquet.FieldRepetitionType_OPTIONAL, wantErr: "OPTIONAL MAP key field [Parquet_go_root.Struct_key.Key_value.Key.X] would compare by pointer address in Go"},
-		{name: "optional list", column: "struct_key", repetition: parquet.FieldRepetitionType_OPTIONAL, list: true, wantErr: "OPTIONAL MAP key field [Parquet_go_root.Struct_key.Key_value.Key.X] would compare by pointer address in Go"},
-		{name: "repeated member", column: "struct_key", repetition: parquet.FieldRepetitionType_REPEATED, wantErr: "MAP key field [Parquet_go_root.Struct_key.Key_value.Key.X] is not comparable in Go"},
+		{name: "optional scalar key", column: "string_key", repetition: format.FieldRepetitionType_OPTIONAL, want: "map[string]int32"},
+		{name: "required member", column: "struct_key", repetition: format.FieldRepetitionType_REQUIRED, want: "X int32"},
+		{name: "required variant", column: "struct_key", repetition: format.FieldRepetitionType_REQUIRED, variant: true, wantErr: "VARIANT MAP key field [Parquet_go_root.Struct_key.Key_value.Key.X] can hold a non-comparable Go value"},
+		{name: "optional variant", column: "struct_key", repetition: format.FieldRepetitionType_OPTIONAL, variant: true, wantErr: "VARIANT MAP key field [Parquet_go_root.Struct_key.Key_value.Key.X] can hold a non-comparable Go value"},
+		{name: "optional member", column: "struct_key", repetition: format.FieldRepetitionType_OPTIONAL, wantErr: "OPTIONAL MAP key field [Parquet_go_root.Struct_key.Key_value.Key.X] would compare by pointer address in Go"},
+		{name: "optional list", column: "struct_key", repetition: format.FieldRepetitionType_OPTIONAL, list: true, wantErr: "OPTIONAL MAP key field [Parquet_go_root.Struct_key.Key_value.Key.X] would compare by pointer address in Go"},
+		{name: "repeated member", column: "struct_key", repetition: format.FieldRepetitionType_REPEATED, wantErr: "MAP key field [Parquet_go_root.Struct_key.Key_value.Key.X] is not comparable in Go"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			column := field(root, tc.column).cloneForRendering()
@@ -364,14 +364,14 @@ func TestGoStructMapKeyShapes(t *testing.T) {
 			}
 			if tc.variant {
 				target.Type = nil
-				target.LogicalType = &parquet.LogicalType{VARIANT: parquet.NewVariantType()}
+				target.LogicalType = &format.LogicalType{VARIANT: format.NewVariantType()}
 			}
 			if tc.list {
 				element := target.cloneForRendering()
-				element.RepetitionType = new(parquet.FieldRepetitionType_REPEATED)
+				element.RepetitionType = new(format.FieldRepetitionType_REPEATED)
 				target.Children = []*SchemaNode{element}
 				target.Type = nil
-				target.ConvertedType = new(parquet.ConvertedType_LIST)
+				target.ConvertedType = new(format.ConvertedType_LIST)
 			}
 			target.RepetitionType = &tc.repetition
 			got, err := goStructNode{SchemaNode: *column}.String()

@@ -4,14 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
 
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/types"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/v2/bson"
 
@@ -354,7 +354,7 @@ func TestCmdEncryption(t *testing.T) {
 
 			reader, err := pio.NewParquetFileReader(context.Background(), uri, tc.readOption)
 			require.NoError(t, err)
-			require.Equal(t, int64(3), reader.GetNumRows())
+			require.Equal(t, int64(3), reader.NumRows())
 			_ = reader.PFile.Close()
 		})
 	}
@@ -1056,12 +1056,12 @@ func TestCmdRejectsNaNMapKey(t *testing.T) {
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
 			source := filepath.Join(t.TempDir(), "source.parquet")
-			fw, err := local.NewLocalFileWriter(source)
+			fw, err := os.Create(source)
 			require.NoError(t, err)
-			pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, tc.schema, writer.WithNP(1))
+			pw, err := parquet.NewWriter[any](context.Background(), fw, parquet.WithSchema(tc.schema), parquet.WithNP(1))
 			require.NoError(t, err)
-			require.NoError(t, pw.WriteWithContext(context.Background(), tc.row))
-			require.NoError(t, pw.WriteStopWithContext(context.Background()))
+			require.NoError(t, pw.Write(context.Background(), tc.row))
+			require.NoError(t, pw.CloseContext(context.Background()))
 			require.NoError(t, fw.Close())
 
 			cmd := Cmd{Float16ToFloat32: true, ReadPageSize: 10, Source: source, URI: filepath.Join(t.TempDir(), "retyped.parquet")}
@@ -1071,7 +1071,7 @@ func TestCmdRejectsNaNMapKey(t *testing.T) {
 }
 
 func TestConverterMatchesFullPath(t *testing.T) {
-	validInt96 := types.TimeToINT96(time.Unix(0, 0).UTC())
+	validInt96 := string(parquet.TimeToINT96(time.Unix(0, 0).UTC()))
 	type holder struct {
 		Ts string
 	}
@@ -1180,14 +1180,14 @@ func TestReaderContextCancellation(t *testing.T) {
 func writeRetypeSource(t *testing.T, schema any, rows ...any) string {
 	t.Helper()
 	source := filepath.Join(t.TempDir(), "source.parquet")
-	fw, err := local.NewLocalFileWriter(source)
+	fw, err := os.Create(source)
 	require.NoError(t, err)
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, schema, writer.WithNP(1))
+	pw, err := parquet.NewWriter[any](context.Background(), fw, parquet.WithSchema(schema), parquet.WithNP(1))
 	require.NoError(t, err)
 	for _, row := range rows {
-		require.NoError(t, pw.WriteWithContext(context.Background(), row))
+		require.NoError(t, pw.Write(context.Background(), row))
 	}
-	require.NoError(t, pw.WriteStopWithContext(context.Background()))
+	require.NoError(t, pw.CloseContext(context.Background()))
 	require.NoError(t, fw.Close())
 	return source
 }
@@ -1254,7 +1254,7 @@ func TestCmdBsonMapKeyCollision(t *testing.T) {
 
 func TestCmdRuleMatchesExactColumn(t *testing.T) {
 	type int96Holder struct {
-		Ts string `parquet:"name=ts, type=INT96"`
+		Ts []byte `parquet:"name=ts, type=INT96"`
 	}
 	type stringHolder struct {
 		Ts string `parquet:"name=ts, type=BYTE_ARRAY, convertedtype=UTF8"`
@@ -1262,11 +1262,11 @@ func TestCmdRuleMatchesExactColumn(t *testing.T) {
 	type row struct {
 		A      int96Holder       `parquet:"name=a"`
 		B      stringHolder      `parquet:"name=b"`
-		Docs   []string          `parquet:"name=docs, type=LIST, valuetype=BYTE_ARRAY, valueconvertedtype=BSON"`
+		Docs   [][]byte          `parquet:"name=docs, type=LIST, valuetype=BYTE_ARRAY, valueconvertedtype=BSON"`
 		Tags   []string          `parquet:"name=tags, type=LIST, valuetype=BYTE_ARRAY, valueconvertedtype=UTF8"`
-		Attrs  map[string]string `parquet:"name=attrs, type=MAP, keytype=BYTE_ARRAY, keyconvertedtype=UTF8, valuetype=BYTE_ARRAY, valueconvertedtype=BSON"`
+		Attrs  map[string][]byte `parquet:"name=attrs, type=MAP, keytype=BYTE_ARRAY, keyconvertedtype=UTF8, valuetype=BYTE_ARRAY, valueconvertedtype=BSON"`
 		Labels map[string]string `parquet:"name=labels, type=MAP, keytype=BYTE_ARRAY, keyconvertedtype=UTF8, valuetype=BYTE_ARRAY, valueconvertedtype=UTF8"`
-		Ids    []string          `parquet:"name=ids, type=FIXED_LEN_BYTE_ARRAY, length=16, logicaltype=UUID, repetitiontype=REPEATED"`
+		Ids    [][]byte          `parquet:"name=ids, type=FIXED_LEN_BYTE_ARRAY, length=16, logicaltype=UUID, repetitiontype=REPEATED"`
 		ByID   map[string]string `parquet:"name=by_id, type=MAP, keytype=FIXED_LEN_BYTE_ARRAY, keylength=16, keylogicaltype=UUID, valuetype=BYTE_ARRAY, valueconvertedtype=UTF8"`
 	}
 
@@ -1276,22 +1276,22 @@ func TestCmdRuleMatchesExactColumn(t *testing.T) {
 	require.NoError(t, err)
 
 	source := filepath.Join(t.TempDir(), "source.parquet")
-	fw, err := local.NewLocalFileWriter(source)
+	fw, err := os.Create(source)
 	require.NoError(t, err)
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(row), writer.WithNP(1))
+	pw, err := parquet.NewWriter[row](context.Background(), fw, parquet.WithNP(1))
 	require.NoError(t, err)
 	// a 12-byte string looks like INT96 and would be silently reinterpreted on a name collision
-	require.NoError(t, pw.WriteWithContext(context.Background(), row{
-		A:      int96Holder{Ts: types.TimeToINT96(ts)},
+	require.NoError(t, pw.Write(context.Background(), row{
+		A:      int96Holder{Ts: parquet.TimeToINT96(ts)},
 		B:      stringHolder{Ts: "123456789012"},
-		Docs:   []string{string(doc)},
+		Docs:   [][]byte{doc},
 		Tags:   []string{"not-bson"},
-		Attrs:  map[string]string{"x": string(doc)},
+		Attrs:  map[string][]byte{"x": doc},
 		Labels: map[string]string{"y": "not-bson"},
-		Ids:    []string{"0123456789abcdef"},
+		Ids:    [][]byte{[]byte("0123456789abcdef")},
 		ByID:   map[string]string{"0123456789abcdef": "v"},
 	}))
-	require.NoError(t, pw.WriteStopWithContext(context.Background()))
+	require.NoError(t, pw.CloseContext(context.Background()))
 	require.NoError(t, fw.Close())
 
 	unchanged := []string{`"b":{"ts":"123456789012"}`, `"labels":{"y":"not-bson"}`, `"tags":["not-bson"]`}
@@ -1351,7 +1351,7 @@ func TestConverterAppliesRulesInOrder(t *testing.T) {
 		err      string
 	}{
 		"converted-then-wrapped": {
-			input:    row{Repeated: []string{types.TimeToINT96(time.Unix(0, 0).UTC())}},
+			input:    row{Repeated: []string{string(parquet.TimeToINT96(time.Unix(0, 0).UTC()))}},
 			expected: listWrapper{List: []listElementWrapper{{Element: int64(0)}}},
 		},
 		"nil-slice":   {input: row{}},

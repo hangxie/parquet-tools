@@ -7,9 +7,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/types"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 
 	pschema "github.com/hangxie/parquet-tools/schema"
 )
@@ -27,14 +26,14 @@ func (c Cmd) printJSON(data any) error {
 func (c Cmd) convertValuesToJSON(values []any, schemaNode *pschema.SchemaNode) []any {
 	result := make([]any, len(values))
 	for i, val := range values {
-		result[i], _ = types.ConvertValue(val, &schemaNode.SchemaElement)
+		result[i], _ = parquet.ConvertValue(val, &schemaNode.SchemaElement)
 	}
 	return result
 }
 
 // resolvePathInSchema resolves internal path to external path using the schema map
 func (c Cmd) resolvePathInSchema(pathInSchema []string, inExNameMap map[string][]string) []string {
-	pathKey := strings.Join(pathInSchema, common.ParGoPathDelimiter)
+	pathKey := strings.Join(pathInSchema, parquet.PathDelimiter)
 	if exPath, found := inExNameMap[pathKey]; found {
 		return exPath
 	}
@@ -42,7 +41,7 @@ func (c Cmd) resolvePathInSchema(pathInSchema []string, inExNameMap map[string][
 }
 
 // addEncryptionInfo adds encryptionMode and keyMetadata to the output map when present
-func (c Cmd) addEncryptionInfo(output map[string]any, col *parquet.ColumnChunk) {
+func (c Cmd) addEncryptionInfo(output map[string]any, col *format.ColumnChunk) {
 	cm := col.GetCryptoMetadata()
 	if cm == nil {
 		return
@@ -72,7 +71,7 @@ func (c Cmd) addTypeInformation(output map[string]any, schemaNode *pschema.Schem
 }
 
 // buildStatistics creates a statistics map from parquet statistics
-func (c Cmd) buildStatistics(statistics *parquet.Statistics, schemaNode *pschema.SchemaNode) map[string]any {
+func (c Cmd) buildStatistics(statistics *format.Statistics, schemaNode *pschema.SchemaNode) map[string]any {
 	stats := map[string]any{}
 
 	if statistics.NullCount != nil {

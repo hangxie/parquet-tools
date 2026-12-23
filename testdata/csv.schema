@@ -1,4 +1,4 @@
-name=Bool, type=BOOLEAN, encoding=BIT_PACKED
+name=Bool, type=BOOLEAN, encoding=RLE
 name=ByteArray, type=BYTE_ARRAY, encoding=RLE_DICTIONARY
 name=Date, type=INT32, convertedtype=DATE, encoding=RLE_DICTIONARY
 name=Date2, type=INT32, logicaltype=DATE, encoding=RLE_DICTIONARY

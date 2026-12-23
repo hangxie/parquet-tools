@@ -9,9 +9,8 @@ import (
 	"strings"
 
 	"github.com/apache/thrift/lib/go/thrift"
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 // One ZSTD page decompresses to 64 MiB while its header declares 2 MiB. The
@@ -39,15 +38,15 @@ func main() {
 }
 
 func write() error {
-	fw, err := local.NewLocalFileWriter(path)
+	fw, err := os.Create(path)
 	if err != nil {
 		return err
 	}
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Record),
-		writer.WithNP(1),
-		writer.WithCompressionCodec(parquet.CompressionCodec_ZSTD),
-		writer.WithRowGroupSize(512<<20),
-		writer.WithPageSize(512<<20),
+	pw, err := parquet.NewWriter[Record](context.Background(), fw,
+		parquet.WithNP(1),
+		parquet.WithCompressionCodec(format.CompressionCodec_ZSTD),
+		parquet.WithRowGroupSize(512<<20),
+		parquet.WithPageSize(512<<20),
 	)
 	if err != nil {
 		_ = fw.Close()
@@ -56,11 +55,11 @@ func write() error {
 	// Each value takes 1 KiB with its 4-byte length prefix.
 	value := strings.Repeat("x", 1020)
 	for range numRecords {
-		if err := pw.WriteWithContext(context.Background(), Record{Value: value}); err != nil {
+		if err := pw.Write(context.Background(), Record{Value: value}); err != nil {
 			return err
 		}
 	}
-	if err := pw.WriteStopWithContext(context.Background()); err != nil {
+	if err := pw.CloseContext(context.Background()); err != nil {
 		return err
 	}
 	return fw.Close()
@@ -72,7 +71,7 @@ func understatePageSize() error {
 		return err
 	}
 	footerLen := int(binary.LittleEndian.Uint32(data[len(data)-8 : len(data)-4]))
-	footer := parquet.NewFileMetaData()
+	footer := format.NewFileMetaData()
 	footerBuf := thrift.NewTMemoryBufferLen(footerLen)
 	if _, err := footerBuf.Write(data[len(data)-8-footerLen : len(data)-8]); err != nil {
 		return err
@@ -90,7 +89,7 @@ func understatePageSize() error {
 		return err
 	}
 	remaining := headerBuf.Len()
-	header := parquet.NewPageHeader()
+	header := format.NewPageHeader()
 	if err := header.Read(context.Background(), thrift.NewTCompactProtocolConf(headerBuf, &thrift.TConfiguration{})); err != nil {
 		return err
 	}

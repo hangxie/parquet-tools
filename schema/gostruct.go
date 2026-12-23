@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 type goStructNode struct {
@@ -14,15 +14,15 @@ type goStructNode struct {
 	requireComparable bool
 }
 
-var goTypeStrMap = map[parquet.Type]string{
-	parquet.Type_BOOLEAN:              "bool",
-	parquet.Type_INT32:                "int32",
-	parquet.Type_INT64:                "int64",
-	parquet.Type_INT96:                "string",
-	parquet.Type_FLOAT:                "float32",
-	parquet.Type_DOUBLE:               "float64",
-	parquet.Type_BYTE_ARRAY:           "string",
-	parquet.Type_FIXED_LEN_BYTE_ARRAY: "string",
+var goTypeStrMap = map[format.Type]string{
+	format.Type_BOOLEAN:              "bool",
+	format.Type_INT32:                "int32",
+	format.Type_INT64:                "int64",
+	format.Type_INT96:                "string",
+	format.Type_FLOAT:                "float32",
+	format.Type_DOUBLE:               "float64",
+	format.Type_BYTE_ARRAY:           "string",
+	format.Type_FIXED_LEN_BYTE_ARRAY: "string",
 }
 
 func (n goStructNode) asScalar() (string, error) {
@@ -69,7 +69,7 @@ func (n goStructNode) asList() (string, error) {
 		// 2-level LIST => Element (of scalar type with logical type)
 		element := *n.Children[0]
 		element.Name = "Element"
-		element.RepetitionType = parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_REQUIRED)
+		element.RepetitionType = format.FieldRepetitionTypePtr(format.FieldRepetitionType_REQUIRED)
 		typeStr, err = goStructNode{
 			SchemaNode:     element,
 			ForceCamelCase: n.ForceCamelCase,
@@ -80,7 +80,7 @@ func (n goStructNode) asList() (string, error) {
 		element.Name = "Element"
 		element.Type = nil
 		element.ConvertedType = nil
-		element.RepetitionType = parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_REQUIRED)
+		element.RepetitionType = format.FieldRepetitionTypePtr(format.FieldRepetitionType_REQUIRED)
 		typeStr, err = goStructNode{
 			SchemaNode:     element,
 			ForceCamelCase: n.ForceCamelCase,
@@ -97,7 +97,7 @@ func (n goStructNode) asList() (string, error) {
 		// 2-level LIST => Element (of repeated scalar type)
 		element := *n.Children[0]
 		element.Name = "Element"
-		element.RepetitionType = parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_REQUIRED)
+		element.RepetitionType = format.FieldRepetitionTypePtr(format.FieldRepetitionType_REQUIRED)
 		typeStr, err = goStructNode{
 			SchemaNode:     element,
 			ForceCamelCase: n.ForceCamelCase,
@@ -115,8 +115,8 @@ func (n goStructNode) asList() (string, error) {
 func (n goStructNode) asMap() (string, error) {
 	keyChild := *n.Children[0].Children[0]
 	// Preserve scalar key output for files that mark a MAP key OPTIONAL.
-	if keyChild.Type != nil && keyChild.GetRepetitionType() == parquet.FieldRepetitionType_OPTIONAL {
-		keyChild.RepetitionType = new(parquet.FieldRepetitionType_REQUIRED)
+	if keyChild.Type != nil && keyChild.GetRepetitionType() == format.FieldRepetitionType_OPTIONAL {
+		keyChild.RepetitionType = new(format.FieldRepetitionType_REQUIRED)
 	}
 	valueChild := n.Children[0].Children[1]
 
@@ -146,12 +146,12 @@ func (n goStructNode) String() (string, error) {
 
 	typePrefix := ""
 	switch n.GetRepetitionType() {
-	case parquet.FieldRepetitionType_OPTIONAL:
+	case format.FieldRepetitionType_OPTIONAL:
 		if n.requireComparable {
 			return "", fmt.Errorf("OPTIONAL MAP key field [%s] would compare by pointer address in Go", strings.Join(n.InNamePath, "."))
 		}
 		typePrefix = "*"
-	case parquet.FieldRepetitionType_REPEATED:
+	case format.FieldRepetitionType_REPEATED:
 		typePrefix = "[]"
 	}
 

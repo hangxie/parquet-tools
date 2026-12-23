@@ -6,9 +6,8 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 type Student struct {
@@ -57,16 +56,15 @@ func main() {
 
 func genParquet(name, jsonSchema string) error {
 	var err error
-	fw, err := local.NewLocalFileWriter(name)
+	fw, err := os.Create(name)
 	if err != nil {
 		return fmt.Errorf("cannot create local file: %w", err)
 	}
 
 	// write
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, jsonSchema,
-		writer.WithNP(4),
-		writer.WithRowGroupSize(128*1024*1024),
-		writer.WithCompressionCodec(parquet.CompressionCodec_LZ4_RAW),
+	pw, err := parquet.NewWriter[any](context.Background(), fw, parquet.WithSchema(jsonSchema), parquet.WithNP(4),
+		parquet.WithRowGroupSize(128*1024*1024),
+		parquet.WithCompressionCodec(format.CompressionCodec_LZ4_RAW),
 	)
 	if err != nil {
 		return fmt.Errorf("cannot create parquet writer: %w", err)
@@ -78,12 +76,12 @@ func genParquet(name, jsonSchema string) error {
 			Id:   int64(i * i),
 		}
 
-		if err = pw.WriteWithContext(context.Background(), stu); err != nil {
+		if err = pw.Write(context.Background(), stu); err != nil {
 			return fmt.Errorf("error from Write(): %w", err)
 		}
 	}
-	if err = pw.WriteStopWithContext(context.Background()); err != nil {
-		return fmt.Errorf("error from WriteStop(): %w", err)
+	if err = pw.CloseContext(context.Background()); err != nil {
+		return fmt.Errorf("close parquet writer: %w", err)
 	}
 	if err = fw.Close(); err != nil {
 		return fmt.Errorf("error from Close(): %w", err)

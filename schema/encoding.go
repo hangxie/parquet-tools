@@ -4,11 +4,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 // EncodingToString converts a slice of parquet encodings to sorted strings.
-func EncodingToString(encodings []parquet.Encoding) []string {
+func EncodingToString(encodings []format.Encoding) []string {
 	ret := make([]string, len(encodings))
 	for i := range encodings {
 		ret[i] = encodings[i].String()
@@ -28,7 +28,7 @@ func EncodingToString(encodings []parquet.Encoding) []string {
 //   - BYTE_STREAM_SPLIT: FLOAT, DOUBLE, INT32, INT64, FIXED_LEN_BYTE_ARRAY
 //   - PLAIN_DICTIONARY: All types (v1 data pages only, validated separately)
 var encodingCompatibilityMap = map[string][]string{
-	"BOOLEAN":              {"BIT_PACKED", "PLAIN_DICTIONARY", "RLE", "RLE_DICTIONARY"},
+	"BOOLEAN":              {"PLAIN_DICTIONARY", "RLE", "RLE_DICTIONARY"},
 	"BYTE_ARRAY":           {"DELTA_BYTE_ARRAY", "DELTA_LENGTH_BYTE_ARRAY", "PLAIN_DICTIONARY", "RLE_DICTIONARY"},
 	"DOUBLE":               {"BYTE_STREAM_SPLIT", "PLAIN_DICTIONARY", "RLE_DICTIONARY"},
 	"FIXED_LEN_BYTE_ARRAY": {"BYTE_STREAM_SPLIT", "DELTA_BYTE_ARRAY", "PLAIN_DICTIONARY", "RLE_DICTIONARY"},

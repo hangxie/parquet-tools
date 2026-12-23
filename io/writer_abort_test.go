@@ -13,15 +13,13 @@ import (
 	"time"
 
 	"cloud.google.com/go/storage"
-	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob/blockblob"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
-	"github.com/hangxie/parquet-go/v3/source"
-	"github.com/hangxie/parquet-go/v3/source/azblob"
-	"github.com/hangxie/parquet-go/v3/source/gcs"
-	"github.com/hangxie/parquet-go/v3/source/s3v2"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/source/azblob"
+	"github.com/parquet-tools/parquet/source/gcs"
+	pqs3 "github.com/parquet-tools/parquet/source/s3"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/api/option"
 )
@@ -53,14 +51,10 @@ func (m *mockFileWriter) Close() error {
 	return m.closeErr
 }
 
-func (m *mockFileWriter) Create(string) (source.ParquetFileWriter, error) {
-	return nil, errors.New("not implemented")
-}
-
 func newTestAbortWriter(inner *mockFileWriter) *abortWriter {
 	ctx, cancel := context.WithCancel(context.Background())
 	inner.ctx = ctx
-	return &abortWriter{ParquetFileWriter: inner, cancel: cancel}
+	return &abortWriter{WriteCloser: inner, cancel: cancel}
 }
 
 func TestAbortWriter(t *testing.T) {
@@ -87,60 +81,12 @@ func TestAbortWriter(t *testing.T) {
 	})
 }
 
-func TestHDFSRetryWriter(t *testing.T) {
-	saved := hdfsCloseRetryDelay
-	t.Cleanup(func() { hdfsCloseRetryDelay = saved })
-
-	testCases := map[string]struct {
-		errs      []error
-		cancelled bool
-		closes    int
-		errMsg    string
-	}{
-		"success":            {errs: []error{nil}, closes: 1},
-		"non-retryable":      {errs: []error{errors.New("some other error")}, closes: 1, errMsg: "some other error"},
-		"retry-then-ok":      {errs: []error{errors.New("replication in progress"), nil}, closes: 2},
-		"retry-exhausted":    {errs: []error{errors.New("replication in progress")}, closes: 10, errMsg: "replication in progress"},
-		"cancelled-no-retry": {errs: []error{errors.New("replication in progress")}, cancelled: true, closes: 1, errMsg: "replication in progress"},
-	}
-	for name, tc := range testCases {
-		t.Run(name, func(t *testing.T) {
-			hdfsCloseRetryDelay = 0
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
-			if tc.cancelled {
-				hdfsCloseRetryDelay = time.Hour
-				cancel()
-			}
-			inner := &sequenceCloser{errs: tc.errs}
-			err := (&hdfsRetryWriter{ParquetFileWriter: inner, ctx: ctx}).Close()
-			require.Equal(t, tc.closes, inner.closes)
-			if tc.errMsg == "" {
-				require.NoError(t, err)
-				return
-			}
-			require.ErrorContains(t, err, tc.errMsg)
-		})
-	}
-}
-
-// sequenceCloser returns errs in order from Close, repeating the last one.
-type sequenceCloser struct {
-	mockFileWriter
-	errs []error
-}
-
-func (s *sequenceCloser) Close() error {
-	s.closes++
-	return s.errs[min(s.closes, len(s.errs))-1]
-}
-
-func newTestJSONWriter(t *testing.T, pf source.ParquetFileWriter) *writer.ParquetWriter {
+func newTestJSONWriter(t *testing.T, pf io.WriteCloser) *JSONWriter {
 	t.Helper()
-	jw, err := writer.NewJSONWriterWithContext(context.Background(), testAbortSchema, pf)
+	jw, err := parquet.NewJSONWriter(context.Background(), testAbortSchema, pf)
 	require.NoError(t, err)
-	require.NoError(t, jw.WriteWithContext(context.Background(), `{"id":1}`))
-	return &jw.ParquetWriter
+	require.NoError(t, jw.Write(context.Background(), `{"id":1}`))
+	return &JSONWriter{JSONWriter: jw, output: output{pf}}
 }
 
 func TestFinishWrite(t *testing.T) {
@@ -148,13 +94,13 @@ func TestFinishWrite(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "out.parquet")
 		jw, err := NewJSONWriter(context.Background(), path, WriteOption{}, testAbortSchema)
 		require.NoError(t, err)
-		require.NoError(t, jw.WriteWithContext(context.Background(), `{"id":1}`))
-		require.NoError(t, FinishWrite(context.Background(), &jw.ParquetWriter, path))
+		require.NoError(t, jw.Write(context.Background(), `{"id":1}`))
+		require.NoError(t, FinishWrite(context.Background(), jw, path))
 
 		pr, err := NewParquetFileReader(context.Background(), path, ReadOption{})
 		require.NoError(t, err)
 		defer func() { _ = pr.PFile.Close() }()
-		require.Equal(t, int64(1), pr.GetNumRows())
+		require.Equal(t, int64(1), pr.NumRows())
 	})
 
 	testCases := map[string]struct {
@@ -206,40 +152,16 @@ func TestPanicMidWriteLeavesNoFooter(t *testing.T) {
 		finished := false
 		defer func() {
 			if !finished {
-				AbortWrite(&jw.ParquetWriter)
+				AbortWrite(jw)
 			}
 		}()
-		require.NoError(t, jw.WriteWithContext(context.Background(), `{"id":1}`))
+		require.NoError(t, jw.Write(context.Background(), `{"id":1}`))
 		panic("writer bug")
 	}
 	require.PanicsWithValue(t, "writer bug", func() { _ = run() })
 	require.FileExists(t, path)
 	_, err = NewParquetFileReader(context.Background(), path, ReadOption{})
 	require.Error(t, err, "a panic must not leave a readable file")
-}
-
-// HDFS is not a streaming upload, so a failed write still retries the close that releases the lease, unless interrupted.
-func TestAbortFileRetriesHDFSClose(t *testing.T) {
-	saved := hdfsCloseRetryDelay
-	t.Cleanup(func() { hdfsCloseRetryDelay = saved })
-	hdfsCloseRetryDelay = 0
-
-	inner := &sequenceCloser{errs: []error{errors.New("replication in progress"), nil}}
-	abortFile(&hdfsRetryWriter{ParquetFileWriter: inner, ctx: context.Background()})
-	require.Equal(t, 2, inner.closes)
-}
-
-func TestHDFSRetryWriterCancelledWhileWaiting(t *testing.T) {
-	saved := hdfsCloseRetryDelay
-	t.Cleanup(func() { hdfsCloseRetryDelay = saved })
-	hdfsCloseRetryDelay = time.Hour
-
-	ctx, cancel := context.WithCancel(context.Background())
-	inner := &sequenceCloser{errs: []error{errors.New("replication in progress")}}
-	time.AfterFunc(10*time.Millisecond, cancel)
-	err := (&hdfsRetryWriter{ParquetFileWriter: inner, ctx: ctx}).Close()
-	require.ErrorContains(t, err, "replication in progress")
-	require.Equal(t, 1, inner.closes)
 }
 
 // fakeS3 fails every call on a cancelled context, like the SDK does, and records whether the multipart abort got a live one.
@@ -294,9 +216,9 @@ func (f *fakeS3) AbortMultipartUpload(ctx context.Context, _ *s3.AbortMultipartU
 func TestS3AbortCleansUpMultipartUpload(t *testing.T) {
 	client := &fakeS3{partSent: make(chan struct{})}
 	ctx, cancel := context.WithCancel(context.Background())
-	fileWriter, err := s3v2.NewS3FileWriterWithClient(ctx, client, "bucket", "key", s3UploadOptions)
+	fileWriter, err := pqs3.NewWriter(ctx, "bucket", "key", pqs3.WithWriteClient(client), pqs3.WithTransferManagerOptions(s3UploadOptions...))
 	require.NoError(t, err)
-	w := &abortWriter{ParquetFileWriter: fileWriter, cancel: cancel}
+	w := &abortWriter{WriteCloser: fileWriter, cancel: cancel}
 
 	// past two 8 MiB parts, so the upload is multipart and a part goes up before the abort
 	_, err = w.Write(make([]byte, 17*1024*1024))
@@ -335,9 +257,9 @@ func TestGCSAbortCreatesNoObject(t *testing.T) {
 			require.NoError(t, err)
 			defer func() { _ = client.Close() }()
 			ctx, cancel := context.WithCancel(context.Background())
-			fileWriter, err := gcs.NewGcsFileWriterWithClient(ctx, client, "", "b", "o.parquet")
+			fileWriter, err := gcs.NewWriter(ctx, "b", "o.parquet", gcs.WithClient(client))
 			require.NoError(t, err)
-			w := &abortWriter{ParquetFileWriter: fileWriter, cancel: cancel}
+			w := &abortWriter{WriteCloser: fileWriter, cancel: cancel}
 
 			_, err = w.Write([]byte("PAR1"))
 			require.NoError(t, err)
@@ -385,9 +307,9 @@ func TestAzureAbortCommitsNoBlob(t *testing.T) {
 			defer server.Close()
 
 			ctx, cancel := context.WithCancel(context.Background())
-			fileWriter, err := azblob.NewAzBlobFileWriter(ctx, server.URL+"/container/blob.parquet", nil, blockblob.ClientOptions{})
+			fileWriter, err := azblob.NewWriter(ctx, server.URL+"/container/blob.parquet")
 			require.NoError(t, err)
-			w := &abortWriter{ParquetFileWriter: fileWriter, cancel: cancel}
+			w := &abortWriter{WriteCloser: fileWriter, cancel: cancel}
 
 			_, err = w.Write(make([]byte, tc.size))
 			require.NoError(t, err)

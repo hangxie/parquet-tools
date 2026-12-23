@@ -256,7 +256,7 @@ For example, the third line of this JSONL source is not valid JSON, so `import` 
 $ parquet-tools import -f jsonl -m testdata/partial-write.schema -s testdata/partial-write.source /tmp/partial.parquet
 parquet-tools: error: invalid JSON string: {"id": 3
 $ parquet-tools row-count /tmp/partial.parquet
-parquet-tools: error: read footer: get footer tail: seek to footer tail: seek /tmp/partial.parquet: invalid argument
+parquet-tools: error: read footer: get footer tail: file too short for a footer: 4 bytes
 ```
 
 Cancelling an upload is best effort. If the failure is only reported after the service has already committed the object, such as a network error while waiting for the final response, the object may still be written and may replace an existing one at the target. A large S3 upload goes up in parts, and cleaning those up on cancel needs the `s3:AbortMultipartUpload` permission. Without it, no object appears, but the parts already uploaded stay in the bucket, and are billed, until removed, for example by a lifecycle rule for incomplete multipart uploads; this is not reported as an error. An existing local file is truncated as soon as writing starts, so a failed command leaves it truncated. When `split` fails, the output files it already finished are complete; only the one it was writing is left without a footer.
@@ -533,10 +533,10 @@ Similar to S3 and GCS, `parquet-tools` downloads only necessary data from blob.
 
 ```bash
 $ parquet-tools import -f jsonl -m testdata/jsonl.schema -s testdata/jsonl.source hdfs://localhost:9000/temp/good.parquet
-parquet-tools: error: failed to create JSON writer: failed to open HDFS source [hdfs://localhost:9000/temp/good.parquet]: create /temp/good.parquet: permission denied
+parquet-tools: error: failed to create JSON writer: failed to open HDFS source [hdfs://localhost:9000/temp/good.parquet]: create hdfs file "/temp/good.parquet": create /temp/good.parquet: permission denied
 $ parquet-tools import -f jsonl -m testdata/jsonl.schema -s testdata/jsonl.source hdfs://root@localhost:9000/temp/good.parquet
 $ parquet-tools row-count hdfs://localhost:9000/temp/good.parquet
-7
+10
 ```
 
 Similar to cloud storage, `parquet-tools` downloads only necessary data from HDFS.
@@ -967,7 +967,7 @@ These options allow fine-grained control over how Parquet files are written.
 
 **Binary Min/Max Bound Length (`--binary-min-max-truncate-length`):**
 
-Sets a target byte limit for min/max statistics and column-index bounds on unannotated binary columns and STRING/UTF8 columns. The default value `0` leaves bounds untruncated. STRING/UTF8 bounds may exceed the target when a shorter bound would not be valid UTF-8; other annotated binary types are not truncated.
+Sets a target byte limit for min/max statistics and column-index bounds on unannotated binary columns and STRING/UTF8 columns. The maximum target is `2147483647` bytes. The default value `0` leaves bounds untruncated. STRING/UTF8 bounds may exceed the target when a shorter bound would not be valid UTF-8; other annotated binary types are not truncated.
 
 Truncated bounds remain safe for filtering and are marked as inexact in Parquet metadata. The option is available on `import`, `merge`, `retype`, `split`, and `transcode`.
 
@@ -1031,7 +1031,6 @@ Parquet supports various encodings for different data types. Encoding can be spe
 | ------------------------- | ------------------------------------------------- | ------------------------------------------------------------------- |
 | `PLAIN`                   | All types                                         | Default encoding, no compression                                    |
 | `RLE`                     | BOOLEAN                                           | Run-length encoding for repeated values                             |
-| `BIT_PACKED`              | BOOLEAN, INT32, INT64                             | Deprecated and not widely supported (e.g., DuckDB), use RLE instead |
 | `DELTA_BINARY_PACKED`     | INT32, INT64                                      | Delta encoding for sorted integers (v2 data pages only)             |
 | `DELTA_BYTE_ARRAY`        | BYTE_ARRAY, FIXED_LEN_BYTE_ARRAY                  | Delta encoding for strings and fixed-length byte arrays             |
 | `DELTA_LENGTH_BYTE_ARRAY` | BYTE_ARRAY                                        | Delta encoding for variable-length byte arrays (v2 data pages only) |
@@ -1042,7 +1041,7 @@ Parquet supports various encodings for different data types. Encoding can be spe
 > [!NOTE]
 > Encodings must be compatible with the field type. Specifying an incompatible encoding will result in an error.
 >
-> Dictionary encoding on a `BOOLEAN` column is rejected because Arrow-based readers cannot decode it; use `RLE` or `PLAIN` instead. Earlier versions wrote such files without complaint, and `parquet-tools` still reads them.
+> Dictionary encoding on a `BOOLEAN` column is rejected because Arrow-based readers cannot decode it; use `RLE` or `PLAIN` instead. `BIT_PACKED` is also rejected as a value encoding on write. Earlier versions wrote such files without complaint, and `parquet-tools` still reads them.
 >
 > A dictionary-encoded `FLOAT` or `DOUBLE` column keeps both `0` and `-0`. Up to v1.58.4, it stored whichever sign a row group's dictionary saw first for both, wherever `import`, `transcode`, `merge`, `split`, or `retype` wrote it.
 
@@ -1142,7 +1141,7 @@ A `VARIANT` that is itself REPEATED, rather than the element of a LIST, fails to
 
 When using the `any` type (Logical View), any encoding or compression settings applied to the field are inherited by both underlying `metadata` and `value` columns.
 
-If you need granular control (e.g., using different compression codecs for `metadata` vs. `value`), you can define a custom struct that explicitly maps to the physical storage structure. Please refer to [this example](https://github.com/hangxie/parquet-go/blob/main/example/variant-fine-control/variant-fine-control.go) for more details.
+If you need granular control (e.g., using different compression codecs for `metadata` vs. `value`), you can define a custom struct that explicitly maps to the physical storage structure. Please refer to [this example](https://github.com/parquet-tools/parquet/blob/main/example/variant-fine-control/variant-fine-control.go) for more details.
 
 #### Shredded VARIANT
 
@@ -1564,7 +1563,7 @@ $ parquet-tools inspect \
 > Column-chunk level inspection (showing page headers) also works on encrypted columns when the corresponding key is supplied — page headers are transparently decrypted using the configured `--footer-key` or `--column-key`. Without the key for that column, the request fails with `decryption key required for column <name>`.
 
 > [!NOTE]
-> Page level inspection of an encrypted column shows the values of a data page when its key is supplied. Dictionary pages are the exception: `--page` on one reports `dictionary page inspection is not supported for encrypted columns`, so read the data pages of such a column instead — their values are already dictionary-decoded.
+> Page level inspection of an encrypted column shows the values of a data or dictionary page when its key is supplied. Up to v1.58.5, `--page` on a dictionary page of an encrypted column reported `dictionary page inspection is not supported for encrypted columns`.
 
 > [!TIP]
 > Use `inspect` to:
@@ -1580,7 +1579,7 @@ $ parquet-tools inspect \
 
 ### merge Command
 
-`merge` command merges multiple parquet files into one parquet file, source parquet files need to have the same schema, except top level node can have different names. All source files and target file can be from and to different storage locations.
+`merge` combines Parquet files with the same schema. Root names may differ. A legacy LIST or MAP field is compatible with the same field carrying an additional matching logical annotation. All source files and target file can be from and to different storage locations.
 
 ```bash
 $ parquet-tools merge -s testdata/good.parquet,testdata/good.parquet /tmp/doubled.parquet
@@ -1842,7 +1841,7 @@ Files whose schema elements do not form one complete root tree are rejected when
 
 #### JSON Format
 
-JSON format schema can be used directly in [parquet-go](https://github.com/hangxie/parquet-go) based Go programs:
+JSON format schema can be used directly in [parquet](https://github.com/parquet-tools/parquet) based Go programs:
 
 ```bash
 $ parquet-tools schema testdata/good.parquet

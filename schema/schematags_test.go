@@ -3,12 +3,12 @@ package schema
 import (
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet/format"
 	"github.com/stretchr/testify/require"
 )
 
 func TestTypeStrVariant(t *testing.T) {
-	node := parquet.SchemaElement{LogicalType: &parquet.LogicalType{VARIANT: &parquet.VariantType{}}}
+	node := format.SchemaElement{LogicalType: &format.LogicalType{VARIANT: &format.VariantType{}}}
 	if got := typeStr(node); got != "VARIANT" {
 		t.Fatalf("typeStr() = %q, want VARIANT", got)
 	}
@@ -31,7 +31,7 @@ func TestTagUpdatesIgnoreAbsentMetadata(t *testing.T) {
 }
 
 func TestTagUpdatesOnMalformedStructures(t *testing.T) {
-	mapKeyValue := parquet.ConvertedTypePtr(parquet.ConvertedType_MAP_KEY_VALUE)
+	mapKeyValue := format.ConvertedTypePtr(format.ConvertedType_MAP_KEY_VALUE)
 
 	testCases := map[string]struct {
 		node     *SchemaNode
@@ -52,10 +52,10 @@ func TestTagUpdatesOnMalformedStructures(t *testing.T) {
 		},
 		"list-logical-type-element-not-repeated": {
 			node: &SchemaNode{Children: []*SchemaNode{
-				{SchemaElement: parquet.SchemaElement{
-					Type:           parquet.TypePtr(parquet.Type_BYTE_ARRAY),
-					LogicalType:    &parquet.LogicalType{STRING: &parquet.StringType{}},
-					RepetitionType: parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_OPTIONAL),
+				{SchemaElement: format.SchemaElement{
+					Type:           format.TypePtr(format.Type_BYTE_ARRAY),
+					LogicalType:    &format.LogicalType{STRING: &format.StringType{}},
+					RepetitionType: format.FieldRepetitionTypePtr(format.FieldRepetitionType_OPTIONAL),
 				}},
 			}},
 			update:   (*SchemaNode).updateTagForList,
@@ -63,9 +63,9 @@ func TestTagUpdatesOnMalformedStructures(t *testing.T) {
 		},
 		"list-legacy-scalar-element": {
 			node: &SchemaNode{Children: []*SchemaNode{
-				{SchemaElement: parquet.SchemaElement{
-					Type:           parquet.TypePtr(parquet.Type_INT32),
-					RepetitionType: parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_REPEATED),
+				{SchemaElement: format.SchemaElement{
+					Type:           format.TypePtr(format.Type_INT32),
+					RepetitionType: format.FieldRepetitionTypePtr(format.FieldRepetitionType_REPEATED),
 				}},
 			}},
 			update:   (*SchemaNode).updateTagForList,
@@ -73,9 +73,9 @@ func TestTagUpdatesOnMalformedStructures(t *testing.T) {
 		},
 		"list-scalar-element-not-repeated": {
 			node: &SchemaNode{Children: []*SchemaNode{
-				{SchemaElement: parquet.SchemaElement{
-					Type:           parquet.TypePtr(parquet.Type_INT32),
-					RepetitionType: parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_OPTIONAL),
+				{SchemaElement: format.SchemaElement{
+					Type:           format.TypePtr(format.Type_INT32),
+					RepetitionType: format.FieldRepetitionTypePtr(format.FieldRepetitionType_OPTIONAL),
 				}},
 			}},
 			update:   (*SchemaNode).updateTagForList,
@@ -89,7 +89,7 @@ func TestTagUpdatesOnMalformedStructures(t *testing.T) {
 		"map-key-value-without-value": {
 			node: &SchemaNode{Children: []*SchemaNode{
 				{
-					SchemaElement: parquet.SchemaElement{ConvertedType: mapKeyValue},
+					SchemaElement: format.SchemaElement{ConvertedType: mapKeyValue},
 					Children:      []*SchemaNode{{}},
 				},
 			}},

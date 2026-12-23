@@ -11,7 +11,7 @@
 #   ./scripts/update-golden.sh
 #
 
-set -e
+set -eo pipefail
 
 if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     echo "Usage: ./scripts/update-golden.sh"
@@ -505,6 +505,9 @@ $PT inspect --footer-key "$ENC_FOOTER_KEY" --column-key "double_field=$ENC_DOUBL
 
 # inspect-enc-uniform-rg0-cc0-pg0.json - data page values of a footer-key encrypted column
 $PT inspect --footer-key "$ENC_FOOTER_KEY" --row-group 0 --column-chunk 0 --page 0 "$TESTDATA_DIR/uniform-encryption.parquet" | format_json > "$GOLDEN_DIR/inspect-enc-uniform-rg0-cc0-pg0.json"
+
+# inspect-enc-columns-rg0-cc4-pg0.json - dictionary page values of a column-key encrypted column
+$PT inspect --footer-key "$ENC_FOOTER_KEY" --column-key "double_field=$ENC_DOUBLE_KEY" --column-key "float_field=$ENC_FLOAT_KEY" --row-group 0 --column-chunk 4 --page 0 "$TESTDATA_DIR/encrypted-columns.parquet" | format_json > "$GOLDEN_DIR/inspect-enc-columns-rg0-cc4-pg0.json"
 
 # inspect-repeated-row-group-rg1-cc1.json
 $PT inspect --row-group 1 --column-chunk 1 "$TESTDATA_DIR/repeated-row-group.parquet" | format_json > "$GOLDEN_DIR/inspect-repeated-row-group-rg1-cc1.json"

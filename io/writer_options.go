@@ -2,44 +2,47 @@ package io
 
 import (
 	"fmt"
+	"math"
 	"runtime"
 
-	"github.com/hangxie/parquet-go/v3/types"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
 )
 
 // ParseValueMode resolves the CLI representation, including the default for direct callers.
-func ParseValueMode(value string) (types.ValueMode, error) {
+func ParseValueMode(value string) (parquet.ValueMode, error) {
 	switch value {
 	case "", "interpreted":
-		return types.ValueModeInterpreted, nil
+		return parquet.ValueModeInterpreted, nil
 	case "raw":
-		return types.ValueModeRaw, nil
+		return parquet.ValueModeRaw, nil
 	default:
 		return 0, fmt.Errorf("invalid value mode %q, expected interpreted or raw", value)
 	}
 }
 
-func writerOpts(option WriteOption, columnKeys []writerColumnKey) ([]writer.WriterOption, error) {
-	var opts []writer.WriterOption
+func writerOpts(option WriteOption, columnKeys []writerColumnKey) ([]parquet.WriterOption, error) {
+	var opts []parquet.WriterOption
 	if option.BinaryMinMaxTruncateLength < 0 {
 		return nil, fmt.Errorf("binary min/max truncate length must not be negative: %d", option.BinaryMinMaxTruncateLength)
 	}
+	if option.BinaryMinMaxTruncateLength > math.MaxInt32 {
+		return nil, fmt.Errorf("binary min/max truncate length must not exceed %d: %d", math.MaxInt32, option.BinaryMinMaxTruncateLength)
+	}
 	if option.BinaryMinMaxTruncateLength > 0 {
-		opts = append(opts, writer.WithBinaryMinMaxTruncateLength(option.BinaryMinMaxTruncateLength))
+		opts = append(opts, parquet.WithBinaryMinMaxTruncateLength(int32(option.BinaryMinMaxTruncateLength)))
 	}
 	if option.MaxDictionarySize < 0 {
 		return nil, fmt.Errorf("maximum dictionary size must not be negative: %d", option.MaxDictionarySize)
 	}
 	if option.MaxDictionarySize > 0 {
-		opts = append(opts, writer.WithMaxDictionarySize(option.MaxDictionarySize))
+		opts = append(opts, parquet.WithMaxDictionarySize(option.MaxDictionarySize))
 	}
 	if option.CompressionCodec != "" {
 		codec, err := compressionCodec(option.CompressionCodec)
 		if err != nil {
 			return nil, err
 		}
-		opts = append(opts, writer.WithCompressionCodec(codec))
+		opts = append(opts, parquet.WithCompressionCodec(codec))
 	}
 	compressionLevelOpts, err := ParseCompressionLevels(option.CompressionLevel)
 	if err != nil {
@@ -50,27 +53,27 @@ func writerOpts(option WriteOption, columnKeys []writerColumnKey) ([]writer.Writ
 	if dpv == 0 {
 		dpv = 2 // match CLI default and preserve existing writer behavior
 	}
-	opts = append(opts, writer.WithDataPageVersion(dpv))
+	opts = append(opts, parquet.WithDataPageVersion(dpv))
 	if option.PageSize > 0 {
-		opts = append(opts, writer.WithPageSize(option.PageSize))
+		opts = append(opts, parquet.WithPageSize(option.PageSize))
 	}
 	if option.RowGroupSize > 0 {
-		opts = append(opts, writer.WithRowGroupSize(option.RowGroupSize))
+		opts = append(opts, parquet.WithRowGroupSize(option.RowGroupSize))
 	}
 	if option.WriteCRC {
-		opts = append(opts, writer.WithWriteCRC(true))
+		opts = append(opts, parquet.WithWriteCRC(true))
 	}
 	if option.EnforceUTF8 {
-		opts = append(opts, writer.WithEnforceUTF8(true))
+		opts = append(opts, parquet.WithEnforceUTF8(true))
 	}
 	encryptionOpts, err := writerEncryptionOpts(option, columnKeys)
 	if err != nil {
 		return nil, err
 	}
 	opts = append(opts, encryptionOpts...)
-	if option.ValueMode != types.ValueModeInterpreted {
-		opts = append(opts, writer.WithValueMode(option.ValueMode))
+	if option.ValueMode != parquet.ValueModeInterpreted {
+		opts = append(opts, parquet.WithValueMode(option.ValueMode))
 	}
-	opts = append(opts, writer.WithNP(int64(runtime.NumCPU())))
+	opts = append(opts, parquet.WithNP(int64(runtime.NumCPU())))
 	return opts, nil
 }

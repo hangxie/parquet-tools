@@ -3,10 +3,10 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 type student struct {
@@ -36,17 +36,17 @@ func students() []student {
 
 func writeSortingColumns(filename string) error {
 	ctx := context.Background()
-	fw, err := local.NewLocalFileWriter(filename)
+	fw, err := os.Create(filename)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", filename, err)
 	}
 
-	pw, err := writer.NewParquetWriterWithContext(ctx, fw, new(student),
-		writer.WithNP(1),
-		writer.WithCompressionCodec(parquet.CompressionCodec_SNAPPY),
-		writer.WithSortingColumns(
-			&parquet.SortingColumn{ColumnIdx: 0, Descending: true},
-			&parquet.SortingColumn{ColumnIdx: 1},
+	pw, err := parquet.NewWriter[student](ctx, fw,
+		parquet.WithNP(1),
+		parquet.WithCompressionCodec(format.CompressionCodec_SNAPPY),
+		parquet.WithSortingColumns(
+			&format.SortingColumn{ColumnIdx: 0, Descending: true},
+			&format.SortingColumn{ColumnIdx: 1},
 		),
 	)
 	if err != nil {
@@ -55,12 +55,12 @@ func writeSortingColumns(filename string) error {
 	}
 
 	for _, row := range students() {
-		if err := pw.WriteWithContext(ctx, row); err != nil {
+		if err := pw.Write(ctx, row); err != nil {
 			_ = fw.Close()
 			return fmt.Errorf("write row: %w", err)
 		}
 	}
-	if err := pw.WriteStopWithContext(ctx); err != nil {
+	if err := pw.CloseContext(ctx); err != nil {
 		_ = fw.Close()
 		return fmt.Errorf("finish parquet writer: %w", err)
 	}

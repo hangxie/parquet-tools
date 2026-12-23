@@ -4,13 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hangxie/parquet-go/v3/reader"
-	"github.com/hangxie/parquet-go/v3/writer"
 	"golang.org/x/sync/errgroup"
 )
 
 // PipelineWriter reads rows from writerChan and writes them to fileWriter.
-func PipelineWriter(ctx context.Context, fileWriter *writer.ParquetWriter, writerChan chan any, target string) error {
+func PipelineWriter(ctx context.Context, fileWriter *GenericWriter, writerChan chan any, target string) error {
 	for {
 		select {
 		case <-ctx.Done():
@@ -19,7 +17,7 @@ func PipelineWriter(ctx context.Context, fileWriter *writer.ParquetWriter, write
 			if !more {
 				return nil
 			}
-			if err := fileWriter.WriteWithContext(ctx, row); err != nil {
+			if err := fileWriter.Write(ctx, row); err != nil {
 				return fmt.Errorf("failed to write data to [%s]: %w", target, err)
 			}
 		}
@@ -29,7 +27,7 @@ func PipelineWriter(ctx context.Context, fileWriter *writer.ParquetWriter, write
 // RunPipeline runs a reader and writer in parallel using errgroup. The reader sends rows
 // through an internal channel to the writer. If either side fails, the shared context is
 // cancelled so the other side exits promptly.
-func RunPipeline(ctx context.Context, fileReader *reader.ParquetReader, fileWriter *writer.ParquetWriter, source, target string, pageSize int, transform func(any) (any, error)) error {
+func RunPipeline(ctx context.Context, fileReader *ParquetReader, fileWriter *GenericWriter, source, target string, pageSize int, transform func(any) (any, error)) error {
 	g, gctx := errgroup.WithContext(ctx)
 	writerChan := make(chan any)
 
@@ -47,16 +45,14 @@ func RunPipeline(ctx context.Context, fileReader *reader.ParquetReader, fileWrit
 
 // PipelineReader reads rows from fileReader in batches, optionally transforms each row,
 // and sends them to writerChan. Pass nil for transform to skip transformation.
-func PipelineReader(ctx context.Context, fileReader *reader.ParquetReader, writerChan chan any, source string, pageSize int, transform func(any) (any, error)) error {
+func PipelineReader(ctx context.Context, fileReader *ParquetReader, writerChan chan any, source string, pageSize int, transform func(any) (any, error)) error {
+	batch := make([]any, pageSize)
 	for {
-		rows, err := fileReader.ReadByNumberWithContext(ctx, pageSize)
+		n, err := fileReader.ReadRows(ctx, batch)
 		if err != nil {
 			return fmt.Errorf("failed to read from [%s]: %w", source, err)
 		}
-		if len(rows) == 0 {
-			return nil
-		}
-		for _, row := range rows {
+		for _, row := range batch[:n] {
 			if transform != nil {
 				row, err = transform(row)
 				if err != nil {
@@ -68,6 +64,9 @@ func PipelineReader(ctx context.Context, fileReader *reader.ParquetReader, write
 				return ctx.Err()
 			case writerChan <- row:
 			}
+		}
+		if n < len(batch) {
+			return nil
 		}
 	}
 }

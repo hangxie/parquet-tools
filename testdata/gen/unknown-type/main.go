@@ -9,9 +9,8 @@ import (
 	"os"
 
 	"github.com/apache/thrift/lib/go/thrift"
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 )
 
 // plainRow uses a regular INT32 field so parquet-go won't reject non-nil values.
@@ -35,16 +34,16 @@ func main() {
 }
 
 func writeBase(path string) error {
-	fw, err := local.NewLocalFileWriter(path)
+	fw, err := os.Create(path)
 	if err != nil {
 		return err
 	}
-	pw, err := writer.NewParquetWriterWithContext(
+	pw, err := parquet.NewWriter[plainRow](
 		context.Background(),
-		fw, new(plainRow),
-		writer.WithRowGroupSize(128*1024*1024),
-		writer.WithPageSize(8*1024),
-		writer.WithCompressionCodec(parquet.CompressionCodec_SNAPPY),
+		fw,
+		parquet.WithRowGroupSize(128*1024*1024),
+		parquet.WithPageSize(8*1024),
+		parquet.WithCompressionCodec(format.CompressionCodec_SNAPPY),
 	)
 	if err != nil {
 		return err
@@ -55,11 +54,11 @@ func writeBase(path string) error {
 		{ID: new(int32(2)), UnknownCol: nil, Name: new("bob")},
 		{ID: new(int32(3)), UnknownCol: new(int32(30)), Name: new("charlie")},
 	} {
-		if err := pw.WriteWithContext(context.Background(), row); err != nil {
+		if err := pw.Write(context.Background(), row); err != nil {
 			return err
 		}
 	}
-	if err := pw.WriteStopWithContext(context.Background()); err != nil {
+	if err := pw.CloseContext(context.Background()); err != nil {
 		return err
 	}
 	return fw.Close()
@@ -81,7 +80,7 @@ func patchUnknownLogicalType(path, columnName string) error {
 	footerBytes := data[footerStart : footerStart+footerLen]
 
 	// Deserialize footer
-	footer := parquet.NewFileMetaData()
+	footer := format.NewFileMetaData()
 	buf := thrift.NewTMemoryBufferLen(len(footerBytes))
 	if _, err := buf.Write(footerBytes); err != nil {
 		return err
@@ -94,7 +93,7 @@ func patchUnknownLogicalType(path, columnName string) error {
 	// Inject UNKNOWN logical type on the target column
 	for _, se := range footer.Schema {
 		if se.Name == columnName {
-			se.LogicalType = &parquet.LogicalType{UNKNOWN: &parquet.NullType{}}
+			se.LogicalType = &format.LogicalType{UNKNOWN: &format.NullType{}}
 			break
 		}
 	}

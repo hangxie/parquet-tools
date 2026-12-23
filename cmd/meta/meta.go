@@ -8,8 +8,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 
 	pio "github.com/hangxie/parquet-tools/io"
 	pschema "github.com/hangxie/parquet-tools/schema"
@@ -45,7 +45,7 @@ func (c Cmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer pio.CloseParquetFileReader(ctx, reader)
+	defer pio.CloseParquetFileReader(reader)
 
 	schemaRoot, err := pschema.NewSchemaTree(ctx, reader, pschema.SchemaOption{FailOnInt96: c.FailOnInt96, SkipPageEncoding: true})
 	if err != nil {
@@ -69,16 +69,8 @@ func (c Cmd) Run(ctx context.Context) error {
 		EncryptionAlgorithm: encryptionAlgorithmName(reader.Footer.EncryptionAlgorithm),
 		RowGroups:           rowGroups,
 	}
-	if fc := reader.FileCrypto; fc != nil {
-		if km := fc.GetKeyMetadata(); len(km) > 0 {
-			encoded := base64.StdEncoding.EncodeToString(km)
-			meta.FooterKeyMetadata = &encoded
-		}
-	} else if reader.Footer != nil {
-		if km := reader.Footer.GetFooterSigningKeyMetadata(); len(km) > 0 {
-			encoded := base64.StdEncoding.EncodeToString(km)
-			meta.FooterKeyMetadata = &encoded
-		}
+	if footerKeyMetadata := reader.FooterKeyMetadata(); footerKeyMetadata != "" {
+		meta.FooterKeyMetadata = &footerKeyMetadata
 	}
 	buf, err := json.Marshal(meta)
 	if err != nil {
@@ -89,7 +81,7 @@ func (c Cmd) Run(ctx context.Context) error {
 	return nil
 }
 
-func (c Cmd) buildRowGroups(rowGroups []*parquet.RowGroup, inExNameMap map[string][]string, pathMap map[string]*pschema.SchemaNode) ([]rowGroupMeta, error) {
+func (c Cmd) buildRowGroups(rowGroups []*format.RowGroup, inExNameMap map[string][]string, pathMap map[string]*pschema.SchemaNode) ([]rowGroupMeta, error) {
 	result := make([]rowGroupMeta, len(rowGroups))
 	for i, rg := range rowGroups {
 		sortingColumns := sortingColumnMeta(rg.SortingColumns)
@@ -110,7 +102,7 @@ func (c Cmd) buildRowGroups(rowGroups []*parquet.RowGroup, inExNameMap map[strin
 	return result, nil
 }
 
-func (c Cmd) buildColumns(rg *parquet.RowGroup, sortingColumns []sortingMeta, inExNameMap map[string][]string, pathMap map[string]*pschema.SchemaNode) ([]columnMeta, error) {
+func (c Cmd) buildColumns(rg *format.RowGroup, sortingColumns []sortingMeta, inExNameMap map[string][]string, pathMap map[string]*pschema.SchemaNode) ([]columnMeta, error) {
 	columns := make([]columnMeta, len(rg.Columns))
 	for i, col := range rg.Columns {
 		column, err := c.buildColumnMeta(col, sortingColumns, i, inExNameMap, pathMap)
@@ -122,7 +114,7 @@ func (c Cmd) buildColumns(rg *parquet.RowGroup, sortingColumns []sortingMeta, in
 	return columns, nil
 }
 
-func (c Cmd) buildColumnMeta(col *parquet.ColumnChunk, sortingColumns []sortingMeta, colIndex int, inExNameMap map[string][]string, pathMap map[string]*pschema.SchemaNode) (columnMeta, error) {
+func (c Cmd) buildColumnMeta(col *format.ColumnChunk, sortingColumns []sortingMeta, colIndex int, inExNameMap map[string][]string, pathMap map[string]*pschema.SchemaNode) (columnMeta, error) {
 	column := columnMeta{
 		PathInSchema:         col.MetaData.PathInSchema,
 		Type:                 col.MetaData.Type.String(),
@@ -154,7 +146,7 @@ func (c Cmd) buildColumnMeta(col *parquet.ColumnChunk, sortingColumns []sortingM
 		CompressionCodec:     col.MetaData.Codec.String(),
 	}
 
-	pathKey := strings.Join(col.MetaData.PathInSchema, common.ParGoPathDelimiter)
+	pathKey := strings.Join(col.MetaData.PathInSchema, parquet.PathDelimiter)
 
 	// Recorded per chunk, counting the Thrift header along with the bitset. It is
 	// optional, so a writer that omits it leaves the filter reported by offset alone.
@@ -224,7 +216,7 @@ func (c Cmd) addTypeInformation(column *columnMeta, schemaNode *pschema.SchemaNo
 	}
 }
 
-func (c Cmd) addStatistics(column *columnMeta, statistics *parquet.Statistics, schemaNode *pschema.SchemaNode) {
+func (c Cmd) addStatistics(column *columnMeta, statistics *format.Statistics, schemaNode *pschema.SchemaNode) {
 	column.NullCount = statistics.NullCount
 	column.DistinctCount = statistics.DistinctCount
 	column.IsMinValueExact = statistics.IsMinValueExact

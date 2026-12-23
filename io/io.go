@@ -14,8 +14,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
+	pqazblob "github.com/parquet-tools/parquet/source/azblob"
 )
 
 const (
@@ -50,12 +51,12 @@ func ValidateFieldDelimiter(delimiter string) error {
 }
 
 // NormalizeFieldPath splits path by delimiter (defaulting to "." when delimiter is empty)
-// and joins the segments with the internal ParGoPathDelimiter.
+// and joins the segments with the internal parquet.PathDelimiter.
 func NormalizeFieldPath(path, delimiter string) string {
 	if delimiter == "" {
 		delimiter = "."
 	}
-	return common.PathToStr(strings.Split(path, delimiter))
+	return parquet.PathToStr(strings.Split(path, delimiter))
 }
 
 func parseURI(uri string) (*url.URL, error) {
@@ -256,25 +257,33 @@ func azureAccessDetail(azURL url.URL, anonymous bool, versionId string) (string,
 	return httpURL, credential, nil
 }
 
+// azureBlobOptions passes a credential only when there is one: a nil *SharedKeyCredential would still be a non-nil any.
+func azureBlobOptions(cred *azblob.SharedKeyCredential) []pqazblob.Option {
+	if cred == nil {
+		return nil
+	}
+	return []pqazblob.Option{pqazblob.WithCredential(cred)}
+}
+
 // ValidCompressionCodecs lists the compression codecs supported for writing.
 var ValidCompressionCodecs = []string{
 	"UNCOMPRESSED", "SNAPPY", "GZIP", "LZ4", "LZ4_RAW", "ZSTD", "BROTLI",
 }
 
-func compressionCodec(codecName string) (parquet.CompressionCodec, error) {
+func compressionCodec(codecName string) (format.CompressionCodec, error) {
 	// Normalize the codec name to uppercase
 	codecName = strings.ToUpper(codecName)
 
 	// Validate the codec name
-	codec, err := parquet.CompressionCodecFromString(codecName)
+	codec, err := format.CompressionCodecFromString(codecName)
 	if err != nil {
-		return parquet.CompressionCodec_UNCOMPRESSED, fmt.Errorf("invalid compression codec [%s]: %w, valid codecs: %s", codecName, err, strings.Join(ValidCompressionCodecs, ", "))
+		return format.CompressionCodec_UNCOMPRESSED, fmt.Errorf("invalid compression codec [%s]: %w, valid codecs: %s", codecName, err, strings.Join(ValidCompressionCodecs, ", "))
 	}
 
 	// Check for unsupported codecs
 	switch codec {
-	case parquet.CompressionCodec_LZO:
-		return parquet.CompressionCodec_UNCOMPRESSED, fmt.Errorf("[%s] compression is not supported at this moment", codec.String())
+	case format.CompressionCodec_LZO:
+		return format.CompressionCodec_UNCOMPRESSED, fmt.Errorf("[%s] compression is not supported at this moment", codec.String())
 	}
 
 	return codec, nil

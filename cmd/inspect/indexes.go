@@ -4,14 +4,14 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/reader"
+	"github.com/parquet-tools/parquet/format"
 
+	pio "github.com/hangxie/parquet-tools/io"
 	pschema "github.com/hangxie/parquet-tools/schema"
 )
 
-func (c Cmd) addPageIndexes(ctx context.Context, pr *reader.ParquetReader, rowGroupIndex, columnIndex int, output map[string]any, schemaNode *pschema.SchemaNode) error {
-	column, err := pr.ReadColumnIndexWithContext(ctx, rowGroupIndex, columnIndex)
+func (c Cmd) addPageIndexes(ctx context.Context, pr *pio.ParquetReader, rowGroupIndex, columnIndex int, output map[string]any, schemaNode *pschema.SchemaNode) error {
+	column, err := pr.ReadColumnIndex(ctx, int32(rowGroupIndex), int32(columnIndex))
 	if err != nil {
 		return fmt.Errorf("read column index: %w", err)
 	}
@@ -19,7 +19,7 @@ func (c Cmd) addPageIndexes(ctx context.Context, pr *reader.ParquetReader, rowGr
 		output["columnIndex"] = c.columnIndexMetadata(column, schemaNode)
 	}
 
-	offset, err := pr.ReadOffsetIndexWithContext(ctx, rowGroupIndex, columnIndex)
+	offset, err := pr.ReadOffsetIndex(ctx, int32(rowGroupIndex), int32(columnIndex))
 	if err != nil {
 		return fmt.Errorf("read offset index: %w", err)
 	}
@@ -29,7 +29,7 @@ func (c Cmd) addPageIndexes(ctx context.Context, pr *reader.ParquetReader, rowGr
 	return nil
 }
 
-func (c Cmd) columnIndexMetadata(index *parquet.ColumnIndex, schemaNode *pschema.SchemaNode) map[string]any {
+func (c Cmd) columnIndexMetadata(index *format.ColumnIndex, schemaNode *pschema.SchemaNode) map[string]any {
 	output := map[string]any{
 		"boundaryOrder": index.BoundaryOrder.String(),
 		"nullPages":     index.NullPages,
@@ -57,7 +57,7 @@ func (c Cmd) decodeIndexBounds(bounds [][]byte, nullPages []bool, minimum bool, 
 		if i < len(nullPages) && nullPages[i] {
 			continue
 		}
-		statistics := &parquet.Statistics{}
+		statistics := &format.Statistics{}
 		if minimum {
 			statistics.MinValue = bound
 			result[i], _ = schemaNode.DecodeStatistics(statistics)
@@ -70,7 +70,7 @@ func (c Cmd) decodeIndexBounds(bounds [][]byte, nullPages []bool, minimum bool, 
 	return result
 }
 
-func offsetIndexMetadata(index *parquet.OffsetIndex) map[string]any {
+func offsetIndexMetadata(index *format.OffsetIndex) map[string]any {
 	locations := make([]map[string]any, 0, len(index.PageLocations))
 	for _, location := range index.PageLocations {
 		if location != nil {

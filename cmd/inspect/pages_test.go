@@ -1,16 +1,20 @@
 package inspect
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/reader"
-	"github.com/hangxie/parquet-go/v3/source"
+	"github.com/apache/thrift/lib/go/thrift"
+	"github.com/parquet-tools/parquet"
+	"github.com/parquet-tools/parquet/format"
 	"github.com/stretchr/testify/require"
 
 	pio "github.com/hangxie/parquet-tools/io"
@@ -42,25 +46,25 @@ var repeatedTagPages = [][][]any{
 }
 
 // pageReadInput gathers readPageValues' inputs, so a test can step in first.
-func pageReadInput(t *testing.T, pr *reader.ParquetReader, rowGroupIndex, columnChunkIndex int) (*parquet.ColumnChunk, *pschema.SchemaNode, []PageInfo) {
+func pageReadInput(t *testing.T, pr *pio.ParquetReader, rowGroupIndex, columnChunkIndex int) (*pschema.SchemaNode, []PageInfo) {
 	t.Helper()
 
 	col := pr.Footer.RowGroups[rowGroupIndex].Columns[columnChunkIndex]
-	pathKey := strings.Join(col.MetaData.PathInSchema, common.ParGoPathDelimiter)
+	pathKey := strings.Join(col.MetaData.PathInSchema, parquet.PathDelimiter)
 	schemaRoot, err := pschema.NewSchemaTree(context.Background(), pr, pschema.SchemaOption{SkipPageEncoding: true})
 	require.NoError(t, err)
 
 	pages, err := Cmd{}.readPages(context.Background(), pr, rowGroupIndex, columnChunkIndex, schemaRoot.GetPathMap()[pathKey])
 	require.NoError(t, err)
 
-	return col, schemaRoot.GetPathMap()[pathKey], pages
+	return schemaRoot.GetPathMap()[pathKey], pages
 }
 
-func pageValues(t *testing.T, pr *reader.ParquetReader, rowGroupIndex, columnChunkIndex, pageIndex int) []any {
+func pageValues(t *testing.T, pr *pio.ParquetReader, rowGroupIndex, columnChunkIndex, pageIndex int) []any {
 	t.Helper()
 
-	col, schemaNode, pages := pageReadInput(t, pr, rowGroupIndex, columnChunkIndex)
-	values, err := Cmd{}.readPageValues(context.Background(), pr, rowGroupIndex, columnChunkIndex, col, schemaNode, pages, pageIndex)
+	schemaNode, pages := pageReadInput(t, pr, rowGroupIndex, columnChunkIndex)
+	values, err := Cmd{}.readPageValues(context.Background(), pr, rowGroupIndex, columnChunkIndex, schemaNode, pages, pageIndex)
 	require.NoError(t, err)
 	return values
 }
@@ -101,24 +105,62 @@ func TestReadPageValuesWithoutOffsetIndex(t *testing.T) {
 	}
 }
 
+// padBeforeIndexes copies a file with pad zero bytes between its column data and its page indexes.
+func padBeforeIndexes(t *testing.T, uri string, pad int) string {
+	t.Helper()
+	data, err := os.ReadFile(uri)
+	require.NoError(t, err)
+	footerStart := len(data) - 8 - int(binary.LittleEndian.Uint32(data[len(data)-8:]))
+
+	footer := format.NewFileMetaData()
+	deserializer := thrift.NewTDeserializer()
+	deserializer.Protocol = thrift.NewTCompactProtocolFactoryConf(&thrift.TConfiguration{}).GetProtocol(deserializer.Transport)
+	require.NoError(t, deserializer.Read(context.Background(), footer, data[footerStart:len(data)-8]))
+
+	indexStart := int64(footerStart)
+	for _, rowGroup := range footer.RowGroups {
+		for _, column := range rowGroup.Columns {
+			for _, offset := range []*int64{column.ColumnIndexOffset, column.OffsetIndexOffset, column.MetaData.BloomFilterOffset} {
+				if offset != nil {
+					indexStart = min(indexStart, *offset)
+					*offset += int64(pad)
+				}
+			}
+		}
+	}
+	serializer := thrift.NewTSerializer()
+	serializer.Protocol = thrift.NewTCompactProtocolFactoryConf(&thrift.TConfiguration{}).GetProtocol(serializer.Transport)
+	footerBytes, err := serializer.Write(context.Background(), footer)
+	require.NoError(t, err)
+
+	out := append([]byte(nil), data[:indexStart]...)
+	out = append(out, make([]byte, pad)...)
+	out = append(out, data[indexStart:footerStart]...)
+	out = append(out, footerBytes...)
+	out = binary.LittleEndian.AppendUint32(out, uint32(len(footerBytes)))
+	out = append(out, "PAR1"...)
+	path := filepath.Join(t.TempDir(), filepath.Base(uri))
+	require.NoError(t, os.WriteFile(path, out, 0o600))
+	return path
+}
+
 func TestReadPageValuesReadsOnlyTargetPage(t *testing.T) {
-	pr, err := pio.NewParquetFileReader(context.Background(), "../../testdata/repeated-row-group.parquet", pio.ReadOption{})
+	// Opening a reader prefetches the file's last 64 KiB, which would hold this small fixture whole.
+	uri := padBeforeIndexes(t, "../../testdata/repeated-row-group.parquet", 64<<10)
+	pr, err := pio.NewParquetFileReader(context.Background(), uri, pio.ReadOption{})
 	require.NoError(t, err)
 	defer func() { _ = pr.PFile.Close() }()
 
 	// The last row group's last page: everything before it used to be read too.
 	rowGroupIndex := len(pr.Footer.RowGroups) - 1
 	pageIndex := len(repeatedTagPages[rowGroupIndex]) - 1
-	col, schemaNode, pages := pageReadInput(t, pr, rowGroupIndex, 1)
+	schemaNode, pages := pageReadInput(t, pr, rowGroupIndex, 1)
 
 	log := &readLog{}
-	pr.PFile = &recordingFile{inner: pr.PFile, log: log}
-	// The reader opened a buffer per column up front, each cloning the file it
-	// was built from; drop them so the read goes through the recording wrapper.
-	require.NoError(t, pr.ReadStopWithContext(context.Background()))
-	clear(pr.ColumnBuffers)
+	// Page values come from a column reader over PFile.
+	pr.PFile = &recordingFile{ReadFile: pr.PFile, log: log}
 
-	values, err := Cmd{}.readPageValues(context.Background(), pr, rowGroupIndex, 1, col, schemaNode, pages, pageIndex)
+	values, err := Cmd{}.readPageValues(context.Background(), pr, rowGroupIndex, 1, schemaNode, pages, pageIndex)
 	require.NoError(t, err)
 	require.Equal(t, repeatedTagPages[rowGroupIndex][pageIndex], values)
 	require.NotEmpty(t, log.reads, "no reads recorded, the wrapper is not in the path")
@@ -135,7 +177,7 @@ func TestReadPageValuesReadsOnlyTargetPage(t *testing.T) {
 		// data page instead of at the chunk.
 		firstDataPage := pages[0].Offset
 		for _, page := range pages {
-			if page.Type == parquet.PageType_DATA_PAGE || page.Type == parquet.PageType_DATA_PAGE_V2 {
+			if page.Type == format.PageType_DATA_PAGE || page.Type == format.PageType_DATA_PAGE_V2 {
 				firstDataPage = page.Offset
 				break
 			}
@@ -145,7 +187,7 @@ func TestReadPageValuesReadsOnlyTargetPage(t *testing.T) {
 	}
 }
 
-func columnChunkExtent(meta *parquet.ColumnMetaData) (int64, int64) {
+func columnChunkExtent(meta *format.ColumnMetaData) (int64, int64) {
 	start := meta.DataPageOffset
 	if meta.DictionaryPageOffset != nil && *meta.DictionaryPageOffset < start {
 		start = *meta.DictionaryPageOffset
@@ -158,40 +200,82 @@ func TestSkipToPageHonorsCanceledContext(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = pr.PFile.Close() }()
 
-	// Row group 1 onwards has rows to skip before the page is reached.
-	col, schemaNode, pages := pageReadInput(t, pr, 1, 1)
+	columnReader, err := pr.OpenColumnReader(context.Background())
+	require.NoError(t, err)
+	defer func() { _ = columnReader.Close() }()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	_, err = Cmd{}.readPageValues(ctx, pr, 1, 1, col, schemaNode, pages, 0)
+	// Row group 1 onwards has rows to skip before the page is reached.
+	_, err = readColumnRows(ctx, columnReader, 1, pr.Footer.RowGroups[0].NumRows, 1)
 	require.ErrorIs(t, err, context.Canceled)
 	require.Contains(t, err.Error(), "failed to skip to page")
 }
 
+func TestReadPageValuesHonorsCanceledContext(t *testing.T) {
+	pr, err := pio.NewParquetFileReader(context.Background(), "../../testdata/repeated-row-group.parquet", pio.ReadOption{})
+	require.NoError(t, err)
+	defer func() { _ = pr.PFile.Close() }()
+
+	schemaNode, pages := pageReadInput(t, pr, 1, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err = Cmd{}.readPageValues(ctx, pr, 1, 1, schemaNode, pages, 0)
+	require.ErrorIs(t, err, context.Canceled)
+	require.Contains(t, err.Error(), "failed to open column reader")
+}
+
+func TestReadPageValuesReportsColumnReadError(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "corrupt-page.parquet")
+	data, err := os.ReadFile("../../testdata/repeated-row-group.parquet")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, data, 0o600))
+
+	pr, err := pio.NewParquetFileReader(context.Background(), path, pio.ReadOption{})
+	require.NoError(t, err)
+	defer pio.CloseParquetFileReader(pr)
+	schemaNode, pages := pageReadInput(t, pr, 0, 1)
+	dataPageIndex := slices.IndexFunc(pages, func(page PageInfo) bool {
+		return page.Type == format.PageType_DATA_PAGE || page.Type == format.PageType_DATA_PAGE_V2
+	})
+	require.NotEqual(t, -1, dataPageIndex)
+
+	// The footer stays readable, so the column reader opens and the page read fails.
+	file, err := os.OpenFile(path, os.O_WRONLY, 0)
+	require.NoError(t, err)
+	_, err = file.WriteAt(bytes.Repeat([]byte{0xff}, 16), pages[dataPageIndex].Offset)
+	require.NoError(t, err)
+	require.NoError(t, file.Close())
+
+	_, err = Cmd{}.readPageValues(context.Background(), pr, 0, 1, schemaNode, pages, dataPageIndex)
+	require.ErrorContains(t, err, "failed to read column values")
+}
+
 func TestOffsetIndexRowRange(t *testing.T) {
-	location := func(offset, firstRow int64) *parquet.PageLocation {
-		return &parquet.PageLocation{Offset: offset, FirstRowIndex: firstRow}
+	location := func(offset, firstRow int64) *format.PageLocation {
+		return &format.PageLocation{Offset: offset, FirstRowIndex: firstRow}
 	}
 
 	testCases := map[string]struct {
-		locations    []*parquet.PageLocation
+		locations    []*format.PageLocation
 		pageOffset   int64
 		rowGroupRows int64
 		firstRow     int64
 		numRows      int64
 		ok           bool
 	}{
-		"first-page":    {[]*parquet.PageLocation{location(4, 0), location(60, 3)}, 4, 5, 0, 3, true},
-		"last-page":     {[]*parquet.PageLocation{location(4, 0), location(60, 3)}, 60, 5, 3, 2, true},
-		"skips-nil":     {[]*parquet.PageLocation{nil, location(60, 0)}, 60, 5, 0, 5, true},
-		"unknown-page":  {[]*parquet.PageLocation{location(4, 0)}, 99, 5, 0, 0, false},
+		"first-page":    {[]*format.PageLocation{location(4, 0), location(60, 3)}, 4, 5, 0, 3, true},
+		"last-page":     {[]*format.PageLocation{location(4, 0), location(60, 3)}, 60, 5, 3, 2, true},
+		"skips-nil":     {[]*format.PageLocation{nil, location(60, 0)}, 60, 5, 0, 5, true},
+		"unknown-page":  {[]*format.PageLocation{location(4, 0)}, 99, 5, 0, 0, false},
 		"no-locations":  {nil, 4, 5, 0, 0, false},
-		"row-overrun":   {[]*parquet.PageLocation{location(4, 0), location(60, 9)}, 4, 5, 0, 0, false},
-		"empty-range":   {[]*parquet.PageLocation{location(4, 3), location(60, 3)}, 4, 5, 0, 0, false},
-		"negative-row":  {[]*parquet.PageLocation{location(4, -1)}, 4, 5, 0, 0, false},
-		"single-page":   {[]*parquet.PageLocation{location(4, 0)}, 4, 5, 0, 5, true},
-		"trailing-nil":  {[]*parquet.PageLocation{location(4, 0), nil}, 4, 5, 0, 5, true},
-		"zero-row-file": {[]*parquet.PageLocation{location(4, 0)}, 4, 0, 0, 0, false},
+		"row-overrun":   {[]*format.PageLocation{location(4, 0), location(60, 9)}, 4, 5, 0, 0, false},
+		"empty-range":   {[]*format.PageLocation{location(4, 3), location(60, 3)}, 4, 5, 0, 0, false},
+		"negative-row":  {[]*format.PageLocation{location(4, -1)}, 4, 5, 0, 0, false},
+		"single-page":   {[]*format.PageLocation{location(4, 0)}, 4, 5, 0, 5, true},
+		"trailing-nil":  {[]*format.PageLocation{location(4, 0), nil}, 4, 5, 0, 5, true},
+		"zero-row-file": {[]*format.PageLocation{location(4, 0)}, 4, 0, 0, 0, false},
 	}
 
 	for name, tc := range testCases {
@@ -213,16 +297,16 @@ func TestColumnHasRepetition(t *testing.T) {
 	require.True(t, columnHasRepetition(pr, 1), "tags is repeated")
 	require.True(t, columnHasRepetition(pr, -1), "unknown column")
 	require.True(t, columnHasRepetition(pr, 99), "unknown column")
-	require.True(t, columnHasRepetition(&reader.ParquetReader{}, 0), "no schema handler")
+	require.True(t, columnHasRepetition(&pio.ParquetReader{}, 0), "no schema handler")
 }
 
 func TestPageValueSlice(t *testing.T) {
 	numValues := func(count int32) *int32 { return &count }
 	pages := []PageInfo{
-		{Type: parquet.PageType_DATA_PAGE},
-		{Type: parquet.PageType_DICTIONARY_PAGE, NumValues: numValues(4)},
-		{Type: parquet.PageType_DATA_PAGE, NumValues: numValues(2)},
-		{Type: parquet.PageType_DATA_PAGE, NumValues: numValues(2)},
+		{Type: format.PageType_DATA_PAGE},
+		{Type: format.PageType_DICTIONARY_PAGE, NumValues: numValues(4)},
+		{Type: format.PageType_DATA_PAGE, NumValues: numValues(2)},
+		{Type: format.PageType_DATA_PAGE, NumValues: numValues(2)},
 	}
 	values := []any{"a", "b", "c"}
 
@@ -234,8 +318,8 @@ func TestPageValueSlice(t *testing.T) {
 	// A writer that does not maintain a page index may end a page mid-row.
 	// Slicing by value count does not care where the row boundaries fall.
 	midRow := []PageInfo{
-		{Type: parquet.PageType_DATA_PAGE, NumValues: numValues(4)},
-		{Type: parquet.PageType_DATA_PAGE, NumValues: numValues(2)},
+		{Type: format.PageType_DATA_PAGE, NumValues: numValues(4)},
+		{Type: format.PageType_DATA_PAGE, NumValues: numValues(2)},
 	}
 	rowGroup := []any{"a", "b", "c", "d", "e", "f"} // rows ["a" "b"] ["c" "d" "e" "f"]
 	require.Equal(t, []any{"a", "b", "c", "d"}, pageValueSlice(rowGroup, midRow, 0))
@@ -264,50 +348,22 @@ func (l *readLog) touches(start, end int64) bool {
 	return false
 }
 
-// recordingFile logs every byte range read, clones for column buffers included.
+// recordingFile logs every byte range read through it.
 type recordingFile struct {
-	inner source.ParquetFileReader
-	log   *readLog
-	pos   int64
+	pio.ReadFile
+	log *readLog
 }
 
-func (f *recordingFile) Read(p []byte) (int, error) {
-	n, err := f.inner.Read(p)
+func (f *recordingFile) ReadAt(p []byte, off int64) (int, error) {
+	n, err := f.ReadFile.ReadAt(p, off)
 	if n > 0 {
-		f.log.add(f.pos, f.pos+int64(n))
-		f.pos += int64(n)
+		f.log.add(off, off+int64(n))
 	}
 	return n, err
 }
 
-func (f *recordingFile) Seek(offset int64, whence int) (int64, error) {
-	pos, err := f.inner.Seek(offset, whence)
-	if err == nil {
-		f.pos = pos
-	}
-	return pos, err
-}
-
-func (f *recordingFile) Close() error { return f.inner.Close() }
-
-func (f *recordingFile) Open(name string) (source.ParquetFileReader, error) {
-	inner, err := f.inner.Open(name)
-	if err != nil {
-		return nil, err
-	}
-	return &recordingFile{inner: inner, log: f.log}, nil
-}
-
-func (f *recordingFile) Clone() (source.ParquetFileReader, error) {
-	inner, err := f.inner.Clone()
-	if err != nil {
-		return nil, err
-	}
-	return &recordingFile{inner: inner, log: f.log}, nil
-}
-
 func TestConvertIndexPageHeader(t *testing.T) {
-	page := (Cmd{}).convertPageHeaderInfo(reader.PageHeaderInfo{PageType: parquet.PageType_INDEX_PAGE}, nil)
+	page := (Cmd{}).convertPageHeaderInfo(parquet.PageHeaderInfo{PageType: format.PageType_INDEX_PAGE}, nil)
 	if page.Note != "Index page (column index)" {
 		t.Fatalf("convertPageHeaderInfo() note = %q", page.Note)
 	}
@@ -319,7 +375,7 @@ func TestPageReadsHonorCanceledContext(t *testing.T) {
 	defer func() { _ = pr.PFile.Close() }()
 
 	col := pr.Footer.RowGroups[0].Columns[0]
-	pathKey := strings.Join(col.MetaData.PathInSchema, common.ParGoPathDelimiter)
+	pathKey := strings.Join(col.MetaData.PathInSchema, parquet.PathDelimiter)
 	schemaRoot, err := pschema.NewSchemaTree(context.Background(), pr, pschema.SchemaOption{SkipPageEncoding: true})
 	require.NoError(t, err)
 	schemaNode := schemaRoot.GetPathMap()[pathKey]
@@ -327,11 +383,11 @@ func TestPageReadsHonorCanceledContext(t *testing.T) {
 	pages, err := (Cmd{}).readPages(context.Background(), pr, 0, 0, schemaNode)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(pages), 2)
-	require.Equal(t, parquet.PageType_DICTIONARY_PAGE, pages[0].Type)
+	require.Equal(t, format.PageType_DICTIONARY_PAGE, pages[0].Type)
 
 	dataPageIndex := -1
 	for i, page := range pages {
-		if page.Type == parquet.PageType_DATA_PAGE || page.Type == parquet.PageType_DATA_PAGE_V2 {
+		if page.Type == format.PageType_DATA_PAGE || page.Type == format.PageType_DATA_PAGE_V2 {
 			dataPageIndex = i
 			break
 		}
@@ -347,11 +403,11 @@ func TestPageReadsHonorCanceledContext(t *testing.T) {
 			return err
 		},
 		"dictionary values": func() error {
-			_, err := (Cmd{}).readDictionaryPageValues(ctx, pr, col, schemaNode, pages[0])
+			_, err := (Cmd{}).readDictionaryPageValues(ctx, pr, 0, 0, schemaNode)
 			return err
 		},
 		"column values": func() error {
-			_, err := (Cmd{}).readPageValues(ctx, pr, 0, 0, col, schemaNode, pages, dataPageIndex)
+			_, err := (Cmd{}).readPageValues(ctx, pr, 0, 0, schemaNode, pages, dataPageIndex)
 			return err
 		},
 	}
