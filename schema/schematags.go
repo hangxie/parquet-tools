@@ -39,7 +39,7 @@ func (s *SchemaNode) getTagMap() map[string]string {
 		return tagMap
 	}
 
-	if s.Type != nil && *s.Type == format.Type_FIXED_LEN_BYTE_ARRAY {
+	if s.GetType() == format.Type_FIXED_LEN_BYTE_ARRAY && s.TypeLength != nil {
 		tagMap["length"] = fmt.Sprint(*s.TypeLength)
 	}
 
@@ -160,13 +160,8 @@ func (s *SchemaNode) updateTagFromConvertedType(tagMap map[string]string) {
 	case format.ConvertedType_MAP:
 		s.updateTagForMap(tagMap)
 	case format.ConvertedType_DECIMAL:
-		tagMap["scale"] = fmt.Sprint(*s.Scale)
-		tagMap["precision"] = fmt.Sprint(*s.Precision)
-		if *s.Type == format.Type_FIXED_LEN_BYTE_ARRAY {
-			tagMap["length"] = fmt.Sprint(*s.TypeLength)
-		}
-	case format.ConvertedType_INTERVAL:
-		tagMap["length"] = "12"
+		tagMap["scale"] = fmt.Sprint(s.GetScale())
+		tagMap["precision"] = fmt.Sprint(s.GetPrecision())
 	}
 }
 

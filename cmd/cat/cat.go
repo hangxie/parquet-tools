@@ -185,6 +185,10 @@ func (c Cmd) outputRows(ctx context.Context, fileReader *pio.ParquetReader, outp
 		return c.bufferedPrinter(gctx, outputChan, output, header)
 	})
 
+	// Rows are converted by the library's schema, which leaves out the annotations readers must ignore;
+	// fileReader.SchemaHandler keeps them as the file stores them.
+	rowSchema := fileReader.Schema()
+
 	// Start encoder goroutines (number is determined by concurrency)
 	var encodersWg sync.WaitGroup
 	encodersWg.Add(concurrency)
@@ -192,7 +196,7 @@ func (c Cmd) outputRows(ctx context.Context, fileReader *pio.ParquetReader, outp
 	for range concurrency {
 		g.Go(func() error {
 			defer encodersWg.Done()
-			return c.encoder(gctx, rowChan, outputChan, budget, fileReader.SchemaHandler, fieldList, unknownCols)
+			return c.encoder(gctx, rowChan, outputChan, budget, rowSchema, fieldList, unknownCols)
 		})
 	}
 

@@ -43,6 +43,20 @@ var legacyTimes = []any{
 	LegacyTimes{-1, -1, 86399999, 86399999999},
 }
 
+// Mismatched holds columns to annotate with types their physical type cannot store.
+type Mismatched struct {
+	UUID     []byte `parquet:"name=uuid, type=FIXED_LEN_BYTE_ARRAY, length=8"`
+	Float16  []byte `parquet:"name=float16, type=FIXED_LEN_BYTE_ARRAY, length=8"`
+	Interval []byte `parquet:"name=interval, type=FIXED_LEN_BYTE_ARRAY, length=8"`
+	Geometry []byte `parquet:"name=geometry, type=FIXED_LEN_BYTE_ARRAY, length=8"`
+	BSON     int32  `parquet:"name=bson, type=INT32"`
+}
+
+var mismatched = []any{
+	Mismatched{[]byte("uuid---1"), []byte("float--1"), []byte("interva1"), []byte("geometr1"), 1},
+	Mismatched{[]byte("uuid---2"), []byte("float--2"), []byte("interva2"), []byte("geometr2"), 2},
+}
+
 func main() {
 	// Lengths past the end of the file once made readers allocate them before reading.
 	const pastEOF = 1 << 30
@@ -84,6 +98,15 @@ func main() {
 			for _, se := range md.Schema {
 				se.LogicalType = nil
 			}
+		}},
+		// The spec has readers ignore an annotation on a physical type it does not belong to:
+		// https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#unsupported-logical-types
+		{name: "mismatched-annotations.parquet", magic: "PAR1", rows: mismatched, patch: func(md *format.FileMetaData) {
+			md.Schema[1].LogicalType = &format.LogicalType{UUID: format.NewUUIDType()}
+			md.Schema[2].LogicalType = &format.LogicalType{FLOAT16: format.NewFloat16Type()}
+			md.Schema[3].ConvertedType = new(format.ConvertedType_INTERVAL)
+			md.Schema[4].LogicalType = &format.LogicalType{GEOMETRY: format.NewGeometryType()}
+			md.Schema[5].ConvertedType = new(format.ConvertedType_BSON)
 		}},
 		{name: "footer-length-past-eof.parquet", magic: "PAR1", footerLen: pastEOF, patch: func(*format.FileMetaData) {}},
 		{name: "page-index-past-eof.parquet", magic: "PAR1", patch: func(md *format.FileMetaData) {

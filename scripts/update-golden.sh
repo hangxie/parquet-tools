@@ -195,6 +195,9 @@ $PT cat --format json "$TESTDATA_DIR/non-finite.parquet" | format_json > "$GOLDE
 # cat-non-finite.jsonl
 $PT cat --format jsonl "$TESTDATA_DIR/non-finite.parquet" | format_jsonl > "$GOLDEN_DIR/cat-non-finite.jsonl"
 
+# cat-mismatched-annotations.json
+$PT cat --format json "$TESTDATA_DIR/mismatched-annotations.parquet" | format_json > "$GOLDEN_DIR/cat-mismatched-annotations.json"
+
 # cat-case-colliding-columns.json (also what split, merge, transcode and retype must write from it)
 $PT cat --format json "$TESTDATA_DIR/case-colliding-columns.parquet" | format_json > "$GOLDEN_DIR/cat-case-colliding-columns.json"
 

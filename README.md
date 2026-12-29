@@ -1624,6 +1624,8 @@ A row group's column chunks follow the schema's leaves in order, so every comman
 
 A column whose physical type the format does not define shows as `<UNSET>`. `meta`, `inspect`, `schema`, `size`, and `row-count` work on such a file, while `inspect --page` on that column fails, and so do the commands that read rows: `cat`, `split`, `merge`, `transcode`, and `retype`. When a column chunk itself is invalid, such as one whose compressed size is 0, `meta`, `size`, and `row-count` still work.
 
+An annotation that does not suit its column's physical type, such as `UUID` on 8 bytes, is ignored when `cat` prints the values, as the [Parquet specification](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#unsupported-logical-types) asks of readers. `schema` and `meta` still show it as stored. Up to v1.58.6, `cat` failed on `UUID`, `FLOAT16`, `INTERVAL`, `GEOMETRY`, and `BSON` columns like this.
+
 Use `--skip-page-encoding` to skip reading page encoding information. This can speed up the command for remote files as it avoids reading page headers for each column.
 
 #### Show Meta Data
