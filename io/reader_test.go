@@ -106,6 +106,9 @@ func TestBuildReaderOptions(t *testing.T) {
 			option: ReadOption{FooterKey: new("MDEyMzQ1Njc4OTAxMjM0NQ")},
 			errMsg: "invalid base64 footer key",
 		},
+		"ignore-crc": {
+			option: ReadOption{IgnoreCRC: true},
+		},
 		"valid-column-key": {
 			option: ReadOption{ColumnKeys: []string{"double_field=" + testDoubleFieldKey}},
 		},
@@ -126,7 +129,7 @@ func TestBuildReaderOptions(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			require.Len(t, opts, len(tc.option.ColumnKeys)+boolToInt(tc.option.FooterKey != nil)+boolToInt(tc.option.AADPrefix != nil))
+			require.Len(t, opts, len(tc.option.ColumnKeys)+boolToInt(tc.option.FooterKey != nil)+boolToInt(tc.option.AADPrefix != nil)+boolToInt(tc.option.IgnoreCRC))
 		})
 	}
 }
@@ -148,6 +151,42 @@ func TestNewParquetFileReaderValidatesKeysBeforeOpening(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			_, err := NewParquetFileReader(context.Background(), missing, tc.option)
 			require.ErrorContains(t, err, tc.errMsg)
+		})
+	}
+}
+
+func TestIgnoreCRC(t *testing.T) {
+	data, err := os.ReadFile("../testdata/crc32.parquet")
+	require.NoError(t, err)
+	// The first page is stored uncompressed and ends with its value, at the offset the second page starts.
+	const secondPage = 68
+	require.Equal(t, "nike", string(data[secondPage-4:secondPage]))
+	data[secondPage-1] = 'o'
+	path := filepath.Join(t.TempDir(), "bad-crc.parquet")
+	require.NoError(t, os.WriteFile(path, data, 0o600))
+
+	for name, ignore := range map[string]bool{"checked": false, "ignored": true} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			pr, err := NewParquetFileReader(ctx, path, ReadOption{IgnoreCRC: ignore})
+			require.NoError(t, err)
+			defer CloseParquetFileReader(pr)
+			columns, err := pr.OpenColumnReader(ctx)
+			require.NoError(t, err)
+			defer func() { require.NoError(t, columns.Close()) }()
+
+			rows := make([]any, 1)
+			_, rowErr := pr.ReadRows(ctx, rows)
+			values, _, _, columnErr := columns.ReadColumn(ctx, columns.Schema().Leaves()[0], 1)
+			if !ignore {
+				require.ErrorContains(t, rowErr, "CRC mismatch")
+				require.ErrorContains(t, columnErr, "CRC mismatch")
+				return
+			}
+			require.NoError(t, rowErr)
+			require.Contains(t, fmt.Sprint(rows[0]), "niko")
+			require.NoError(t, columnErr)
+			require.Equal(t, []any{"niko"}, values)
 		})
 	}
 }

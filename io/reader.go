@@ -33,6 +33,7 @@ type ReadOption struct {
 	HTTPExtraHeaders       map[string]string `mapsep:"," help:"(HTTP URI only) extra HTTP headers." default:""`
 	HTTPIgnoreTLSError     bool              `help:"(HTTP and S3 URI) ignore TLS error." default:"false"`
 	HTTPMultipleConnection bool              `help:"(HTTP URI only) use multiple HTTP connection." default:"false"`
+	IgnoreCRC              bool              `name:"ignore-crc" help:"read pages whose stored CRC32 checksum does not match their data instead of failing." default:"false"`
 	ObjectVersion          *string           `help:"(S3, GCS, and Azure only) object version."`
 	KeyFile                *string           `name:"key-file" xor:"rkey-fk-fke,rkey-fk-ape,rkey-fk-cke,rkey-ap-fke,rkey-ap-ape,rkey-ap-cke,rkey-ck-fke,rkey-ck-ape,rkey-ck-cke" group:"Encryption" help:"path to a JSON file containing decryption keys ({footer_key, aad_prefix, column_keys}); a '_env' variant of each field names an environment variable holding the value instead. Cannot be combined with plain key flags or -env key flags."`
 	MaxDecodedBatchBytes   int64             `name:"max-decoded-batch-bytes" group:"Read Limits" help:"Maximum DELTA_BYTE_ARRAY value bytes decoded per 1,024 values; 0 uses the default of 268435456, -1 disables the limit (unsafe for untrusted files)." default:"0"`
@@ -65,6 +66,10 @@ func buildReaderOptions(opt ReadOption) ([]parquet.ReaderOption, error) {
 	opts, err := buildLimitOptions(opt)
 	if err != nil {
 		return nil, err
+	}
+
+	if opt.IgnoreCRC {
+		opts = append(opts, parquet.WithCRCMode(parquet.CRCIgnore))
 	}
 
 	if opt.FooterKey != nil {

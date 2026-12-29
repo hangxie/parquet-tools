@@ -283,6 +283,7 @@ Flags:
       --http-extra-headers=         (HTTP URI only) extra HTTP headers.
       --http-ignore-tls-error       (HTTP and S3 URI) ignore TLS error.
       --http-multiple-connection    (HTTP URI only) use multiple HTTP connection.
+      --ignore-crc                  read pages whose stored CRC32 checksum does not match their data instead of failing.
       --object-version=""           (S3, GCS, and Azure only) object version.
 ```
 
@@ -1012,6 +1013,12 @@ $ parquet-tools transcode -s input.parquet --write-crc output.parquet
 ```
 
 Commands that read values check these checksums and fail when one does not match. Up to v1.58.6 they were not checked, and `--write-crc` on an encrypted file stored checksums of the unencrypted data, which the Parquet specification does not allow. Reading such a file now fails with a CRC mismatch.
+
+Every command that reads Parquet files accepts `--ignore-crc` to skip the check. Use it to look at a damaged file, whose values may then be wrong, or to rewrite an encrypted file from v1.58.6 or earlier with correct checksums:
+
+```bash
+$ parquet-tools transcode -s old.parquet --footer-key $KEY --ignore-crc --write-crc --encrypt-all-columns --writer-footer-key $KEY new.parquet
+```
 
 **Input Validation (`--enforce-utf8`):**
 
