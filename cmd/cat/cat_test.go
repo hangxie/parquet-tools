@@ -702,13 +702,13 @@ func TestCmdEncoder(t *testing.T) {
 	}
 }
 
-// unreadableFile fails every read; in cat's path only the column readers that look up page encodings read through it.
-type unreadableFile struct {
-	pio.ReadFile
+// headerlessReader fails every page header lookup; in cat's path only page encodings need one.
+type headerlessReader struct {
+	pio.Reader
 }
 
-func (unreadableFile) ReadAt([]byte, int64) (int, error) {
-	return 0, errors.New("read through the reader's file")
+func (headerlessReader) GetFirstDataPageHeader(context.Context, int32, int32) (*parquet.PageHeaderInfo, error) {
+	return nil, errors.New("page header lookup")
 }
 
 // writeGarbledBloomFilters copies uri with every bloom filter header overwritten, so sizing one fails.
@@ -751,7 +751,7 @@ func TestOutputRowsSkipsUnusedSchemaMetadata(t *testing.T) {
 				fileReader, err := pio.NewParquetFileReader(context.Background(), fixture.uri, pio.ReadOption{})
 				require.NoError(t, err)
 				defer func() { require.NoError(t, fileReader.PFile.Close()) }()
-				fileReader.PFile = unreadableFile{fileReader.PFile}
+				fileReader.Reader = headerlessReader{fileReader.Reader}
 
 				_, err = pschema.NewSchemaTree(context.Background(), fileReader, fixture.skipped)
 				require.Error(t, err, "the fixture must make reading that metadata fail")

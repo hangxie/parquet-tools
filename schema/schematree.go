@@ -19,7 +19,7 @@ import (
 // readFirstDataPageEncoding reads the first data page header to get its encoding.
 // Uses the parquet-go library's GetFirstDataPageHeader which efficiently reads only
 // the first data page, skipping any dictionary pages.
-func readFirstDataPageEncoding(ctx context.Context, pr *parquet.ColumnReader, rowGroupIndex, columnIndex int) (format.Encoding, error) {
+func readFirstDataPageEncoding(ctx context.Context, pr pio.Reader, rowGroupIndex, columnIndex int) (format.Encoding, error) {
 	headerInfo, err := pr.GetFirstDataPageHeader(ctx, int32(rowGroupIndex), int32(columnIndex))
 	// A broken chunk's error can come with the page header, and the encoding is all this needs.
 	if headerInfo == nil {
@@ -90,15 +90,7 @@ func buildEncodingMap(ctx context.Context, pr *pio.ParquetReader) (map[string]st
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(workers)
 
-	// A reader serves one goroutine at a time; at most one is opened per worker.
-	readers := make(chan *parquet.ColumnReader, workers)
-	defer func() {
-		close(readers)
-		for cr := range readers {
-			_ = cr.Close()
-		}
-	}()
-
+	// Page header lookups may share the open reader, so the footer is decoded only once.
 	for colIndex, col := range columns {
 		g.Go(func() error {
 			// Without metadata there is no column path, and a panic here would
@@ -113,19 +105,8 @@ func buildEncodingMap(ctx context.Context, pr *pio.ParquetReader) (map[string]st
 				return nil
 			}
 
-			var columnReader *parquet.ColumnReader
-			select {
-			case columnReader = <-readers:
-			default:
-				var err error
-				if columnReader, err = pr.OpenColumnReader(gctx); err != nil {
-					return fmt.Errorf("failed to open reader for column [%s]: %w", pathKey, err)
-				}
-			}
-			defer func() { readers <- columnReader }()
-
 			// Read just the first data page header to get encoding
-			encoding, err := readFirstDataPageEncoding(gctx, columnReader, rgIndex, colIndex)
+			encoding, err := readFirstDataPageEncoding(gctx, pr.Reader, rgIndex, colIndex)
 			if err != nil {
 				return fmt.Errorf("failed to read encoding for column [%s]: %w", pathKey, err)
 			}

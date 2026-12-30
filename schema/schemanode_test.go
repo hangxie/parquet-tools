@@ -1,16 +1,18 @@
 package schema
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	goformat "go/format"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
+	"github.com/parquet-tools/parquet-go"
 	"github.com/parquet-tools/parquet-go/format"
 	"github.com/stretchr/testify/require"
 
@@ -112,10 +114,9 @@ func TestNewSchemaTree(t *testing.T) {
 
 	t.Run("encoding map error propagates", func(t *testing.T) {
 		ctx := t.Context()
-		pr, err := pio.NewParquetFileReader(ctx, "../testdata/good.parquet", pio.ReadOption{})
+		pr, err := pio.NewParquetFileReader(ctx, "../testdata/mislabeled-page-type.parquet", pio.ReadOption{})
 		require.NoError(t, err)
 		defer pio.CloseParquetFileReader(pr)
-		require.NoError(t, pr.PFile.Close())
 
 		_, err = NewSchemaTree(context.Background(), pr, SchemaOption{})
 		require.Error(t, err)
@@ -182,41 +183,52 @@ func TestBuildEncodingMap(t *testing.T) {
 		})
 	}
 
-	t.Run("clone error propagates", func(t *testing.T) {
-		ctx := t.Context()
-		pr, err := pio.NewParquetFileReader(ctx, "../testdata/good.parquet", pio.ReadOption{})
+	t.Run("read encoding error propagates", func(t *testing.T) {
+		pr, err := pio.NewParquetFileReader(context.Background(), "../testdata/mislabeled-page-type.parquet", pio.ReadOption{})
 		require.NoError(t, err)
 		defer pio.CloseParquetFileReader(pr)
-		require.NoError(t, pr.PFile.Close())
 
 		_, err = buildEncodingMap(context.Background(), pr)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "failed to open reader for column")
+		require.Contains(t, err.Error(), "failed to read encoding for column [Shoe_name]")
 	})
 
-	t.Run("read encoding error propagates", func(t *testing.T) {
-		// Corrupt the first data page header but keep the footer, which every column reader reads first.
-		tmpFile := t.TempDir() + "/read-error.parquet"
-		data, err := os.ReadFile("../testdata/good.parquet")
+	t.Run("columns share the open reader", func(t *testing.T) {
+		pr, err := pio.NewParquetFileReader(context.Background(), "../testdata/all-types.parquet", pio.ReadOption{})
 		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(tmpFile, data, 0o644))
+		defer pio.CloseParquetFileReader(pr)
+		want, err := buildEncodingMap(context.Background(), pr)
+		require.NoError(t, err)
 
-		pr, err := pio.NewParquetFileReader(context.Background(), tmpFile, pio.ReadOption{})
+		// Reads through the file after it was opened would fail, so every header must come through pr.Reader.
+		pr.PFile = unreadableFile{pr.PFile}
+		inspected := &countingReader{Reader: pr.Reader}
+		pr.Reader = inspected
+		got, err := buildEncodingMap(context.Background(), pr)
 		require.NoError(t, err)
-		defer func() {
-			_ = pr.PFile.Close()
-		}()
-
-		file, err := os.OpenFile(tmpFile, os.O_WRONLY, 0)
-		require.NoError(t, err)
-		_, err = file.WriteAt(bytes.Repeat([]byte{0xff}, 16), pr.Footer.RowGroups[0].Columns[0].MetaData.DataPageOffset)
-		require.NoError(t, err)
-		require.NoError(t, file.Close())
-
-		_, err = buildEncodingMap(context.Background(), pr)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "failed to read encoding")
+		require.Equal(t, want, got)
+		require.EqualValues(t, len(got), inspected.calls.Load())
 	})
+}
+
+// unreadableFile fails every read, so a reader opened on it after the fact cannot read pages.
+type unreadableFile struct {
+	pio.ReadFile
+}
+
+func (unreadableFile) ReadAt([]byte, int64) (int, error) {
+	return 0, errors.New("read through the file after open")
+}
+
+// countingReader counts the page headers read through it.
+type countingReader struct {
+	pio.Reader
+	calls atomic.Int64
+}
+
+func (r *countingReader) GetFirstDataPageHeader(ctx context.Context, rowGroupIndex, columnChunkIndex int32) (*parquet.PageHeaderInfo, error) {
+	r.calls.Add(1)
+	return r.Reader.GetFirstDataPageHeader(ctx, rowGroupIndex, columnChunkIndex)
 }
 
 func TestSchemaNodeGetPathMap(t *testing.T) {
