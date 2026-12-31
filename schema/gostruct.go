@@ -15,24 +15,45 @@ type goStructNode struct {
 }
 
 var goTypeStrMap = map[format.Type]string{
-	format.Type_BOOLEAN:              "bool",
-	format.Type_INT32:                "int32",
-	format.Type_INT64:                "int64",
-	format.Type_INT96:                "string",
-	format.Type_FLOAT:                "float32",
-	format.Type_DOUBLE:               "float64",
-	format.Type_BYTE_ARRAY:           "string",
-	format.Type_FIXED_LEN_BYTE_ARRAY: "string",
+	format.Type_BOOLEAN: "bool",
+	format.Type_INT32:   "int32",
+	format.Type_INT64:   "int64",
+	format.Type_FLOAT:   "float32",
+	format.Type_DOUBLE:  "float64",
 }
 
 func (n goStructNode) asScalar() (string, error) {
 	if n.Type == nil {
 		return "", fmt.Errorf("type not set")
 	}
+	switch *n.Type {
+	case format.Type_BYTE_ARRAY, format.Type_FIXED_LEN_BYTE_ARRAY, format.Type_INT96:
+		if n.requireComparable || n.isText() {
+			return "string", nil
+		}
+		return "[]byte", nil
+	}
 	if typeStr, ok := goTypeStrMap[*n.Type]; ok {
 		return typeStr, nil
 	}
 	return "", fmt.Errorf("unknown type: %d", *n.Type)
+}
+
+func (n goStructNode) isText() bool {
+	if n.GetType() != format.Type_BYTE_ARRAY {
+		return false
+	}
+	if lt := n.LogicalType; lt != nil {
+		return lt.IsSetSTRING() || lt.IsSetENUM() || lt.IsSetJSON()
+	}
+	if n.ConvertedType == nil {
+		return false
+	}
+	switch *n.ConvertedType {
+	case format.ConvertedType_UTF8, format.ConvertedType_ENUM, format.ConvertedType_JSON:
+		return true
+	}
+	return false
 }
 
 func (n goStructNode) asStruct() (string, error) {
@@ -171,10 +192,7 @@ func (n goStructNode) String() (string, error) {
 	case n.Type == nil && (n.ConvertedType == nil || n.isUnreadMapGroup()):
 		typeStr, err = n.asStruct()
 	default:
-		typeStr, err = goStructNode{
-			SchemaNode:     n.SchemaNode,
-			ForceCamelCase: n.ForceCamelCase,
-		}.asScalar()
+		typeStr, err = n.asScalar()
 	}
 	if err != nil {
 		return "", err

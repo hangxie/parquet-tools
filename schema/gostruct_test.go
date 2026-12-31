@@ -401,3 +401,37 @@ func TestGoStructVariant(t *testing.T) {
 		require.Contains(t, src, want)
 	}
 }
+
+func TestGoStructBinaryTypes(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		physical  format.Type
+		converted *format.ConvertedType
+		logical   *format.LogicalType
+		key       bool
+		want      string
+	}{
+		{"binary", format.Type_BYTE_ARRAY, nil, nil, false, "[]byte"},
+		{"fixed", format.Type_FIXED_LEN_BYTE_ARRAY, nil, nil, false, "[]byte"},
+		{"int96", format.Type_INT96, nil, nil, false, "[]byte"},
+		{"binary key", format.Type_BYTE_ARRAY, nil, nil, true, "string"},
+		{"fixed key", format.Type_FIXED_LEN_BYTE_ARRAY, nil, nil, true, "string"},
+		{"int96 key", format.Type_INT96, nil, nil, true, "string"},
+		{"utf8", format.Type_BYTE_ARRAY, new(format.ConvertedType_UTF8), nil, false, "string"},
+		{"enum", format.Type_BYTE_ARRAY, new(format.ConvertedType_ENUM), nil, false, "string"},
+		{"json", format.Type_BYTE_ARRAY, new(format.ConvertedType_JSON), nil, false, "string"},
+		{"bson", format.Type_BYTE_ARRAY, new(format.ConvertedType_BSON), nil, false, "[]byte"},
+		{"logical string", format.Type_BYTE_ARRAY, nil, &format.LogicalType{STRING: &format.StringType{}}, false, "string"},
+		{"logical enum", format.Type_BYTE_ARRAY, nil, &format.LogicalType{ENUM: &format.EnumType{}}, false, "string"},
+		{"logical json", format.Type_BYTE_ARRAY, nil, &format.LogicalType{JSON: &format.JsonType{}}, false, "string"},
+		{"logical bson", format.Type_BYTE_ARRAY, nil, &format.LogicalType{BSON: &format.BsonType{}}, false, "[]byte"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			node := goStructNode{requireComparable: tc.key}
+			node.Type, node.ConvertedType, node.LogicalType = &tc.physical, tc.converted, tc.logical
+			got, err := node.String()
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got)
+		})
+	}
+}
