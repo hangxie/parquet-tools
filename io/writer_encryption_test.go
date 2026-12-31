@@ -404,6 +404,7 @@ func TestApplyWriterKeyFile(t *testing.T) {
 }
 
 func TestWriterOpts(t *testing.T) {
+	const defaults = 3 // CreatedBy, DataPageVersion, NP
 	keyBytes := []byte{0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb}
 	base64StdKey := base64.StdEncoding.EncodeToString(keyBytes)
 	base64URLKey := base64.URLEncoding.EncodeToString(keyBytes)
@@ -416,19 +417,19 @@ func TestWriterOpts(t *testing.T) {
 	}{
 		"all-fields-set": {
 			option:      WriteOption{CompressionCodec: "SNAPPY", DataPageVersion: 2, PageSize: 2048, RowGroupSize: 4096},
-			expectedLen: 5,
+			expectedLen: defaults + 3,
 		},
 		"valid-gzip": {
 			option:      WriteOption{CompressionCodec: "GZIP", DataPageVersion: 1, PageSize: 1024, RowGroupSize: 2048},
-			expectedLen: 5,
+			expectedLen: defaults + 3,
 		},
 		"valid-compression-level": {
 			option:      WriteOption{CompressionCodec: "GZIP", CompressionLevel: []string{"GZIP=6,ZSTD=3"}, DataPageVersion: 1, PageSize: 1024, RowGroupSize: 2048},
-			expectedLen: 7,
+			expectedLen: defaults + 5,
 		},
 		"defaults-only": {
 			option:      WriteOption{},
-			expectedLen: 2, // DataPageVersion + NP
+			expectedLen: defaults,
 		},
 		"invalid-compression": {
 			option: WriteOption{CompressionCodec: "INVALID"},
@@ -440,23 +441,23 @@ func TestWriterOpts(t *testing.T) {
 		},
 		"valid-footer-key-16": {
 			option:      WriteOption{WriterFooterKey: testWriterKeyBase64(16)},
-			expectedLen: 3,
+			expectedLen: defaults + 1,
 		},
 		"valid-footer-key-24": {
 			option:      WriteOption{WriterFooterKey: testWriterKeyBase64(24)},
-			expectedLen: 3,
+			expectedLen: defaults + 1,
 		},
 		"valid-footer-key-32": {
 			option:      WriteOption{WriterFooterKey: testWriterKeyBase64(32)},
-			expectedLen: 3,
+			expectedLen: defaults + 1,
 		},
 		"aad-prefix-stored": {
 			option:      WriteOption{WriterFooterKey: testWriterKeyBase64(16), WriterAADPrefix: new("YWFk")},
-			expectedLen: 4,
+			expectedLen: defaults + 2,
 		},
 		"aad-prefix-supplied": {
 			option:      WriteOption{WriterFooterKey: testWriterKeyBase64(16), WriterAADPrefix: new("YWFk"), WriterSupplyAADPrefix: true},
-			expectedLen: 5,
+			expectedLen: defaults + 3,
 		},
 		"aad-prefix-invalid-base64": {
 			option: WriteOption{WriterFooterKey: testWriterKeyBase64(16), WriterAADPrefix: new("not base64!")},
@@ -476,7 +477,7 @@ func TestWriterOpts(t *testing.T) {
 		},
 		"valid-footer-key-standard-base64": {
 			option:      WriteOption{WriterFooterKey: &base64StdKey},
-			expectedLen: 3,
+			expectedLen: defaults + 1,
 		},
 		"reject-url-safe-base64-footer-key": {
 			option: WriteOption{WriterFooterKey: &base64URLKey},
@@ -499,7 +500,7 @@ func TestWriterOpts(t *testing.T) {
 				WriterFooterKey:  testWriterKeyBase64(16),
 				WriterColumnKeys: []string{"name=" + *testWriterKeyBase64(16)},
 			},
-			expectedLen: 4,
+			expectedLen: defaults + 2,
 		},
 		"invalid-column-key-format": {
 			option: WriteOption{
@@ -548,7 +549,7 @@ func TestWriterOpts(t *testing.T) {
 				WriterFooterKey: testWriterKeyBase64(16),
 				PlaintextFooter: true,
 			},
-			expectedLen: 4,
+			expectedLen: defaults + 2,
 		},
 		"plaintext-footer-with-column-key": {
 			option: WriteOption{
@@ -556,7 +557,7 @@ func TestWriterOpts(t *testing.T) {
 				WriterColumnKeys: []string{"name=" + *testWriterKeyBase64(16)},
 				PlaintextFooter:  true,
 			},
-			expectedLen: 5,
+			expectedLen: defaults + 3,
 		},
 		"plaintext-footer-with-encrypt-all-columns": {
 			option: WriteOption{
@@ -564,7 +565,7 @@ func TestWriterOpts(t *testing.T) {
 				EncryptAllColumns: true,
 				PlaintextFooter:   true,
 			},
-			expectedLen: 4,
+			expectedLen: defaults + 2,
 		},
 		"plaintext-footer-with-sentinel-column": {
 			option: WriteOption{
@@ -572,21 +573,21 @@ func TestWriterOpts(t *testing.T) {
 				WriterColumnKeys: []string{"name=@footer-key"},
 				PlaintextFooter:  true,
 			},
-			expectedLen: 5,
+			expectedLen: defaults + 3,
 		},
 		"valid-footer-key-sentinel-column": {
 			option: WriteOption{
 				WriterFooterKey:  testWriterKeyBase64(16),
 				WriterColumnKeys: []string{"name=@footer-key"},
 			},
-			expectedLen: 4,
+			expectedLen: defaults + 2,
 		},
 		"valid-encrypt-all-columns": {
 			option: WriteOption{
 				WriterFooterKey:   testWriterKeyBase64(16),
 				EncryptAllColumns: true,
 			},
-			expectedLen: 3,
+			expectedLen: defaults + 1,
 		},
 		"encrypt-all-columns-without-footer-key": {
 			option: WriteOption{EncryptAllColumns: true},
@@ -597,15 +598,15 @@ func TestWriterOpts(t *testing.T) {
 				WriterFooterKey:     testWriterKeyBase64(16),
 				EncryptionAlgorithm: writerEncryptionAlgorithmAESGCMCTRV1,
 			},
-			expectedLen: 4,
+			expectedLen: defaults + 2,
 		},
 		"ctr-algorithm-without-footer-key": {
 			option:      WriteOption{EncryptionAlgorithm: writerEncryptionAlgorithmAESGCMCTRV1},
-			expectedLen: 2, // DataPageVersion + NP; algorithm alone is not an encryption trigger
+			expectedLen: defaults, // The algorithm alone does not enable encryption.
 		},
 		"explicit-default-algorithm-without-footer-key": {
 			option:      WriteOption{EncryptionAlgorithm: writerEncryptionAlgorithmAESGCMV1},
-			expectedLen: 2,
+			expectedLen: defaults,
 		},
 		"invalid-algorithm": {
 			option: WriteOption{EncryptionAlgorithm: "AES-GCM-V2"},
