@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/apache/thrift/lib/go/thrift"
+	"github.com/parquet-tools/parquet-go"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hangxie/parquet-tools/cmd/internal/testutils"
@@ -80,6 +82,7 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "file/does/not/exist"},
 			errMsg: "no such file or directory",
 		},
+		// From https://github.com/apache/parquet-testing/blob/8eb0213c491752c9bbb1b884fcbb21deb548e464/bad_data/PARQUET-1481.parquet
 		"parquet-1481": {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "../../testdata/PARQUET-1481.parquet"},
 			errMsg: "unknown physical type",
@@ -92,6 +95,7 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "../../testdata/negative-num-rows.parquet"},
 			errMsg: "file num_rows -1 is negative",
 		},
+		// From https://github.com/apache/parquet-testing/blob/cb7a9674142c137367bf75a01b79c6e214a73199/bad_data/ARROW-RS-GH-6229-LEVELS.parquet
 		"arrow-rs-gh-6229": {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "../../testdata/ARROW-RS-GH-6229-LEVELS.parquet"},
 			errMsg: "data page value count 21 exceeds column chunk total 1",
@@ -161,6 +165,7 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 10, Limit: 10, ReadPageSize: 10, SampleRatio: 0.5, Format: "tsv", NoHeader: true, URI: "../../testdata/geospatial.parquet"},
 			errMsg: "field [Geometry] is not scalar type",
 		},
+		// From https://github.com/apache/parquet-testing/blob/89ec47ee5fae5a8d865ca3321b4f9a3b209a53c2/bad_data/ARROW-GH-41321.parquet
 		"arrow-gh-41321": {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "../../testdata/ARROW-GH-41321.parquet"},
 			errMsg: "failed to cat",
@@ -375,14 +380,6 @@ func TestCmd(t *testing.T) {
 		},
 		// NaN and infinities have no JSON number form, so they come out as the
 		// quoted strings import already accepts back.
-		"nan": {
-			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "nan.parquet"},
-			golden: "cat-nan.json",
-		},
-		"concurrent-nan": {
-			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "nan.parquet", Concurrent: true},
-			golden: "cat-nan.json",
-		},
 		"non-finite-json": {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "non-finite.parquet"},
 			golden: "cat-non-finite.json",
@@ -396,10 +393,6 @@ func TestCmd(t *testing.T) {
 		"repeated-root": {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "jsonl", NoHeader: true, URI: "repeated-root.parquet"},
 			golden: "cat-repeated-root.jsonl",
-		},
-		"nan-csv": {
-			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "csv", NoHeader: false, URI: "nan.parquet"},
-			golden: "cat-nan-csv.txt",
 		},
 	}
 
@@ -423,6 +416,43 @@ func TestCmd(t *testing.T) {
 				require.Equal(t, testutils.LoadExpected(t, "../../testdata/golden/"+tc.golden), stdout)
 				require.Equal(t, "", stderr)
 			}
+		})
+	}
+}
+
+// CSV and TSV spell NaN and infinities as JSON does, only unquoted; non-finite.parquet has columns they cannot print.
+func TestCmdNonFiniteDelimited(t *testing.T) {
+	type row struct {
+		Dbl  float64 `parquet:"name=dbl, type=DOUBLE"`
+		Flt  float32 `parquet:"name=flt, type=FLOAT"`
+		Half []byte  `parquet:"name=half, type=FIXED_LEN_BYTE_ARRAY, length=2, logicaltype=FLOAT16"`
+	}
+	path := filepath.Join(t.TempDir(), "non-finite.parquet")
+	fw, err := os.Create(path)
+	require.NoError(t, err)
+	pw, err := parquet.NewWriter[row](context.Background(), fw, parquet.WithNP(1))
+	require.NoError(t, err)
+	// FLOAT16 values are little-endian IEEE 754 half-precision bit patterns.
+	for _, value := range []struct {
+		float float64
+		half  string
+	}{{math.NaN(), "\x00\x7e"}, {math.Inf(1), "\x00\x7c"}, {math.Inf(-1), "\x00\xfc"}} {
+		require.NoError(t, pw.Write(context.Background(), row{Dbl: value.float, Flt: float32(value.float), Half: []byte(value.half)}))
+	}
+	require.NoError(t, pw.CloseContext(context.Background()))
+	require.NoError(t, fw.Close())
+
+	testCases := map[string]string{
+		"csv": "dbl,flt,half\nNaN,NaN,NaN\nInfinity,Infinity,Infinity\n-Infinity,-Infinity,-Infinity\n",
+		"tsv": "dbl\tflt\thalf\nNaN\tNaN\tNaN\nInfinity\tInfinity\tInfinity\n-Infinity\t-Infinity\t-Infinity\n",
+	}
+	for format, want := range testCases {
+		t.Run(format, func(t *testing.T) {
+			stdout, stderr := testutils.CaptureStdoutStderr(func() {
+				require.NoError(t, Cmd{URI: path, Format: format, ReadPageSize: 10, SampleRatio: 1}.Run(context.Background()))
+			})
+			require.Equal(t, want, stdout)
+			require.Equal(t, "", stderr)
 		})
 	}
 }

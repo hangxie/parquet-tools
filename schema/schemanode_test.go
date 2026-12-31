@@ -472,9 +472,9 @@ func TestOrderedTags(t *testing.T) {
 }
 
 func TestUpdateTagFromConvertedType(t *testing.T) {
-	// Test with nan.parquet which has no converted type annotation
+	// The dbl column of non-finite.parquet has no converted type annotation
 	option := pio.ReadOption{}
-	uri := "../testdata/nan.parquet"
+	uri := "../testdata/non-finite.parquet"
 	pr, err := pio.NewParquetFileReader(context.Background(), uri, option)
 	require.NoError(t, err)
 	defer func() {
@@ -485,9 +485,9 @@ func TestUpdateTagFromConvertedType(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, schemaRoot)
 
-	// Find the "value" field which should not have converted type
+	// Find the "dbl" field which should not have converted type
 	pathMap := schemaRoot.GetPathMap()
-	valueNode, found := pathMap["Value"]
+	valueNode, found := pathMap["Dbl"]
 	require.True(t, found)
 	require.NotNil(t, valueNode)
 
@@ -502,14 +502,14 @@ func TestUpdateTagFromConvertedType(t *testing.T) {
 	require.False(t, hasConvertedType)
 
 	// Verify expected tags are present
-	require.Equal(t, "value", tagMap["name"])
+	require.Equal(t, "dbl", tagMap["name"])
 	require.Equal(t, "DOUBLE", tagMap["type"])
 }
 
 func TestUpdateTagFromLogicalType(t *testing.T) {
-	// Test with nan.parquet which has no logical type annotation
+	// The dbl column of non-finite.parquet has no logical type annotation
 	option := pio.ReadOption{}
-	uri := "../testdata/nan.parquet"
+	uri := "../testdata/non-finite.parquet"
 	pr, err := pio.NewParquetFileReader(context.Background(), uri, option)
 	require.NoError(t, err)
 	defer func() {
@@ -520,9 +520,9 @@ func TestUpdateTagFromLogicalType(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, schemaRoot)
 
-	// Find the "value" field which should not have logical type
+	// Find the "dbl" field which should not have logical type
 	pathMap := schemaRoot.GetPathMap()
-	valueNode, found := pathMap["Value"]
+	valueNode, found := pathMap["Dbl"]
 	require.True(t, found)
 	require.NotNil(t, valueNode)
 
@@ -550,7 +550,7 @@ func TestUpdateTagFromLogicalType(t *testing.T) {
 	require.False(t, hasUnit)
 
 	// Verify expected tags are present
-	require.Equal(t, "value", tagMap["name"])
+	require.Equal(t, "dbl", tagMap["name"])
 	require.Equal(t, "DOUBLE", tagMap["type"])
 
 	// Test with geospatial.parquet which has GEOMETRY and GEOGRAPHY logical types

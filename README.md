@@ -1354,11 +1354,11 @@ The option applies to JSON, JSONL, and CSV imports and all `cat` output formats.
 JSON numbers cannot express `NaN` or infinities, so `FLOAT`, `DOUBLE`, and `FLOAT16` values that hold one come out as the quoted strings `"NaN"`, `"Infinity"`, and `"-Infinity"` in JSON and JSONL output. This applies to `meta` and `inspect` too, where the same values show up in column statistics and column indexes. Finite values are untouched. CSV/TSV output spells them the same way, just unquoted like every other CSV field.
 
 ```bash
-$ parquet-tools cat testdata/nan.parquet
-[{"value":"NaN"}]
-$ parquet-tools cat --format csv testdata/nan.parquet
-value
-NaN
+$ parquet-tools cat --format jsonl testdata/non-finite.parquet
+{"dbl":"NaN","flt":"NaN","half":"NaN","list":["NaN",1.5],"nested":{"inner":"NaN"},"opt_dbl":null,"rep":["NaN"],"scores":{"a":"NaN"}}
+{"dbl":"Infinity","flt":"Infinity","half":"Infinity","list":["Infinity"],"nested":{"inner":"Infinity"},"opt_dbl":"Infinity","rep":["Infinity","-Infinity"],"scores":{"b":"Infinity"}}
+{"dbl":"-Infinity","flt":"-Infinity","half":"-Infinity","list":["-Infinity"],"nested":{"inner":"-Infinity"},"opt_dbl":"-Infinity","rep":["-Infinity"],"scores":{"c":"-Infinity"}}
+{"dbl":3.25,"flt":1.5,"half":1.5,"list":[2.5],"nested":{"inner":9.5},"opt_dbl":3.25,"rep":[9.5],"scores":{"d":4.5}}
 ```
 
 `import` accepts those same strings, so the output round-trips back into a parquet file. `NaN`, `Inf`, and `Infinity` are accepted case-insensitively; the infinity spellings may include a leading `+` or `-`. Bare `NaN`/`Infinity` literals are rejected because they are not valid JSON.

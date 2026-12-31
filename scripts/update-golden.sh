@@ -183,12 +183,6 @@ $PT cat --format jsonl --raw-unknown "$TESTDATA_DIR/unknown-type.parquet" | form
 # cat-repeated-root.jsonl
 $PT cat --format jsonl "$TESTDATA_DIR/repeated-root.parquet" | format_jsonl > "$GOLDEN_DIR/cat-repeated-root.jsonl"
 
-# cat-nan.json
-$PT cat --format json "$TESTDATA_DIR/nan.parquet" | format_json > "$GOLDEN_DIR/cat-nan.json"
-
-# cat-nan-csv.txt
-$PT cat --format csv "$TESTDATA_DIR/nan.parquet" > "$GOLDEN_DIR/cat-nan-csv.txt"
-
 # cat-non-finite.json
 $PT cat --format json "$TESTDATA_DIR/non-finite.parquet" | format_json > "$GOLDEN_DIR/cat-non-finite.json"
 
@@ -402,9 +396,6 @@ $PT meta --footer-key "$ENC_FOOTER_KEY" --column-key "double_field=$ENC_DOUBLE_K
 
 # meta-parquet-1481-raw.json
 $PT meta "$TESTDATA_DIR/PARQUET-1481.parquet" | format_json > "$GOLDEN_DIR/meta-parquet-1481-raw.json"
-
-# meta-nan-raw.json
-$PT meta "$TESTDATA_DIR/nan.parquet" | format_json > "$GOLDEN_DIR/meta-nan-raw.json"
 
 # meta-non-finite-raw.json
 $PT meta "$TESTDATA_DIR/non-finite.parquet" | format_json > "$GOLDEN_DIR/meta-non-finite-raw.json"

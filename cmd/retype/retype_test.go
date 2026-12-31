@@ -51,7 +51,7 @@ func TestCmd(t *testing.T) {
 				"unable to parse file location",
 			},
 			"source-schema-error": {
-				Cmd{ReadOption: rOpt, ReadPageSize: 10, Source: "../../testdata/ARROW-GH-41317.parquet", URI: "dummy"},
+				Cmd{ReadOption: rOpt, ReadPageSize: 10, Source: "../../testdata/mislabeled-page-type.parquet", URI: "dummy"},
 				"failed to build encoding map",
 			},
 			"field-delimiter": {

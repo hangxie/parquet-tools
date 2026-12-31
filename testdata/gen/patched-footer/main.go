@@ -73,9 +73,10 @@ func main() {
 		{name: "repeated-root.parquet", magic: "PAR1", patch: func(md *format.FileMetaData) {
 			md.Schema[0].RepetitionType = new(format.FieldRepetitionType_REPEATED)
 		}},
-		// Mimics testdata/ARROW-GH-41317.parquet, whose second row group stores timestampWus_no_tz
-		// for timestamp_us_no_tz. Readers match the first row group by path when they open the
-		// file, so the bad path must be in a later one. Source and issue:
+		// A small copy of one fault in parquet-testing's ARROW-GH-41317.parquet, whose second row group
+		// stores timestampWus_no_tz for timestamp_us_no_tz; mislabeled-page-type.parquet copies the other.
+		// Readers match the first row group by path when they open the file, so the bad path must be in
+		// a later one. Source and issue:
 		// https://github.com/apache/parquet-testing/blob/89ec47ee5fae5a8d865ca3321b4f9a3b209a53c2/bad_data/ARROW-GH-41317.parquet
 		// https://github.com/apache/arrow/issues/41317
 		{name: "corrupt-column-path.parquet", magic: "PAR1", rowGroupPerRow: true, patch: func(md *format.FileMetaData) {

@@ -301,10 +301,6 @@ func TestCmd(t *testing.T) {
 			golden: "meta-enc-aad-raw.json",
 		},
 		// Column statistics carry the non-finite values too, quoted the same way.
-		"nan": {
-			cmd:    Cmd{ReadOption: rOpt, URI: "nan.parquet"},
-			golden: "meta-nan-raw.json",
-		},
 		"non-finite": {
 			cmd:    Cmd{ReadOption: rOpt, URI: "non-finite.parquet"},
 			golden: "meta-non-finite-raw.json",

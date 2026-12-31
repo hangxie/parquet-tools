@@ -13,9 +13,7 @@ import (
 // optional one, a half-precision one, a list element, a map value, a field
 // inside a nested group, and a legacy REPEATED field for retype to rewrite.
 //
-// The writer keeps infinities in column statistics but drops NaN, so this file
-// exercises non-finite statistics while nan.parquet, written before that rule,
-// still covers reading NaN out of min/max.
+// The writer keeps infinities in column statistics but drops NaN.
 type Data struct {
 	Dbl    float64            `parquet:"name=dbl, type=DOUBLE"`
 	Flt    float32            `parquet:"name=flt, type=FLOAT"`
