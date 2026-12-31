@@ -129,6 +129,10 @@ func TestCmd(t *testing.T) {
 			cmd:    schema.Cmd{ReadOption: rOpt, Format: "go", URI: "variant-layouts.parquet"},
 			golden: "schema-variant-layouts-go.txt",
 		},
+		"go-repeated-root": {
+			cmd:    schema.Cmd{ReadOption: rOpt, Format: "go", URI: "repeated-root.parquet"},
+			golden: "schema-repeated-root-go.txt",
+		},
 		"go-list-map-layout": {
 			cmd:    schema.Cmd{ReadOption: rOpt, Format: "go", URI: "list-map-layout.parquet"},
 			golden: "schema-list-map-layout-go.txt",
