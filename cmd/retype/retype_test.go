@@ -433,8 +433,8 @@ func TestCmdEncryptionErrors(t *testing.T) {
 }
 
 func TestConverter(t *testing.T) {
-	validInt96 := "AADgpBwAAAAAmpcUAA=="
-	invalidInt96 := "c2hvcnQ="
+	validInt96 := string(parquet.TimeToINT96(time.Unix(1, 0).UTC()))
+	invalidInt96 := "short"
 
 	t.Run("int96-conversion", func(t *testing.T) {
 		t.Run("invalid-int96-string", func(t *testing.T) {
