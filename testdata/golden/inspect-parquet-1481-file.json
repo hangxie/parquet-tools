@@ -1,0 +1,23 @@
+{
+  "fileInfo": {
+    "columnOrders": [
+      "TYPE_DEFINED_ORDER"
+    ],
+    "compressedSize": 205,
+    "createdBy": "parquet-cpp version 1.4.0",
+    "numRowGroups": 1,
+    "totalRows": 34,
+    "uncompressedSize": 321,
+    "version": 2
+  },
+  "rowGroups": [
+    {
+      "compressedSize": 205,
+      "index": 0,
+      "numColumns": 1,
+      "numRows": 34,
+      "totalByteSize": 205,
+      "uncompressedSize": 321
+    }
+  ]
+}

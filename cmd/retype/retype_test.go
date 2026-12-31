@@ -34,6 +34,10 @@ func TestCmd(t *testing.T) {
 				Cmd{ReadOption: rOpt, ReadPageSize: 0, Source: "../../testdata/good.parquet", URI: "dummy"},
 				"invalid read page size",
 			},
+			"source-unknown-physical-type": {
+				Cmd{ReadOption: rOpt, ReadPageSize: 10, Source: "../../testdata/PARQUET-1481.parquet", URI: "dummy"},
+				"unknown physical type",
+			},
 			"source-non-existent": {
 				Cmd{ReadOption: rOpt, ReadPageSize: 10, Source: "does/not/exist", URI: "dummy"},
 				"no such file or directory",

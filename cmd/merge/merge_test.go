@@ -30,6 +30,10 @@ func TestCmd(t *testing.T) {
 				Cmd{ReadOption: rOpt, Concurrent: false, FailOnInt96: false, ReadPageSize: 10, Source: []string{"../../testdata/good.parquet"}, URI: "dummy"},
 				"needs at least 2 source files",
 			},
+			"source-unknown-physical-type": {
+				Cmd{ReadOption: rOpt, ReadPageSize: 10, Source: []string{"../../testdata/PARQUET-1481.parquet", "../../testdata/PARQUET-1481.parquet"}, URI: "dummy"},
+				"unknown physical type",
+			},
 			"source-non-existent": {
 				Cmd{ReadOption: rOpt, Concurrent: false, FailOnInt96: true, ReadPageSize: 10, Source: []string{"does/not/exist1", "does/not/exist2"}, URI: "dummy"},
 				"no such file or directory",

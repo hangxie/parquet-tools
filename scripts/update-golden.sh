@@ -233,6 +233,12 @@ $PT schema --format go "$TESTDATA_DIR/variant-layouts.parquet" > "$GOLDEN_DIR/sc
 # schema-all-types-go.txt
 $PT schema --format go "$TESTDATA_DIR/all-types.parquet" > "$GOLDEN_DIR/schema-all-types-go.txt"
 
+# schema-parquet-1481-raw.json
+$PT schema --format raw "$TESTDATA_DIR/PARQUET-1481.parquet" | format_json > "$GOLDEN_DIR/schema-parquet-1481-raw.json"
+
+# schema-parquet-1481-json.json
+$PT schema --format json "$TESTDATA_DIR/PARQUET-1481.parquet" | format_json > "$GOLDEN_DIR/schema-parquet-1481-json.json"
+
 # schema-zero-column-json.json
 $PT schema --format json "$TESTDATA_DIR/zero-column.parquet" | format_json > "$GOLDEN_DIR/schema-zero-column-json.json"
 
@@ -388,6 +394,9 @@ $PT meta --show-key-metadata "$TESTDATA_DIR/encrypted-aad.parquet" | format_json
 # meta-enc-aad-raw.json
 $PT meta --footer-key "$ENC_FOOTER_KEY" --column-key "double_field=$ENC_DOUBLE_KEY" --column-key "float_field=$ENC_FLOAT_KEY" --aad-prefix "$ENC_AAD_PREFIX" "$TESTDATA_DIR/encrypted-aad.parquet" | format_json > "$GOLDEN_DIR/meta-enc-aad-raw.json"
 
+# meta-parquet-1481-raw.json
+$PT meta "$TESTDATA_DIR/PARQUET-1481.parquet" | format_json > "$GOLDEN_DIR/meta-parquet-1481-raw.json"
+
 # meta-nan-raw.json
 $PT meta "$TESTDATA_DIR/nan.parquet" | format_json > "$GOLDEN_DIR/meta-nan-raw.json"
 
@@ -434,6 +443,12 @@ $PT inspect "$TESTDATA_DIR/dict-page.parquet" | format_json > "$GOLDEN_DIR/inspe
 
 # inspect-row-group-file.json
 $PT inspect "$TESTDATA_DIR/row-group.parquet" | format_json > "$GOLDEN_DIR/inspect-row-group-file.json"
+
+# inspect-parquet-1481-file.json
+$PT inspect "$TESTDATA_DIR/PARQUET-1481.parquet" | format_json > "$GOLDEN_DIR/inspect-parquet-1481-file.json"
+
+# inspect-parquet-1481-rg0-cc0.json
+$PT inspect --row-group 0 --column-chunk 0 "$TESTDATA_DIR/PARQUET-1481.parquet" | format_json > "$GOLDEN_DIR/inspect-parquet-1481-rg0-cc0.json"
 
 # inspect-good-rg0.json
 $PT inspect --row-group 0 "$TESTDATA_DIR/good.parquet" | format_json > "$GOLDEN_DIR/inspect-good-rg0.json"

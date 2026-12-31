@@ -193,6 +193,15 @@ func TestCmd(t *testing.T) {
 			cmd:    schema.Cmd{ReadOption: rOpt, Format: "go", URI: "unknown-type.parquet"},
 			golden: "schema-unknown-type-go.txt",
 		},
+		// The column's physical type is -7, which the format does not define.
+		"unknown-physical-type-raw": {
+			cmd:    schema.Cmd{ReadOption: rOpt, Format: "raw", URI: "PARQUET-1481.parquet"},
+			golden: "schema-parquet-1481-raw.json",
+		},
+		"unknown-physical-type-json": {
+			cmd:    schema.Cmd{ReadOption: rOpt, Format: "json", URI: "PARQUET-1481.parquet"},
+			golden: "schema-parquet-1481-json.json",
+		},
 		"bloom-filter-raw": {
 			cmd:    schema.Cmd{ReadOption: rOpt, Format: "raw", URI: "bloom-filter.parquet"},
 			golden: "schema-bloom-filter-raw.json",

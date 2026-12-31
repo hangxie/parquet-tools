@@ -80,6 +80,15 @@ func TestInspect(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, URI: "row-group.parquet"},
 			golden: "inspect-row-group-file.json",
 		},
+		// The column's physical type is -7, which the format does not define.
+		"file/unknown-physical-type": {
+			cmd:    Cmd{ReadOption: rOpt, URI: "PARQUET-1481.parquet"},
+			golden: "inspect-parquet-1481-file.json",
+		},
+		"column-chunk/unknown-physical-type": {
+			cmd:    Cmd{ReadOption: rOpt, URI: "PARQUET-1481.parquet", RowGroup: new(0), ColumnChunk: new(0)},
+			golden: "inspect-parquet-1481-rg0-cc0.json",
+		},
 		"file/non-existent": {
 			cmd:    Cmd{ReadOption: rOpt, URI: "nonexistent.parquet"},
 			errMsg: "no such file or directory",

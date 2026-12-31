@@ -46,6 +46,10 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, FailOnInt96: false, FileCount: 0, NameFormat: "%d", ReadPageSize: 1000, RecordCount: 10, URI: "does/not/exist", current: tw},
 			errMsg: "failed to open",
 		},
+		"source-unknown-physical-type": {
+			cmd:    Cmd{ReadOption: rOpt, NameFormat: "%d", ReadPageSize: 1000, RecordCount: 10, URI: "../../testdata/PARQUET-1481.parquet", current: tw},
+			errMsg: "unknown physical type",
+		},
 		"int96": {
 			cmd:    Cmd{ReadOption: rOpt, FailOnInt96: true, FileCount: 0, NameFormat: "%d", ReadPageSize: 1000, RecordCount: 10, URI: "../../testdata/all-types.parquet", current: tw},
 			errMsg: "has type INT96 which is not supported",

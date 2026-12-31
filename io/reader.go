@@ -224,6 +224,7 @@ func newSourceReader(ctx context.Context, URI string, option ReadOption) (ReadFi
 	return src, nil
 }
 
+// NewParquetFileReader opens URI; a file with an invalid column opens too, but its rows cannot be read.
 func NewParquetFileReader(ctx context.Context, URI string, option ReadOption) (*ParquetReader, error) {
 	if err := applyReadKeyEnv(&option); err != nil {
 		return nil, err
@@ -248,16 +249,16 @@ func NewParquetFileReader(ctx context.Context, URI string, option ReadOption) (*
 	}
 
 	readerOpts := append(encOpts, parquet.WithNP(int64(runtime.NumCPU())))
-	rowReader, err := parquet.NewReader[any](ctx, fileReader, fileReader.Size(), readerOpts...)
+	reader, err := openReader(ctx, fileReader, readerOpts...)
 	if err != nil {
 		_ = fileReader.Close()
 		return nil, err
 	}
 	pr := &ParquetReader{
-		Reader:        rowReader,
+		Reader:        reader,
 		PFile:         fileReader,
-		Footer:        rowReader.Footer(),
-		SchemaHandler: rowReader.Schema(),
+		Footer:        reader.Footer(),
+		SchemaHandler: reader.Schema(),
 		options:       readerOpts,
 	}
 	footer, err := internalFooter(pr.Footer, pr.SchemaHandler)

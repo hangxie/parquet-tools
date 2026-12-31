@@ -1,0 +1,36 @@
+{
+  "Version": 2,
+  "NumRows": 34,
+  "NumRowGroups": 1,
+  "CreatedBy": "parquet-cpp version 1.4.0",
+  "ColumnOrders": [
+    "TYPE_DEFINED_ORDER"
+  ],
+  "RowGroups": [
+    {
+      "NumRows": 34,
+      "TotalByteSize": 205,
+      "Columns": [
+        {
+          "PathInSchema": [
+            "Handle"
+          ],
+          "Type": "<UNSET>",
+          "RepetitionType": "OPTIONAL",
+          "Encodings": [
+            "PLAIN",
+            "RLE"
+          ],
+          "CompressedSize": 205,
+          "UncompressedSize": 321,
+          "NumValues": 34,
+          "NullCount": 0,
+          "FileOffset": 209,
+          "DataPageOffset": 4,
+          "IndexPageOffset": 0,
+          "CompressionCodec": "SNAPPY"
+        }
+      ]
+    }
+  ]
+}

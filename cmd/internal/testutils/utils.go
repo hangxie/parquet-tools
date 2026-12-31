@@ -247,7 +247,10 @@ func LoadExpected(t *testing.T, fileName string) string {
 			if err := json.Compact(dst, currentBuf); err != nil {
 				t.Fatal("cannot parse golden file:", fileName, "because of:", err.Error())
 			}
-			result.WriteString(dst.String() + "\n")
+			// jq prints <, > and & as they are, while the commands escape them.
+			escaped := new(bytes.Buffer)
+			json.HTMLEscape(escaped, dst.Bytes())
+			result.WriteString(escaped.String() + "\n")
 			currentBuf = []byte{}
 		}
 	}

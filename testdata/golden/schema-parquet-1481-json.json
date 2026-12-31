@@ -1,0 +1,8 @@
+{
+  "Tag": "name=schema, inname=Schema",
+  "Fields": [
+    {
+      "Tag": "name=Handle, inname=Handle, type=<UNSET>, repetitiontype=OPTIONAL, encoding=PLAIN, compression=SNAPPY"
+    }
+  ]
+}

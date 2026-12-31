@@ -1,0 +1,41 @@
+{
+  "columnChunk": {
+    "columnChunkIndex": 0,
+    "compressedSize": 205,
+    "compressionCodec": "SNAPPY",
+    "dataPageOffset": 4,
+    "encodings": [
+      "PLAIN",
+      "RLE"
+    ],
+    "fileOffset": 209,
+    "indexPageOffset": 0,
+    "numValues": 34,
+    "pathInSchema": [
+      "Handle"
+    ],
+    "repetitionType": "OPTIONAL",
+    "rowGroupIndex": 0,
+    "statistics": {
+      "nullCount": 0
+    },
+    "type": "<UNSET>",
+    "uncompressedSize": 321
+  },
+  "pages": [
+    {
+      "index": 0,
+      "offset": 4,
+      "type": "DATA_PAGE",
+      "compressedSize": 162,
+      "uncompressedSize": 278,
+      "numValues": 34,
+      "encoding": "PLAIN",
+      "definitionLevelEncoding": "RLE",
+      "repetitionLevelEncoding": "RLE",
+      "statistics": {
+        "nullCount": 0
+      }
+    }
+  ]
+}

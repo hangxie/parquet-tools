@@ -66,7 +66,7 @@ func (c Cmd) Run(ctx context.Context) error {
 		return fmt.Errorf("unknown format: [%s]", c.Format)
 	}
 
-	fileReader, err := pio.NewParquetFileReader(ctx, c.URI, c.ReadOption)
+	fileReader, err := pio.NewParquetRowReader(ctx, c.URI, c.ReadOption)
 	if err != nil {
 		return err
 	}

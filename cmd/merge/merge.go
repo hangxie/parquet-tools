@@ -105,7 +105,7 @@ func (c Cmd) openSources(ctx context.Context) (_ []*pio.ParquetReader, _ string,
 		}
 	}()
 	for _, source := range c.Source {
-		fileReader, err := pio.NewParquetFileReader(ctx, source, c.ReadOption)
+		fileReader, err := pio.NewParquetRowReader(ctx, source, c.ReadOption)
 		if err != nil {
 			return nil, "", fmt.Errorf("failed to read from [%s]: %w", source, err)
 		}

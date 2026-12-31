@@ -104,6 +104,11 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, Query: "all", JSON: true, URI: path},
 			stdout: fmt.Sprintf(`{"Raw":%d,"Uncompressed":%d,"Footer":%d}`+"\n", raw, uncompressed, footer),
 		},
+		// The column's physical type is -7, which the format does not define.
+		"unknown-physical-type": {
+			cmd:    Cmd{ReadOption: rOpt, Query: "all", URI: "../../testdata/PARQUET-1481.parquet"},
+			stdout: "205 321 154\n",
+		},
 	}
 
 	for name, tc := range testCases {

@@ -227,7 +227,7 @@ func (c Cmd) Run(ctx context.Context) error {
 	}
 
 	// Open source file
-	fileReader, err := pio.NewParquetFileReader(ctx, c.Source, c.ReadOption)
+	fileReader, err := pio.NewParquetRowReader(ctx, c.Source, c.ReadOption)
 	if err != nil {
 		return fmt.Errorf("failed to read from [%s]: %w", c.Source, err)
 	}

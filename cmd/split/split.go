@@ -35,7 +35,7 @@ type Cmd struct {
 }
 
 func (c *Cmd) openReader(ctx context.Context) (*pio.ParquetReader, error) {
-	parquetReader, err := pio.NewParquetFileReader(ctx, c.URI, c.ReadOption)
+	parquetReader, err := pio.NewParquetRowReader(ctx, c.URI, c.ReadOption)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open [%s]: %w", c.URI, err)
 	}

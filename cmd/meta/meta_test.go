@@ -226,6 +226,11 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, URI: "nil-statistics.parquet"},
 			golden: "meta-nil-statistics-raw.json",
 		},
+		// The column's physical type is -7, which the format does not define.
+		"unknown-physical-type": {
+			cmd:    Cmd{ReadOption: rOpt, URI: "PARQUET-1481.parquet"},
+			golden: "meta-parquet-1481-raw.json",
+		},
 		"sorting-col": {
 			cmd:    Cmd{ReadOption: rOpt, URI: "sorting-col.parquet"},
 			golden: "meta-sorting-col-raw.json",
