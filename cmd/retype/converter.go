@@ -98,6 +98,10 @@ func (c *Converter) convertValue(srcVal reflect.Value, path string) (reflect.Val
 	case reflect.Struct:
 		return c.convertStruct(srcVal, path, targetType)
 	case reflect.Slice:
+		// Binary leaves have no child fields to convert.
+		if srcVal.Type() == reflect.TypeFor[[]byte]() {
+			return srcVal, nil
+		}
 		return c.convertSlice(srcVal, path, targetType)
 	case reflect.Map:
 		return c.convertMap(srcVal, path, targetType)
@@ -130,7 +134,11 @@ func convertWithRule(srcVal reflect.Value, rule *RetypeRule, path string) (refle
 		return targetSlice, nil
 	}
 
-	result, err := rule.ConvertData(srcVal.Interface())
+	input := srcVal.Interface()
+	if b, ok := input.([]byte); ok && rule.InputKind == reflect.String {
+		input = string(b)
+	}
+	result, err := rule.ConvertData(input)
 	if err != nil {
 		return reflect.Value{}, fmt.Errorf("failed to convert field [%s]: %w", displayPath(path), err)
 	}
@@ -285,7 +293,7 @@ func ruleTargetType(rule *RetypeRule, srcType reflect.Type) reflect.Type {
 
 // convertsElements reports whether a rule meant for single values meets a repeated column's slice.
 func convertsElements(rule *RetypeRule, srcType reflect.Type) bool {
-	return srcType.Kind() == reflect.Slice && rule.InputKind != reflect.Invalid && rule.InputKind != reflect.Slice
+	return srcType.Kind() == reflect.Slice && srcType != reflect.TypeFor[[]byte]() && rule.InputKind != reflect.Invalid && rule.InputKind != reflect.Slice
 }
 
 // elemPath is the column path of a slice's elements: a LIST's element, or the repeated column itself.

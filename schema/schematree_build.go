@@ -5,13 +5,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/reader"
-	pqschema "github.com/hangxie/parquet-go/v3/schema"
+	"github.com/parquet-tools/parquet-go"
+	"github.com/parquet-tools/parquet-go/format"
+
+	pio "github.com/hangxie/parquet-tools/io"
 )
 
-func buildSchemaTree(reader *reader.ParquetReader, option SchemaOption) (*SchemaNode, error) {
+func buildSchemaTree(reader *pio.ParquetReader, option SchemaOption) (*SchemaNode, error) {
 	// The tree is built before any metadata read so a malformed schema is reported, not masked by I/O errors.
 	handler := reader.SchemaHandler
 	if handler == nil {
@@ -41,7 +41,7 @@ func buildSchemaTree(reader *reader.ParquetReader, option SchemaOption) (*Schema
 		if node.GetNumChildren() < 0 {
 			return nil, fmt.Errorf("malformed schema: field [%s] has negative num_children %d", node.Name, node.GetNumChildren())
 		}
-		if option.FailOnInt96 && node.Type != nil && *node.Type == parquet.Type_INT96 {
+		if option.FailOnInt96 && node.Type != nil && *node.Type == format.Type_INT96 {
 			return nil, fmt.Errorf("field [%s] has type INT96 which is not supported", node.Name)
 		}
 		if len(node.Children) < int(node.GetNumChildren()) {
@@ -85,26 +85,25 @@ func buildSchemaTree(reader *reader.ParquetReader, option SchemaOption) (*Schema
 }
 
 // externalPath resolves an element's external path and rejects handler state left stale by schema edits.
-func externalPath(handler *pqschema.SchemaHandler, pos int, inPath, parentExPath []string) ([]string, error) {
+func externalPath(handler *parquet.SchemaHandler, pos int, inPath, parentExPath []string) ([]string, error) {
 	inPathStr := strings.Join(inPath, ".")
-	exPathKey, found := handler.InPathToExPath[strings.Join(inPath, common.ParGoPathDelimiter)]
-	if !found {
+	rootExName, err := handler.GetExName(0)
+	filePath := handler.Path(int32(pos))
+	if err != nil || filePath == nil {
 		return nil, fmt.Errorf("malformed schema: no external path for element %d [%s]", pos, inPathStr)
 	}
-	exPath := strings.Split(exPathKey, common.ParGoPathDelimiter)
+	// An element renamed after the handler was built no longer matches the handler's names.
+	if inName, _ := handler.GetInName(int32(pos)); inName != inPath[len(inPath)-1] {
+		return nil, fmt.Errorf("malformed schema: element %d [%s] does not match schema info [%s]", pos, inPathStr, inName)
+	}
+	exPath := append([]string{rootExName}, filePath...)
 	exPathStr := strings.Join(exPath, ".")
 	if len(exPath) != len(parentExPath)+1 || !slices.Equal(exPath[:len(parentExPath)], parentExPath) {
 		return nil, fmt.Errorf("malformed schema: external path [%s] of element %d [%s] does not extend parent path [%s]",
 			exPathStr, pos, inPathStr, strings.Join(parentExPath, "."))
 	}
-	exName := exPath[len(exPath)-1]
-	if exName == "" {
+	if exPath[len(exPath)-1] == "" {
 		return nil, fmt.Errorf("malformed schema: external path [%s] of element %d [%s] has an empty name", exPathStr, pos, inPathStr)
-	}
-	// Infos holds the authoritative per-element names when it is aligned with the elements.
-	if len(handler.Infos) == len(handler.SchemaElements) && handler.Infos[pos] != nil && handler.Infos[pos].ExName != exName {
-		return nil, fmt.Errorf("malformed schema: external name [%s] of element %d [%s] does not match schema info [%s]",
-			exName, pos, inPathStr, handler.Infos[pos].ExName)
 	}
 	return exPath, nil
 }

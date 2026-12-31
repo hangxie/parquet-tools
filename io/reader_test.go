@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/binary"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,8 +17,7 @@ import (
 
 	"github.com/apache/thrift/lib/go/thrift"
 	"github.com/google/uuid"
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet-go/format"
 	"github.com/stretchr/testify/require"
 )
 
@@ -106,6 +106,9 @@ func TestBuildReaderOptions(t *testing.T) {
 			option: ReadOption{FooterKey: new("MDEyMzQ1Njc4OTAxMjM0NQ")},
 			errMsg: "invalid base64 footer key",
 		},
+		"ignore-crc": {
+			option: ReadOption{IgnoreCRC: true},
+		},
 		"valid-column-key": {
 			option: ReadOption{ColumnKeys: []string{"double_field=" + testDoubleFieldKey}},
 		},
@@ -126,7 +129,7 @@ func TestBuildReaderOptions(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			require.Len(t, opts, len(tc.option.ColumnKeys)+boolToInt(tc.option.FooterKey != nil)+boolToInt(tc.option.AADPrefix != nil))
+			require.Len(t, opts, len(tc.option.ColumnKeys)+boolToInt(tc.option.FooterKey != nil)+boolToInt(tc.option.AADPrefix != nil)+boolToInt(tc.option.IgnoreCRC))
 		})
 	}
 }
@@ -152,6 +155,42 @@ func TestNewParquetFileReaderValidatesKeysBeforeOpening(t *testing.T) {
 	}
 }
 
+func TestIgnoreCRC(t *testing.T) {
+	data, err := os.ReadFile("../testdata/crc32.parquet")
+	require.NoError(t, err)
+	// The first page is stored uncompressed, so its first value can be changed in place.
+	const firstValue = 61
+	require.Equal(t, "nike", string(data[firstValue:firstValue+4]))
+	data[firstValue+3] = 'o'
+	path := filepath.Join(t.TempDir(), "bad-crc.parquet")
+	require.NoError(t, os.WriteFile(path, data, 0o600))
+
+	for name, ignore := range map[string]bool{"checked": false, "ignored": true} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			pr, err := NewParquetFileReader(ctx, path, ReadOption{IgnoreCRC: ignore})
+			require.NoError(t, err)
+			defer CloseParquetFileReader(pr)
+			columns, err := pr.OpenColumnReader(ctx)
+			require.NoError(t, err)
+			defer func() { require.NoError(t, columns.Close()) }()
+
+			rows := make([]any, 1)
+			_, rowErr := pr.ReadRows(ctx, rows)
+			values, _, _, columnErr := columns.ReadColumn(ctx, columns.Schema().Leaves()[0], 1)
+			if !ignore {
+				require.ErrorContains(t, rowErr, "CRC mismatch")
+				require.ErrorContains(t, columnErr, "CRC mismatch")
+				return
+			}
+			require.NoError(t, rowErr)
+			require.Contains(t, fmt.Sprint(rows[0]), "niko")
+			require.NoError(t, columnErr)
+			require.Equal(t, []any{"niko"}, values)
+		})
+	}
+}
+
 func boolToInt(v bool) int {
 	if v {
 		return 1
@@ -160,6 +199,8 @@ func boolToInt(v bool) int {
 }
 
 func TestNewParquetFileReader(t *testing.T) {
+	badFooter, err := os.Stat("../testdata/footer-length-past-eof.parquet")
+	require.NoError(t, err)
 	rOpt := ReadOption{}
 	colonPath := "2023-01-01T00:00-" + uuid.NewString() + ".parquet"
 	contents, err := os.ReadFile("../testdata/good.parquet")
@@ -198,12 +239,12 @@ func TestNewParquetFileReader(t *testing.T) {
 		"local-file-not-parquet": {
 			"../testdata/not-a-parquet-file",
 			rOpt,
-			"seek to footer tail",
+			"file too short for a footer",
 		},
 		"local-file-footer-length-past-eof": {
 			"../testdata/footer-length-past-eof.parquet",
 			rOpt,
-			"footer length 1073741824 exceeds the 851 bytes available in the file",
+			fmt.Sprintf("footer length 1073741824 exceeds the %d bytes available in the file", badFooter.Size()-12),
 		},
 		"local-file-good": {
 			"../testdata/good.parquet",
@@ -393,8 +434,8 @@ func TestNewParquetFileReaderHTTPResponses(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			defer CloseParquetFileReader(context.Background(), pr)
-			require.Equal(t, int64(3), pr.GetNumRows())
+			defer CloseParquetFileReader(pr)
+			require.Equal(t, int64(3), pr.NumRows())
 		})
 	}
 }
@@ -540,19 +581,19 @@ func TestNewParquetFileReaderEncryption(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			defer func() { _ = pr.ReadStopWithContext(context.Background()) }()
+			defer func() { _ = pr.CloseContext(context.Background()) }()
 
 			if !tc.readRows {
 				return
 			}
-			rows, err := pr.ReadByNumberWithContext(context.Background(), 10)
+			n, err := pr.ReadRows(context.Background(), make([]any, 10))
 			if tc.readErr != "" {
 				require.Error(t, err)
 				require.Contains(t, err.Error(), tc.readErr)
 				return
 			}
 			require.NoError(t, err)
-			require.Len(t, rows, tc.rowCount)
+			require.Equal(t, tc.rowCount, n)
 		})
 	}
 }
@@ -699,26 +740,26 @@ func TestNewParquetFileReaderMalformedSchema(t *testing.T) {
 	start := len(data) - 8 - int(binary.LittleEndian.Uint32(data[len(data)-8:]))
 	tests := []struct {
 		name   string
-		mutate func(*parquet.FileMetaData)
+		mutate func(*format.FileMetaData)
 		errMsg string
 	}{
-		{"trailing-leaf", func(f *parquet.FileMetaData) {
-			f.Schema = append(f.Schema, &parquet.SchemaElement{Name: "extra", Type: common.ToPtr(parquet.Type_INT32)})
+		{"trailing-leaf", func(f *format.FileMetaData) {
+			f.Schema = append(f.Schema, &format.SchemaElement{Name: "extra", Type: new(format.Type_INT32)})
 		}, "outside the root subtree"},
-		{"trailing-group", func(f *parquet.FileMetaData) {
-			f.Schema = append(f.Schema, &parquet.SchemaElement{Name: "extra", NumChildren: common.ToPtr(int32(0))})
+		{"trailing-group", func(f *format.FileMetaData) {
+			f.Schema = append(f.Schema, &format.SchemaElement{Name: "extra", NumChildren: new(int32(0))})
 		}, "outside the root subtree"},
-		{"root-too-few", func(f *parquet.FileMetaData) { *f.Schema[0].NumChildren-- }, "outside the root subtree"},
-		{"root-too-many", func(f *parquet.FileMetaData) { *f.Schema[0].NumChildren++ }, "unfulfilled child slots"},
-		{"nested-too-many", func(f *parquet.FileMetaData) { f.Schema[1].NumChildren = common.ToPtr(int32(1)) }, "unfulfilled child slots"},
-		{"negative-count", func(f *parquet.FileMetaData) { f.Schema[0].NumChildren = common.ToPtr(int32(-1)) }, "negative num_children"},
-		{"empty-schema", func(f *parquet.FileMetaData) { f.Schema = []*parquet.SchemaElement{} }, "empty schema"},
+		{"root-too-few", func(f *format.FileMetaData) { *f.Schema[0].NumChildren-- }, "outside the root subtree"},
+		{"root-too-many", func(f *format.FileMetaData) { *f.Schema[0].NumChildren++ }, "unfulfilled child slots"},
+		{"nested-too-many", func(f *format.FileMetaData) { f.Schema[1].NumChildren = new(int32(1)) }, "unfulfilled child slots"},
+		{"negative-count", func(f *format.FileMetaData) { f.Schema[0].NumChildren = new(int32(-1)) }, "negative num_children"},
+		{"empty-schema", func(f *format.FileMetaData) { f.Schema = []*format.SchemaElement{} }, "empty schema"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d := thrift.NewTDeserializer()
 			d.Protocol = thrift.NewTCompactProtocolFactoryConf(&thrift.TConfiguration{}).GetProtocol(d.Transport)
-			footer := parquet.NewFileMetaData()
+			footer := format.NewFileMetaData()
 			require.NoError(t, d.Read(ctx, footer, data[start:len(data)-8]))
 			tt.mutate(footer)
 			s := thrift.NewTSerializer()
@@ -743,17 +784,13 @@ func TestNewParquetFileReaderMalformedSchema(t *testing.T) {
 }
 
 func TestCloseParquetFileReader(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
-	pr, err := NewParquetFileReader(ctx, "../testdata/good.parquet", ReadOption{})
+	pr, err := NewParquetFileReader(t.Context(), "../testdata/good.parquet", ReadOption{})
 	require.NoError(t, err)
-	cancel()
-	CloseParquetFileReader(ctx, pr)
 
-	_, err = pr.PFile.Read(make([]byte, 1))
+	CloseParquetFileReader(pr)
+
+	_, err = pr.PFile.ReadAt(make([]byte, 1), 0)
 	require.ErrorIs(t, err, os.ErrClosed)
-	require.NotEmpty(t, pr.ColumnBuffers)
-	for _, column := range pr.ColumnBuffers {
-		_, err := column.PFile.Read(make([]byte, 1))
-		require.ErrorIs(t, err, os.ErrClosed)
-	}
+	_, err = pr.Read(t.Context(), make([]any, 1))
+	require.ErrorContains(t, err, "reader closed")
 }

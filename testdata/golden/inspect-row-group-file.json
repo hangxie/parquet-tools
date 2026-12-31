@@ -1,28 +1,32 @@
 {
   "fileInfo": {
-    "compressedSize": 3174,
-    "createdBy": "github.com/hangxie/parquet-go v2 latest",
+    "columnOrders": [
+      "TYPE_DEFINED_ORDER",
+      "TYPE_DEFINED_ORDER"
+    ],
+    "compressedSize": 2570,
+    "createdBy": "github.com/parquet-tools/parquet-go",
     "numRowGroups": 2,
     "totalRows": 20,
-    "uncompressedSize": 2649,
-    "version": 2
+    "uncompressedSize": 2020,
+    "version": 1
   },
   "rowGroups": [
     {
-      "compressedSize": 2361,
+      "compressedSize": 2120,
       "index": 0,
       "numColumns": 2,
       "numRows": 17,
-      "totalByteSize": 1986,
-      "uncompressedSize": 1986
+      "totalByteSize": 1670,
+      "uncompressedSize": 1670
     },
     {
-      "compressedSize": 813,
+      "compressedSize": 450,
       "index": 1,
       "numColumns": 2,
       "numRows": 3,
-      "totalByteSize": 663,
-      "uncompressedSize": 663
+      "totalByteSize": 350,
+      "uncompressedSize": 350
     }
   ]
 }

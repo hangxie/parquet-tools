@@ -7,11 +7,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/parquet-tools/parquet-go"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet-go/format"
 
 	"github.com/hangxie/parquet-tools/cmd/internal/testutils"
 	pio "github.com/hangxie/parquet-tools/io"
@@ -100,12 +99,12 @@ func TestSortingToString(t *testing.T) {
 
 func TestAddStatisticsIncludesBoundExactness(t *testing.T) {
 	column := columnMeta{}
-	(Cmd{}).addStatistics(&column, &parquet.Statistics{
+	(Cmd{}).addStatistics(&column, &format.Statistics{
 		MinValue:        []byte{1, 0, 0, 0},
 		MaxValue:        []byte{2, 0, 0, 0},
 		IsMinValueExact: new(false),
 		IsMaxValueExact: new(true),
-	}, &pschema.SchemaNode{SchemaElement: parquet.SchemaElement{Type: parquet.TypePtr(parquet.Type_INT32)}})
+	}, &pschema.SchemaNode{SchemaElement: format.SchemaElement{Type: format.TypePtr(format.Type_INT32)}})
 
 	require.Equal(t, new(false), column.IsMinValueExact)
 	require.Equal(t, new(true), column.IsMaxValueExact)
@@ -117,18 +116,18 @@ func TestMetaV37MetadataRoundTrip(t *testing.T) {
 	}
 
 	path := filepath.Join(t.TempDir(), "metadata.parquet")
-	fw, err := local.NewLocalFileWriter(path)
+	fw, err := os.Create(path)
 	require.NoError(t, err)
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(row),
-		writer.WithNP(1),
-		writer.WithBinaryMinMaxTruncateLength(4),
-		writer.WithSortingColumns(&parquet.SortingColumn{ColumnIdx: 0, NullsFirst: true}),
+	pw, err := parquet.NewWriter[row](context.Background(), fw,
+		parquet.WithNP(1),
+		parquet.WithBinaryMinMaxTruncateLength(4),
+		parquet.WithSortingColumns(&format.SortingColumn{ColumnIdx: 0, NullsFirst: true}),
 	)
 	require.NoError(t, err)
 	for _, value := range []string{"alphabet", "bravo", "charlie"} {
-		require.NoError(t, pw.WriteWithContext(context.Background(), row{Value: value}))
+		require.NoError(t, pw.Write(context.Background(), row{Value: value}))
 	}
-	require.NoError(t, pw.WriteStopWithContext(context.Background()))
+	require.NoError(t, pw.CloseContext(context.Background()))
 	require.NoError(t, fw.Close())
 
 	stdout, _ := testutils.CaptureStdoutStderr(func() {
@@ -227,6 +226,11 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, URI: "nil-statistics.parquet"},
 			golden: "meta-nil-statistics-raw.json",
 		},
+		// The column's physical type is -7, which the format does not define.
+		"unknown-physical-type": {
+			cmd:    Cmd{ReadOption: rOpt, URI: "PARQUET-1481.parquet"},
+			golden: "meta-parquet-1481-raw.json",
+		},
 		"sorting-col": {
 			cmd:    Cmd{ReadOption: rOpt, URI: "sorting-col.parquet"},
 			golden: "meta-sorting-col-raw.json",
@@ -297,10 +301,6 @@ func TestCmd(t *testing.T) {
 			golden: "meta-enc-aad-raw.json",
 		},
 		// Column statistics carry the non-finite values too, quoted the same way.
-		"nan": {
-			cmd:    Cmd{ReadOption: rOpt, URI: "nan.parquet"},
-			golden: "meta-nan-raw.json",
-		},
 		"non-finite": {
 			cmd:    Cmd{ReadOption: rOpt, URI: "non-finite.parquet"},
 			golden: "meta-non-finite-raw.json",

@@ -10,6 +10,8 @@
     "definitionLevelEncoding": "RLE",
     "repetitionLevelEncoding": "RLE",
     "statistics": {
+      "isMaxValueExact": true,
+      "isMinValueExact": true,
       "maxValue": "nike",
       "minValue": "nike",
       "nullCount": 0

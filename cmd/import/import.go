@@ -86,7 +86,7 @@ func (c Cmd) importCSV(ctx context.Context) error {
 	finished := false
 	defer func() {
 		if !finished {
-			pio.AbortWrite(&parquetWriter.ParquetWriter)
+			pio.AbortWrite(parquetWriter)
 		}
 	}()
 
@@ -105,12 +105,12 @@ func (c Cmd) importCSV(ctx context.Context) error {
 		for i := range fields {
 			parquetFields[i] = &fields[i]
 		}
-		if err = parquetWriter.WriteStringWithContext(ctx, parquetFields); err != nil {
+		if err = parquetWriter.WriteString(ctx, parquetFields); err != nil {
 			return fmt.Errorf("failed to write [%v] to parquet: %w", fields, err)
 		}
 	}
 	finished = true
-	return pio.FinishWrite(ctx, &parquetWriter.ParquetWriter, c.URI)
+	return pio.FinishWrite(ctx, parquetWriter, c.URI)
 }
 
 func (c Cmd) importJSON(ctx context.Context) error {
@@ -141,18 +141,16 @@ func (c Cmd) importJSON(ctx context.Context) error {
 	finished := false
 	defer func() {
 		if !finished {
-			pio.AbortWrite(&parquetWriter.ParquetWriter)
+			pio.AbortWrite(parquetWriter)
 		}
 	}()
 
-	for _, record := range records {
-		if err := parquetWriter.WriteWithContext(ctx, []byte(record)); err != nil {
-			return fmt.Errorf("failed to write to parquet file: %w", err)
-		}
+	if err := writeJSONRecords(ctx, parquetWriter, records); err != nil {
+		return err
 	}
 
 	finished = true
-	return pio.FinishWrite(ctx, &parquetWriter.ParquetWriter, c.URI)
+	return pio.FinishWrite(ctx, parquetWriter, c.URI)
 }
 
 func (c Cmd) importJSONL(ctx context.Context) error {
@@ -199,26 +197,32 @@ func (c Cmd) importJSONL(ctx context.Context) error {
 	finished := false
 	defer func() {
 		if !finished {
-			pio.AbortWrite(&parquetWriter.ParquetWriter)
+			pio.AbortWrite(parquetWriter)
 		}
 	}()
 
+	batch := newJSONBatch(parquetWriter)
 	for scanner.Scan() {
 		jsonData := scanner.Bytes()
 		if len(jsonData) > maxLineSize {
+			// Earlier lines go first, so an error in one of them is the one reported.
+			if err := batch.flush(ctx); err != nil {
+				return err
+			}
 			return fmt.Errorf(
 				"JSONL line exceeds maximum line size of %d bytes in [%s]",
 				maxLineSize,
 				c.Source,
 			)
 		}
-		if err := json.Unmarshal(jsonData, &dummy); err != nil {
-			return fmt.Errorf("invalid JSON string: %s", jsonData)
+		if batch.add(jsonData) {
+			if err := batch.flush(ctx); err != nil {
+				return err
+			}
 		}
-
-		if err := parquetWriter.WriteWithContext(ctx, jsonData); err != nil {
-			return fmt.Errorf("failed to write to parquet file: %w", err)
-		}
+	}
+	if err := batch.flush(ctx); err != nil {
+		return err
 	}
 	if err := scanner.Err(); err != nil {
 		return fmt.Errorf(
@@ -229,5 +233,5 @@ func (c Cmd) importJSONL(ctx context.Context) error {
 		)
 	}
 	finished = true
-	return pio.FinishWrite(ctx, &parquetWriter.ParquetWriter, c.URI)
+	return pio.FinishWrite(ctx, parquetWriter, c.URI)
 }

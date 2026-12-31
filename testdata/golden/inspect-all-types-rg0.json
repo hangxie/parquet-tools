@@ -1,7 +1,7 @@
 {
   "columnChunks": [
     {
-      "compressedSize": 123,
+      "compressedSize": 41,
       "compressionCodec": "UNCOMPRESSED",
       "encodings": [
         "RLE"
@@ -19,10 +19,10 @@
         "nullCount": 0
       },
       "type": "BOOLEAN",
-      "uncompressedSize": 123
+      "uncompressedSize": 41
     },
     {
-      "compressedSize": 197,
+      "compressedSize": 89,
       "compressionCodec": "SNAPPY",
       "encodings": [
         "PLAIN",
@@ -43,10 +43,10 @@
         "nullCount": 0
       },
       "type": "INT32",
-      "uncompressedSize": 189
+      "uncompressedSize": 85
     },
     {
-      "compressedSize": 358,
+      "compressedSize": 172,
       "compressionCodec": "GZIP",
       "encodings": [
         "PLAIN",
@@ -67,10 +67,10 @@
         "nullCount": 0
       },
       "type": "INT64",
-      "uncompressedSize": 258
+      "uncompressedSize": 122
     },
     {
-      "compressedSize": 215,
+      "compressedSize": 71,
       "compressionCodec": "LZ4_RAW",
       "encodings": [
         "PLAIN",
@@ -82,17 +82,13 @@
         "Int96"
       ],
       "statistics": {
-        "isMaxValueExact": true,
-        "isMinValueExact": true,
-        "maxValue": "2022-01-01T04:04:04.004004000Z",
-        "minValue": "2022-01-01T00:00:00.000000000Z",
         "nullCount": 0
       },
       "type": "INT96",
-      "uncompressedSize": 213
+      "uncompressedSize": 81
     },
     {
-      "compressedSize": 200,
+      "compressedSize": 80,
       "compressionCodec": "ZSTD",
       "encodings": [
         "BYTE_STREAM_SPLIT",
@@ -111,10 +107,10 @@
         "nullCount": 0
       },
       "type": "FLOAT",
-      "uncompressedSize": 161
+      "uncompressedSize": 67
     },
     {
-      "compressedSize": 139,
+      "compressedSize": 53,
       "compressionCodec": "BROTLI",
       "convertedType": "length=2",
       "encodings": [
@@ -135,10 +131,10 @@
         "nullCount": 0
       },
       "type": "FIXED_LEN_BYTE_ARRAY",
-      "uncompressedSize": 127
+      "uncompressedSize": 49
     },
     {
-      "compressedSize": 229,
+      "compressedSize": 103,
       "compressionCodec": "UNCOMPRESSED",
       "encodings": [
         "BYTE_STREAM_SPLIT",
@@ -157,10 +153,10 @@
         "nullCount": 0
       },
       "type": "DOUBLE",
-      "uncompressedSize": 229
+      "uncompressedSize": 103
     },
     {
-      "compressedSize": 219,
+      "compressedSize": 107,
       "compressionCodec": "SNAPPY",
       "encodings": [
         "PLAIN",
@@ -181,10 +177,10 @@
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 251
+      "uncompressedSize": 143
     },
     {
-      "compressedSize": 296,
+      "compressedSize": 158,
       "compressionCodec": "GZIP",
       "convertedType": "convertedtype=ENUM",
       "encodings": [
@@ -207,10 +203,10 @@
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 196
+      "uncompressedSize": 108
     },
     {
-      "compressedSize": 229,
+      "compressedSize": 96,
       "compressionCodec": "LZ4_RAW",
       "convertedType": "length=16",
       "encodings": [
@@ -231,10 +227,10 @@
         "nullCount": 0
       },
       "type": "FIXED_LEN_BYTE_ARRAY",
-      "uncompressedSize": 257
+      "uncompressedSize": 140
     },
     {
-      "compressedSize": 242,
+      "compressedSize": 124,
       "compressionCodec": "ZSTD",
       "convertedType": "convertedtype=JSON",
       "encodings": [
@@ -257,10 +253,10 @@
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 206
+      "uncompressedSize": 114
     },
     {
-      "compressedSize": 228,
+      "compressedSize": 108,
       "compressionCodec": "BROTLI",
       "convertedType": "convertedtype=BSON",
       "encodings": [
@@ -283,10 +279,10 @@
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 262
+      "uncompressedSize": 150
     },
     {
-      "compressedSize": 206,
+      "compressedSize": 114,
       "compressionCodec": "UNCOMPRESSED",
       "convertedType": "convertedtype=JSON",
       "encodings": [
@@ -309,10 +305,10 @@
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 206
+      "uncompressedSize": 114
     },
     {
-      "compressedSize": 233,
+      "compressedSize": 117,
       "compressionCodec": "SNAPPY",
       "convertedType": "convertedtype=BSON",
       "encodings": [
@@ -335,10 +331,10 @@
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 262
+      "uncompressedSize": 150
     },
     {
-      "compressedSize": 285,
+      "compressedSize": 151,
       "compressionCodec": "GZIP",
       "encodings": [
         "PLAIN",
@@ -358,10 +354,10 @@
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 185
+      "uncompressedSize": 101
     },
     {
-      "compressedSize": 327,
+      "compressedSize": 157,
       "compressionCodec": "GZIP",
       "encodings": [
         "PLAIN",
@@ -381,10 +377,10 @@
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 284
+      "uncompressedSize": 164
     },
     {
-      "compressedSize": 207,
+      "compressedSize": 105,
       "compressionCodec": "LZ4_RAW",
       "convertedType": "length=10",
       "encodings": [
@@ -406,10 +402,10 @@
         "nullCount": 0
       },
       "type": "FIXED_LEN_BYTE_ARRAY",
-      "uncompressedSize": 219
+      "uncompressedSize": 115
     },
     {
-      "compressedSize": 222,
+      "compressedSize": 108,
       "compressionCodec": "ZSTD",
       "convertedType": "convertedtype=UTF8",
       "encodings": [
@@ -432,10 +428,10 @@
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 195
+      "uncompressedSize": 107
     },
     {
-      "compressedSize": 198,
+      "compressedSize": 73,
       "compressionCodec": "BROTLI",
       "convertedType": "convertedtype=UTF8",
       "encodings": [
@@ -456,10 +452,10 @@
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 189
+      "uncompressedSize": 103
     },
     {
-      "compressedSize": 189,
+      "compressedSize": 85,
       "compressionCodec": "UNCOMPRESSED",
       "convertedType": "convertedtype=INT_8",
       "encodings": [
@@ -482,10 +478,10 @@
         "nullCount": 0
       },
       "type": "INT32",
-      "uncompressedSize": 189
+      "uncompressedSize": 85
     },
     {
-      "compressedSize": 197,
+      "compressedSize": 89,
       "compressionCodec": "SNAPPY",
       "convertedType": "convertedtype=INT_16",
       "encodings": [
@@ -508,10 +504,10 @@
         "nullCount": 0
       },
       "type": "INT32",
-      "uncompressedSize": 189
+      "uncompressedSize": 85
     },
     {
-      "compressedSize": 289,
+      "compressedSize": 135,
       "compressionCodec": "GZIP",
       "convertedType": "convertedtype=INT_32",
       "encodings": [
@@ -534,10 +530,10 @@
         "nullCount": 0
       },
       "type": "INT32",
-      "uncompressedSize": 189
+      "uncompressedSize": 85
     },
     {
-      "compressedSize": 246,
+      "compressedSize": 113,
       "compressionCodec": "LZ4_RAW",
       "convertedType": "convertedtype=INT_64",
       "encodings": [
@@ -560,10 +556,10 @@
         "nullCount": 0
       },
       "type": "INT64",
-      "uncompressedSize": 257
+      "uncompressedSize": 121
     },
     {
-      "compressedSize": 205,
+      "compressedSize": 99,
       "compressionCodec": "ZSTD",
       "convertedType": "convertedtype=UINT_8",
       "encodings": [
@@ -586,10 +582,10 @@
         "nullCount": 0
       },
       "type": "INT32",
-      "uncompressedSize": 153
+      "uncompressedSize": 73
     },
     {
-      "compressedSize": 166,
+      "compressedSize": 78,
       "compressionCodec": "BROTLI",
       "convertedType": "convertedtype=UINT_16",
       "encodings": [
@@ -612,10 +608,10 @@
         "nullCount": 0
       },
       "type": "INT32",
-      "uncompressedSize": 153
+      "uncompressedSize": 73
     },
     {
-      "compressedSize": 125,
+      "compressedSize": 55,
       "compressionCodec": "UNCOMPRESSED",
       "convertedType": "convertedtype=UINT_32",
       "encodings": [
@@ -636,10 +632,10 @@
         "nullCount": 0
       },
       "type": "INT32",
-      "uncompressedSize": 125
+      "uncompressedSize": 55
     },
     {
-      "compressedSize": 189,
+      "compressedSize": 105,
       "compressionCodec": "SNAPPY",
       "convertedType": "convertedtype=UINT_64",
       "encodings": [
@@ -662,10 +658,10 @@
         "nullCount": 0
       },
       "type": "INT64",
-      "uncompressedSize": 197
+      "uncompressedSize": 101
     },
     {
-      "compressedSize": 289,
+      "compressedSize": 135,
       "compressionCodec": "GZIP",
       "convertedType": "convertedtype=DATE",
       "encodings": [
@@ -688,10 +684,10 @@
         "nullCount": 0
       },
       "type": "INT32",
-      "uncompressedSize": 189
+      "uncompressedSize": 85
     },
     {
-      "compressedSize": 194,
+      "compressedSize": 88,
       "compressionCodec": "LZ4_RAW",
       "convertedType": "convertedtype=DATE",
       "encodings": [
@@ -714,10 +710,10 @@
         "nullCount": 0
       },
       "type": "INT32",
-      "uncompressedSize": 189
+      "uncompressedSize": 85
     },
     {
-      "compressedSize": 241,
+      "compressedSize": 111,
       "compressionCodec": "ZSTD",
       "convertedType": "convertedtype=TIME_MILLIS",
       "encodings": [
@@ -740,10 +736,10 @@
         "nullCount": 0
       },
       "type": "INT32",
-      "uncompressedSize": 189
+      "uncompressedSize": 85
     },
     {
-      "compressedSize": 205,
+      "compressedSize": 93,
       "compressionCodec": "BROTLI",
       "convertedType": "convertedtype=TIME_MILLIS",
       "encodings": [
@@ -766,10 +762,10 @@
         "nullCount": 0
       },
       "type": "INT32",
-      "uncompressedSize": 189
+      "uncompressedSize": 85
     },
     {
-      "compressedSize": 257,
+      "compressedSize": 121,
       "compressionCodec": "UNCOMPRESSED",
       "convertedType": "convertedtype=TIME_MICROS",
       "encodings": [
@@ -792,10 +788,10 @@
         "nullCount": 0
       },
       "type": "INT64",
-      "uncompressedSize": 257
+      "uncompressedSize": 121
     },
     {
-      "compressedSize": 255,
+      "compressedSize": 125,
       "compressionCodec": "SNAPPY",
       "convertedType": "convertedtype=TIME_MICROS",
       "encodings": [
@@ -818,10 +814,10 @@
         "nullCount": 0
       },
       "type": "INT64",
-      "uncompressedSize": 257
+      "uncompressedSize": 121
     },
     {
-      "compressedSize": 358,
+      "compressedSize": 172,
       "compressionCodec": "GZIP",
       "encodings": [
         "PLAIN",
@@ -843,10 +839,10 @@
         "nullCount": 0
       },
       "type": "INT64",
-      "uncompressedSize": 258
+      "uncompressedSize": 122
     },
     {
-      "compressedSize": 249,
+      "compressedSize": 117,
       "compressionCodec": "LZ4_RAW",
       "convertedType": "convertedtype=TIMESTAMP_MILLIS",
       "encodings": [
@@ -869,10 +865,10 @@
         "nullCount": 0
       },
       "type": "INT64",
-      "uncompressedSize": 257
+      "uncompressedSize": 121
     },
     {
-      "compressedSize": 298,
+      "compressedSize": 136,
       "compressionCodec": "ZSTD",
       "convertedType": "convertedtype=TIMESTAMP_MILLIS",
       "encodings": [
@@ -895,10 +891,10 @@
         "nullCount": 0
       },
       "type": "INT64",
-      "uncompressedSize": 257
+      "uncompressedSize": 121
     },
     {
-      "compressedSize": 255,
+      "compressedSize": 111,
       "compressionCodec": "BROTLI",
       "convertedType": "convertedtype=TIMESTAMP_MICROS",
       "encodings": [
@@ -921,10 +917,10 @@
         "nullCount": 0
       },
       "type": "INT64",
-      "uncompressedSize": 257
+      "uncompressedSize": 121
     },
     {
-      "compressedSize": 257,
+      "compressedSize": 121,
       "compressionCodec": "UNCOMPRESSED",
       "convertedType": "convertedtype=TIMESTAMP_MICROS",
       "encodings": [
@@ -947,10 +943,10 @@
         "nullCount": 0
       },
       "type": "INT64",
-      "uncompressedSize": 257
+      "uncompressedSize": 121
     },
     {
-      "compressedSize": 253,
+      "compressedSize": 125,
       "compressionCodec": "SNAPPY",
       "encodings": [
         "PLAIN",
@@ -972,10 +968,10 @@
         "nullCount": 0
       },
       "type": "INT64",
-      "uncompressedSize": 257
+      "uncompressedSize": 121
     },
     {
-      "compressedSize": 198,
+      "compressedSize": 107,
       "compressionCodec": "GZIP",
       "convertedType": "convertedtype=INTERVAL, length=12",
       "encodings": [
@@ -991,10 +987,10 @@
         "nullCount": 0
       },
       "type": "FIXED_LEN_BYTE_ARRAY",
-      "uncompressedSize": 123
+      "uncompressedSize": 82
     },
     {
-      "compressedSize": 194,
+      "compressedSize": 88,
       "compressionCodec": "LZ4_RAW",
       "convertedType": "convertedtype=DECIMAL, scale=2, precision=9",
       "encodings": [
@@ -1017,10 +1013,10 @@
         "nullCount": 0
       },
       "type": "INT32",
-      "uncompressedSize": 189
+      "uncompressedSize": 85
     },
     {
-      "compressedSize": 298,
+      "compressedSize": 136,
       "compressionCodec": "ZSTD",
       "convertedType": "convertedtype=DECIMAL, scale=2, precision=18",
       "encodings": [
@@ -1043,10 +1039,10 @@
         "nullCount": 0
       },
       "type": "INT64",
-      "uncompressedSize": 257
+      "uncompressedSize": 121
     },
     {
-      "compressedSize": 272,
+      "compressedSize": 96,
       "compressionCodec": "BROTLI",
       "convertedType": "convertedtype=DECIMAL, scale=2, precision=10, length=12",
       "encodings": [
@@ -1067,10 +1063,10 @@
         "nullCount": 0
       },
       "type": "FIXED_LEN_BYTE_ARRAY",
-      "uncompressedSize": 297
+      "uncompressedSize": 139
     },
     {
-      "compressedSize": 145,
+      "compressedSize": 67,
       "compressionCodec": "UNCOMPRESSED",
       "convertedType": "convertedtype=DECIMAL, scale=2, precision=20",
       "encodings": [
@@ -1092,10 +1088,10 @@
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 145
+      "uncompressedSize": 67
     },
     {
-      "compressedSize": 197,
+      "compressedSize": 89,
       "compressionCodec": "SNAPPY",
       "convertedType": "convertedtype=DECIMAL, scale=2, precision=9",
       "encodings": [
@@ -1118,10 +1114,10 @@
         "nullCount": 0
       },
       "type": "INT32",
-      "uncompressedSize": 189
+      "uncompressedSize": 85
     },
     {
-      "compressedSize": 341,
+      "compressedSize": 175,
       "compressionCodec": "GZIP",
       "convertedType": "convertedtype=DECIMAL, scale=2, precision=10, length=12",
       "encodings": [
@@ -1144,10 +1140,10 @@
         "nullCount": 3
       },
       "type": "FIXED_LEN_BYTE_ARRAY",
-      "uncompressedSize": 241
+      "uncompressedSize": 125
     },
     {
-      "compressedSize": 250,
+      "compressedSize": 127,
       "compressionCodec": "LZ4_RAW",
       "convertedType": "convertedtype=UTF8",
       "encodings": [
@@ -1172,10 +1168,10 @@
         "nullCount": 1
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 268
+      "uncompressedSize": 142
     },
     {
-      "compressedSize": 270,
+      "compressedSize": 122,
       "compressionCodec": "ZSTD",
       "encodings": [
         "PLAIN",
@@ -1198,10 +1194,10 @@
         "nullCount": 1
       },
       "type": "INT32",
-      "uncompressedSize": 218
+      "uncompressedSize": 96
     },
     {
-      "compressedSize": 296,
+      "compressedSize": 113,
       "compressionCodec": "ZSTD",
       "convertedType": "convertedtype=UTF8",
       "encodings": [
@@ -1224,10 +1220,10 @@
         "nullCount": 1
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 335
+      "uncompressedSize": 214
     },
     {
-      "compressedSize": 228,
+      "compressedSize": 103,
       "compressionCodec": "BROTLI",
       "encodings": [
         "PLAIN",
@@ -1248,10 +1244,10 @@
         "nullCount": 1
       },
       "type": "INT32",
-      "uncompressedSize": 218
+      "uncompressedSize": 96
     },
     {
-      "compressedSize": 337,
+      "compressedSize": 215,
       "compressionCodec": "UNCOMPRESSED",
       "convertedType": "convertedtype=UTF8",
       "encodings": [
@@ -1274,10 +1270,10 @@
         "nullCount": 1
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 337
+      "uncompressedSize": 215
     },
     {
-      "compressedSize": 211,
+      "compressedSize": 112,
       "compressionCodec": "SNAPPY",
       "convertedType": "convertedtype=UTF8",
       "encodings": [
@@ -1305,10 +1301,10 @@
         "nullCount": 5
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 221
+      "uncompressedSize": 126
     },
     {
-      "compressedSize": 291,
+      "compressedSize": 146,
       "compressionCodec": "GZIP",
       "encodings": [
         "PLAIN",
@@ -1334,10 +1330,10 @@
         "nullCount": 5
       },
       "type": "INT32",
-      "uncompressedSize": 191
+      "uncompressedSize": 96
     },
     {
-      "compressedSize": 260,
+      "compressedSize": 127,
       "compressionCodec": "BROTLI",
       "convertedType": "convertedtype=DECIMAL, scale=2, precision=10",
       "encodings": [
@@ -1364,10 +1360,10 @@
         "nullCount": 5
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 255
+      "uncompressedSize": 128
     },
     {
-      "compressedSize": 211,
+      "compressedSize": 112,
       "compressionCodec": "SNAPPY",
       "convertedType": "convertedtype=UTF8",
       "encodings": [
@@ -1395,10 +1391,10 @@
         "nullCount": 5
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 221
+      "uncompressedSize": 126
     },
     {
-      "compressedSize": 291,
+      "compressedSize": 146,
       "compressionCodec": "GZIP",
       "encodings": [
         "PLAIN",
@@ -1424,10 +1420,10 @@
         "nullCount": 5
       },
       "type": "INT32",
-      "uncompressedSize": 191
+      "uncompressedSize": 96
     },
     {
-      "compressedSize": 260,
+      "compressedSize": 127,
       "compressionCodec": "BROTLI",
       "convertedType": "convertedtype=DECIMAL, scale=2, precision=10",
       "encodings": [
@@ -1454,13 +1450,13 @@
         "nullCount": 5
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 255
+      "uncompressedSize": 128
     }
   ],
   "rowGroup": {
     "index": 0,
     "numColumns": 57,
     "numRows": 5,
-    "totalByteSize": 12428
+    "totalByteSize": 6211
   }
 }

@@ -51,6 +51,17 @@ func TestCmd(t *testing.T) {
 		require.Equal(t, "3\n", stdout)
 	})
 
+	// The column's physical type is -7, which the format does not define.
+	t.Run("unknown-physical-type", func(t *testing.T) {
+		cmd := &Cmd{}
+		cmd.URI = "../../testdata/PARQUET-1481.parquet"
+
+		stdout, _ := testutils.CaptureStdoutStderr(func() {
+			require.Nil(t, cmd.Run(context.Background()))
+		})
+		require.Equal(t, "34\n", stdout)
+	})
+
 	// Up to v1.58.4, opening a file whose sibling columns differ only in case panicked.
 	t.Run("case-colliding-columns", func(t *testing.T) {
 		cmd := &Cmd{}

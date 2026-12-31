@@ -753,6 +753,9 @@
       "name": "Map",
       "num_children": 1,
       "converted_type": "MAP",
+      "logicalType": {
+        "MAP": {}
+      },
       "children": [
         {
           "repetition_type": "REPEATED",
@@ -795,6 +798,9 @@
       "name": "List",
       "num_children": 1,
       "converted_type": "LIST",
+      "logicalType": {
+        "LIST": {}
+      },
       "children": [
         {
           "repetition_type": "REPEATED",
@@ -836,6 +842,9 @@
       "name": "NestedMap",
       "num_children": 1,
       "converted_type": "MAP",
+      "logicalType": {
+        "MAP": {}
+      },
       "children": [
         {
           "repetition_type": "REPEATED",
@@ -868,6 +877,9 @@
                   "name": "Map",
                   "num_children": 1,
                   "converted_type": "MAP",
+                  "logicalType": {
+                    "MAP": {}
+                  },
                   "children": [
                     {
                       "repetition_type": "REPEATED",
@@ -910,6 +922,9 @@
                   "name": "List",
                   "num_children": 1,
                   "converted_type": "LIST",
+                  "logicalType": {
+                    "LIST": {}
+                  },
                   "children": [
                     {
                       "repetition_type": "REPEATED",
@@ -949,6 +964,9 @@
       "name": "NestedList",
       "num_children": 1,
       "converted_type": "LIST",
+      "logicalType": {
+        "LIST": {}
+      },
       "children": [
         {
           "repetition_type": "REPEATED",
@@ -965,6 +983,9 @@
                   "name": "Map",
                   "num_children": 1,
                   "converted_type": "MAP",
+                  "logicalType": {
+                    "MAP": {}
+                  },
                   "children": [
                     {
                       "repetition_type": "REPEATED",
@@ -1007,6 +1028,9 @@
                   "name": "List",
                   "num_children": 1,
                   "converted_type": "LIST",
+                  "logicalType": {
+                    "LIST": {}
+                  },
                   "children": [
                     {
                       "repetition_type": "REPEATED",

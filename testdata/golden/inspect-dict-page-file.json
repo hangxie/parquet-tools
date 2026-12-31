@@ -4,21 +4,21 @@
       "TYPE_DEFINED_ORDER",
       "TYPE_DEFINED_ORDER"
     ],
-    "compressedSize": 610,
-    "createdBy": "github.com/hangxie/parquet-go/v3",
+    "compressedSize": 773,
+    "createdBy": "github.com/parquet-tools/parquet-go",
     "numRowGroups": 1,
     "totalRows": 5,
-    "uncompressedSize": 410,
+    "uncompressedSize": 523,
     "version": 1
   },
   "rowGroups": [
     {
-      "compressedSize": 610,
+      "compressedSize": 773,
       "index": 0,
       "numColumns": 2,
       "numRows": 5,
-      "totalByteSize": 410,
-      "uncompressedSize": 410
+      "totalByteSize": 523,
+      "uncompressedSize": 523
     }
   ]
 }

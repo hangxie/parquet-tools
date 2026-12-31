@@ -2,7 +2,7 @@
   "Version": 1,
   "NumRows": 20,
   "NumRowGroups": 1,
-  "CreatedBy": "github.com/hangxie/parquet-go/v3",
+  "CreatedBy": "github.com/parquet-tools/parquet-go",
   "ColumnOrders": [
     "TYPE_DEFINED_ORDER",
     "TYPE_DEFINED_ORDER",
@@ -13,7 +13,7 @@
   "RowGroups": [
     {
       "NumRows": 20,
-      "TotalByteSize": 797,
+      "TotalByteSize": 796,
       "SortingColumns": [
         {
           "ColumnIndex": 0,
@@ -57,12 +57,12 @@
           "FileOffset": 4,
           "DataPageOffset": 89,
           "DictionaryPageOffset": 4,
-          "OffsetIndexOffset": 645,
-          "OffsetIndexLength": 12,
-          "ColumnIndexOffset": 510,
+          "OffsetIndexOffset": 637,
+          "OffsetIndexLength": 16,
+          "ColumnIndexOffset": 502,
           "ColumnIndexLength": 41,
           "SizeStatistics": {
-            "UnencodedByteArrayDataBytes": 0
+            "UnencodedByteArrayDataBytes": 260
           },
           "CompressionCodec": "SNAPPY"
         },
@@ -91,9 +91,9 @@
           "Index": "ASC",
           "FileOffset": 158,
           "DataPageOffset": 158,
-          "OffsetIndexOffset": 657,
+          "OffsetIndexOffset": 653,
           "OffsetIndexLength": 12,
-          "ColumnIndexOffset": 551,
+          "ColumnIndexOffset": 543,
           "ColumnIndexLength": 23,
           "CompressionCodec": "SNAPPY"
         },
@@ -111,8 +111,8 @@
             "PLAIN",
             "RLE"
           ],
-          "CompressedSize": 129,
-          "UncompressedSize": 225,
+          "CompressedSize": 121,
+          "UncompressedSize": 224,
           "NumValues": 20,
           "NullCount": 0,
           "MaxValue": 9,
@@ -121,9 +121,9 @@
           "IsMinValueExact": true,
           "FileOffset": 233,
           "DataPageOffset": 233,
-          "OffsetIndexOffset": 669,
+          "OffsetIndexOffset": 665,
           "OffsetIndexLength": 12,
-          "ColumnIndexOffset": 574,
+          "ColumnIndexOffset": 566,
           "ColumnIndexLength": 31,
           "CompressionCodec": "SNAPPY"
         },
@@ -149,11 +149,11 @@
           "MinValue": 50,
           "IsMaxValueExact": true,
           "IsMinValueExact": true,
-          "FileOffset": 362,
-          "DataPageOffset": 362,
-          "OffsetIndexOffset": 681,
+          "FileOffset": 354,
+          "DataPageOffset": 354,
+          "OffsetIndexOffset": 677,
           "OffsetIndexLength": 12,
-          "ColumnIndexOffset": 605,
+          "ColumnIndexOffset": 597,
           "ColumnIndexLength": 23,
           "CompressionCodec": "SNAPPY"
         },
@@ -179,11 +179,11 @@
           "MinValue": false,
           "IsMaxValueExact": true,
           "IsMinValueExact": true,
-          "FileOffset": 470,
-          "DataPageOffset": 470,
-          "OffsetIndexOffset": 693,
+          "FileOffset": 462,
+          "DataPageOffset": 462,
+          "OffsetIndexOffset": 689,
           "OffsetIndexLength": 11,
-          "ColumnIndexOffset": 628,
+          "ColumnIndexOffset": 620,
           "ColumnIndexLength": 17,
           "CompressionCodec": "SNAPPY"
         }

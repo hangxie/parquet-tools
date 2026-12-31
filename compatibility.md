@@ -321,7 +321,7 @@ The Parquet specification allows several LIST and MAP layouts besides the 3-leve
 | Reader | `athena` | `athena_logical` / `logical_list` / `logical_map` | `entries_map` / `entries_logical` | `legacy` |
 | --- | --- | --- | --- | --- |
 | parquet-tools v1.56.3 (parquet-go v3.9.2) | Struct of wrappers | Struct of wrappers | Struct / struct | `[[1,2],[3]]`, `[[]]` |
-| parquet-tools, next release (parquet-go v3.9.4) | List | List / map | Struct / struct | List of structs, as the spec reads it |
+| parquet-tools, next release | List | List / map | Map / map | List of structs, as the spec reads it |
 | PyArrow 26.0.0 | List | List / map | Map / map | List of structs, as the spec reads it |
 | Polars 2.0.0 | List | List / map | Map / map | List of structs, as the spec reads it |
 | arrow-rs 60.0.0 | List | List / map | Map / map | List of lists: `[[1,2],[3]]`, `[[]]` |
@@ -331,14 +331,13 @@ The Parquet specification allows several LIST and MAP layouts besides the 3-leve
 
 `parquet-tools cat` renders `legacy` the way PyArrow and Polars do, in both value modes. parquet-go v3.9.3 rendered it as a struct, `{"list":[{"element":[1,2]},{"element":[3]}]}`, until [hangxie/parquet-go#541](https://github.com/hangxie/parquet-go/pull/541) fixed it in v3.9.4.
 
-parquet-go reads a MAP as a map only when its repeated group and fields are named `key_value`, `key`, and `value`, so parquet-tools shows the `entries` columns as structs holding an `entries` list.
+`parquet-tools` also reads `entries_map` and `entries_logical` as maps regardless of the repeated group's name, matching the Parquet spec's positional rules.
 
-`parquet-tools schema` describes each column the way parquet-go reads it, because `transcode` and `merge` write the rows they read through that schema. That is why `schema` shows `legacy` as a list of `int32` lists in every version, the shape arrow-rs, DuckDB, and hyparquet use. It also means the files those commands write differ from the source:
+When `transcode`, `merge`, `split`, or `retype` rewrites a file with non-standard LIST or MAP layouts, the writer normalizes them to the spec's standard layouts:
 
-- LIST and MAP groups carry only the converted type, not the logical type.
-- LIST wrappers are renamed `list`, so `athena` comes out as `athena (LIST) > repeated group list > array_element`.
-- `legacy` keeps its exact structure and LIST converted type: `legacy (LIST) > repeated group list > repeated int32 element`.
-- The `entries` columns keep their structure but lose the MAP annotation, so other readers then see a struct instead of a map. The values are preserved.
+- LIST and MAP groups carry both converted and logical types and use the spec's level names (`list`/`element` and `key_value`/`key`/`value`).
+- `legacy` is upgraded to a standard 3-level LIST of structs (`legacy (LIST) > repeated group list > group element > repeated int32 element`), preserving the values.
+- The `entries` columns remain MAPs with the spec's level names (`key_value > key, value`).
 
 ## Non-string MAP Keys
 

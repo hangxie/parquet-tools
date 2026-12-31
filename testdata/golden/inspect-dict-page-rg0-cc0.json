@@ -6,11 +6,11 @@
       "maxValues": [
         "nike",
         "reebok",
-        "adidas"
+        "nike"
       ],
       "minValues": [
         "adidas",
-        "nike",
+        "reebok",
         "adidas"
       ],
       "nullCounts": [
@@ -25,7 +25,7 @@
       ]
     },
     "columnIndexLength": 55,
-    "columnIndexOffset": 614,
+    "columnIndexOffset": 777,
     "compressedSize": 266,
     "compressionCodec": "GZIP",
     "convertedType": "convertedtype=UTF8",
@@ -48,19 +48,24 @@
           "offset": 70
         },
         {
-          "compressedPageSize": 66,
+          "compressedPageSize": 68,
           "firstRowIndex": 2,
           "offset": 136
         },
         {
-          "compressedPageSize": 68,
-          "firstRowIndex": 4,
-          "offset": 202
+          "compressedPageSize": 66,
+          "firstRowIndex": 3,
+          "offset": 204
         }
+      ],
+      "unencodedByteArrayDataBytes": [
+        10,
+        6,
+        10
       ]
     },
-    "offsetIndexLength": 30,
-    "offsetIndexOffset": 751,
+    "offsetIndexLength": 35,
+    "offsetIndexOffset": 971,
     "pathInSchema": [
       "shoe_brand"
     ],
@@ -69,7 +74,7 @@
     "rowGroupIndex": 0,
     "scale": 0,
     "sizeStatistics": {
-      "unencodedByteArrayDataBytes": 0
+      "unencodedByteArrayDataBytes": 26
     },
     "statistics": {
       "distinctCount": 3,
@@ -117,24 +122,6 @@
       "type": "DATA_PAGE",
       "compressedSize": 29,
       "uncompressedSize": 4,
-      "numValues": 2,
-      "encoding": "RLE_DICTIONARY",
-      "definitionLevelEncoding": "RLE",
-      "repetitionLevelEncoding": "RLE",
-      "statistics": {
-        "isMaxValueExact": true,
-        "isMinValueExact": true,
-        "maxValue": "reebok",
-        "minValue": "nike",
-        "nullCount": 0
-      }
-    },
-    {
-      "index": 3,
-      "offset": 202,
-      "type": "DATA_PAGE",
-      "compressedSize": 29,
-      "uncompressedSize": 4,
       "numValues": 1,
       "encoding": "RLE_DICTIONARY",
       "definitionLevelEncoding": "RLE",
@@ -142,7 +129,25 @@
       "statistics": {
         "isMaxValueExact": true,
         "isMinValueExact": true,
-        "maxValue": "adidas",
+        "maxValue": "reebok",
+        "minValue": "reebok",
+        "nullCount": 0
+      }
+    },
+    {
+      "index": 3,
+      "offset": 204,
+      "type": "DATA_PAGE",
+      "compressedSize": 29,
+      "uncompressedSize": 4,
+      "numValues": 2,
+      "encoding": "RLE_DICTIONARY",
+      "definitionLevelEncoding": "RLE",
+      "repetitionLevelEncoding": "RLE",
+      "statistics": {
+        "isMaxValueExact": true,
+        "isMinValueExact": true,
+        "maxValue": "nike",
         "minValue": "adidas",
         "nullCount": 0
       }

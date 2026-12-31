@@ -3,12 +3,12 @@ package schema
 import (
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet-go/format"
 	"github.com/stretchr/testify/require"
 )
 
 func TestTypeStrVariant(t *testing.T) {
-	node := parquet.SchemaElement{LogicalType: &parquet.LogicalType{VARIANT: &parquet.VariantType{}}}
+	node := format.SchemaElement{LogicalType: &format.LogicalType{VARIANT: &format.VariantType{}}}
 	if got := typeStr(node); got != "VARIANT" {
 		t.Fatalf("typeStr() = %q, want VARIANT", got)
 	}
@@ -30,8 +30,33 @@ func TestTagUpdatesIgnoreAbsentMetadata(t *testing.T) {
 	}
 }
 
+func TestTagMapOnInvalidParameters(t *testing.T) {
+	testCases := map[string]struct {
+		element  format.SchemaElement
+		wantTags map[string]string
+	}{
+		"fixed-length": {
+			element:  format.SchemaElement{Type: new(format.Type_FIXED_LEN_BYTE_ARRAY)},
+			wantTags: map[string]string{"name": "", "type": "FIXED_LEN_BYTE_ARRAY", "repetitiontype": "REQUIRED"},
+		},
+		"interval-of-another-length": {
+			element:  format.SchemaElement{Type: new(format.Type_FIXED_LEN_BYTE_ARRAY), TypeLength: new(int32(8)), ConvertedType: new(format.ConvertedType_INTERVAL)},
+			wantTags: map[string]string{"name": "", "type": "FIXED_LEN_BYTE_ARRAY", "length": "8", "repetitiontype": "REQUIRED", "convertedtype": "INTERVAL"},
+		},
+		"decimal": {
+			element:  format.SchemaElement{Type: new(format.Type_FIXED_LEN_BYTE_ARRAY), ConvertedType: new(format.ConvertedType_DECIMAL)},
+			wantTags: map[string]string{"name": "", "type": "FIXED_LEN_BYTE_ARRAY", "repetitiontype": "REQUIRED", "convertedtype": "DECIMAL", "scale": "0", "precision": "0"},
+		},
+	}
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			require.Equal(t, tc.wantTags, (&SchemaNode{SchemaElement: tc.element}).GetTagMap())
+		})
+	}
+}
+
 func TestTagUpdatesOnMalformedStructures(t *testing.T) {
-	mapKeyValue := parquet.ConvertedTypePtr(parquet.ConvertedType_MAP_KEY_VALUE)
+	mapKeyValue := format.ConvertedTypePtr(format.ConvertedType_MAP_KEY_VALUE)
 
 	testCases := map[string]struct {
 		node     *SchemaNode
@@ -52,10 +77,10 @@ func TestTagUpdatesOnMalformedStructures(t *testing.T) {
 		},
 		"list-logical-type-element-not-repeated": {
 			node: &SchemaNode{Children: []*SchemaNode{
-				{SchemaElement: parquet.SchemaElement{
-					Type:           parquet.TypePtr(parquet.Type_BYTE_ARRAY),
-					LogicalType:    &parquet.LogicalType{STRING: &parquet.StringType{}},
-					RepetitionType: parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_OPTIONAL),
+				{SchemaElement: format.SchemaElement{
+					Type:           format.TypePtr(format.Type_BYTE_ARRAY),
+					LogicalType:    &format.LogicalType{STRING: &format.StringType{}},
+					RepetitionType: format.FieldRepetitionTypePtr(format.FieldRepetitionType_OPTIONAL),
 				}},
 			}},
 			update:   (*SchemaNode).updateTagForList,
@@ -63,9 +88,9 @@ func TestTagUpdatesOnMalformedStructures(t *testing.T) {
 		},
 		"list-legacy-scalar-element": {
 			node: &SchemaNode{Children: []*SchemaNode{
-				{SchemaElement: parquet.SchemaElement{
-					Type:           parquet.TypePtr(parquet.Type_INT32),
-					RepetitionType: parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_REPEATED),
+				{SchemaElement: format.SchemaElement{
+					Type:           format.TypePtr(format.Type_INT32),
+					RepetitionType: format.FieldRepetitionTypePtr(format.FieldRepetitionType_REPEATED),
 				}},
 			}},
 			update:   (*SchemaNode).updateTagForList,
@@ -73,9 +98,9 @@ func TestTagUpdatesOnMalformedStructures(t *testing.T) {
 		},
 		"list-scalar-element-not-repeated": {
 			node: &SchemaNode{Children: []*SchemaNode{
-				{SchemaElement: parquet.SchemaElement{
-					Type:           parquet.TypePtr(parquet.Type_INT32),
-					RepetitionType: parquet.FieldRepetitionTypePtr(parquet.FieldRepetitionType_OPTIONAL),
+				{SchemaElement: format.SchemaElement{
+					Type:           format.TypePtr(format.Type_INT32),
+					RepetitionType: format.FieldRepetitionTypePtr(format.FieldRepetitionType_OPTIONAL),
 				}},
 			}},
 			update:   (*SchemaNode).updateTagForList,
@@ -89,7 +114,7 @@ func TestTagUpdatesOnMalformedStructures(t *testing.T) {
 		"map-key-value-without-value": {
 			node: &SchemaNode{Children: []*SchemaNode{
 				{
-					SchemaElement: parquet.SchemaElement{ConvertedType: mapKeyValue},
+					SchemaElement: format.SchemaElement{ConvertedType: mapKeyValue},
 					Children:      []*SchemaNode{{}},
 				},
 			}},

@@ -129,6 +129,10 @@ func TestCmd(t *testing.T) {
 			cmd:    schema.Cmd{ReadOption: rOpt, Format: "go", URI: "variant-layouts.parquet"},
 			golden: "schema-variant-layouts-go.txt",
 		},
+		"go-repeated-root": {
+			cmd:    schema.Cmd{ReadOption: rOpt, Format: "go", URI: "repeated-root.parquet"},
+			golden: "schema-repeated-root-go.txt",
+		},
 		"go-list-map-layout": {
 			cmd:    schema.Cmd{ReadOption: rOpt, Format: "go", URI: "list-map-layout.parquet"},
 			golden: "schema-list-map-layout-go.txt",
@@ -188,6 +192,20 @@ func TestCmd(t *testing.T) {
 		"unknown-type-go": {
 			cmd:    schema.Cmd{ReadOption: rOpt, Format: "go", URI: "unknown-type.parquet"},
 			golden: "schema-unknown-type-go.txt",
+		},
+		// The column's physical type is -7, which the format does not define.
+		"unknown-physical-type-raw": {
+			cmd:    schema.Cmd{ReadOption: rOpt, Format: "raw", URI: "PARQUET-1481.parquet"},
+			golden: "schema-parquet-1481-raw.json",
+		},
+		"unknown-physical-type-json": {
+			cmd:    schema.Cmd{ReadOption: rOpt, Format: "json", URI: "PARQUET-1481.parquet"},
+			golden: "schema-parquet-1481-json.json",
+		},
+		// Its data page holds more values than the column chunk declares, but its encoding can be read.
+		"broken-page-count-json": {
+			cmd:    schema.Cmd{ReadOption: rOpt, Format: "json", URI: "ARROW-RS-GH-6229-LEVELS.parquet"},
+			golden: "schema-arrow-rs-gh-6229-json.json",
 		},
 		"bloom-filter-raw": {
 			cmd:    schema.Cmd{ReadOption: rOpt, Format: "raw", URI: "bloom-filter.parquet"},

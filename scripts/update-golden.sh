@@ -11,7 +11,7 @@
 #   ./scripts/update-golden.sh
 #
 
-set -e
+set -eo pipefail
 
 if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     echo "Usage: ./scripts/update-golden.sh"
@@ -183,17 +183,14 @@ $PT cat --format jsonl --raw-unknown "$TESTDATA_DIR/unknown-type.parquet" | form
 # cat-repeated-root.jsonl
 $PT cat --format jsonl "$TESTDATA_DIR/repeated-root.parquet" | format_jsonl > "$GOLDEN_DIR/cat-repeated-root.jsonl"
 
-# cat-nan.json
-$PT cat --format json "$TESTDATA_DIR/nan.parquet" | format_json > "$GOLDEN_DIR/cat-nan.json"
-
-# cat-nan-csv.txt
-$PT cat --format csv "$TESTDATA_DIR/nan.parquet" > "$GOLDEN_DIR/cat-nan-csv.txt"
-
 # cat-non-finite.json
 $PT cat --format json "$TESTDATA_DIR/non-finite.parquet" | format_json > "$GOLDEN_DIR/cat-non-finite.json"
 
 # cat-non-finite.jsonl
 $PT cat --format jsonl "$TESTDATA_DIR/non-finite.parquet" | format_jsonl > "$GOLDEN_DIR/cat-non-finite.jsonl"
+
+# cat-mismatched-annotations.json
+$PT cat --format json "$TESTDATA_DIR/mismatched-annotations.parquet" | format_json > "$GOLDEN_DIR/cat-mismatched-annotations.json"
 
 # cat-case-colliding-columns.json (also what split, merge, transcode and retype must write from it)
 $PT cat --format json "$TESTDATA_DIR/case-colliding-columns.parquet" | format_json > "$GOLDEN_DIR/cat-case-colliding-columns.json"
@@ -233,6 +230,15 @@ $PT schema --format go "$TESTDATA_DIR/variant-layouts.parquet" > "$GOLDEN_DIR/sc
 # schema-all-types-go.txt
 $PT schema --format go "$TESTDATA_DIR/all-types.parquet" > "$GOLDEN_DIR/schema-all-types-go.txt"
 
+# schema-parquet-1481-raw.json
+$PT schema --format raw "$TESTDATA_DIR/PARQUET-1481.parquet" | format_json > "$GOLDEN_DIR/schema-parquet-1481-raw.json"
+
+# schema-arrow-rs-gh-6229-json.json
+$PT schema --format json "$TESTDATA_DIR/ARROW-RS-GH-6229-LEVELS.parquet" | format_json > "$GOLDEN_DIR/schema-arrow-rs-gh-6229-json.json"
+
+# schema-parquet-1481-json.json
+$PT schema --format json "$TESTDATA_DIR/PARQUET-1481.parquet" | format_json > "$GOLDEN_DIR/schema-parquet-1481-json.json"
+
 # schema-zero-column-json.json
 $PT schema --format json "$TESTDATA_DIR/zero-column.parquet" | format_json > "$GOLDEN_DIR/schema-zero-column-json.json"
 
@@ -256,6 +262,9 @@ $PT schema --format json "$TESTDATA_DIR/list-map-layout.parquet" | format_json >
 
 # schema-map-key-types-json.json
 $PT schema --format json "$TESTDATA_DIR/map-key-types.parquet" | format_json > "$GOLDEN_DIR/schema-map-key-types-json.json"
+
+# schema-repeated-root-go.txt
+$PT schema --format go "$TESTDATA_DIR/repeated-root.parquet" > "$GOLDEN_DIR/schema-repeated-root-go.txt"
 
 # schema-list-map-layout-go.txt
 $PT schema --format go "$TESTDATA_DIR/list-map-layout.parquet" > "$GOLDEN_DIR/schema-list-map-layout-go.txt"
@@ -385,8 +394,8 @@ $PT meta --show-key-metadata "$TESTDATA_DIR/encrypted-aad.parquet" | format_json
 # meta-enc-aad-raw.json
 $PT meta --footer-key "$ENC_FOOTER_KEY" --column-key "double_field=$ENC_DOUBLE_KEY" --column-key "float_field=$ENC_FLOAT_KEY" --aad-prefix "$ENC_AAD_PREFIX" "$TESTDATA_DIR/encrypted-aad.parquet" | format_json > "$GOLDEN_DIR/meta-enc-aad-raw.json"
 
-# meta-nan-raw.json
-$PT meta "$TESTDATA_DIR/nan.parquet" | format_json > "$GOLDEN_DIR/meta-nan-raw.json"
+# meta-parquet-1481-raw.json
+$PT meta "$TESTDATA_DIR/PARQUET-1481.parquet" | format_json > "$GOLDEN_DIR/meta-parquet-1481-raw.json"
 
 # meta-non-finite-raw.json
 $PT meta "$TESTDATA_DIR/non-finite.parquet" | format_json > "$GOLDEN_DIR/meta-non-finite-raw.json"
@@ -431,6 +440,12 @@ $PT inspect "$TESTDATA_DIR/dict-page.parquet" | format_json > "$GOLDEN_DIR/inspe
 
 # inspect-row-group-file.json
 $PT inspect "$TESTDATA_DIR/row-group.parquet" | format_json > "$GOLDEN_DIR/inspect-row-group-file.json"
+
+# inspect-parquet-1481-file.json
+$PT inspect "$TESTDATA_DIR/PARQUET-1481.parquet" | format_json > "$GOLDEN_DIR/inspect-parquet-1481-file.json"
+
+# inspect-parquet-1481-rg0-cc0.json
+$PT inspect --row-group 0 --column-chunk 0 "$TESTDATA_DIR/PARQUET-1481.parquet" | format_json > "$GOLDEN_DIR/inspect-parquet-1481-rg0-cc0.json"
 
 # inspect-good-rg0.json
 $PT inspect --row-group 0 "$TESTDATA_DIR/good.parquet" | format_json > "$GOLDEN_DIR/inspect-good-rg0.json"
@@ -506,6 +521,9 @@ $PT inspect --footer-key "$ENC_FOOTER_KEY" --column-key "double_field=$ENC_DOUBL
 # inspect-enc-uniform-rg0-cc0-pg0.json - data page values of a footer-key encrypted column
 $PT inspect --footer-key "$ENC_FOOTER_KEY" --row-group 0 --column-chunk 0 --page 0 "$TESTDATA_DIR/uniform-encryption.parquet" | format_json > "$GOLDEN_DIR/inspect-enc-uniform-rg0-cc0-pg0.json"
 
+# inspect-enc-columns-rg0-cc4-pg0.json - dictionary page values of a column-key encrypted column
+$PT inspect --footer-key "$ENC_FOOTER_KEY" --column-key "double_field=$ENC_DOUBLE_KEY" --column-key "float_field=$ENC_FLOAT_KEY" --row-group 0 --column-chunk 4 --page 0 "$TESTDATA_DIR/encrypted-columns.parquet" | format_json > "$GOLDEN_DIR/inspect-enc-columns-rg0-cc4-pg0.json"
+
 # inspect-repeated-row-group-rg1-cc1.json
 $PT inspect --row-group 1 --column-chunk 1 "$TESTDATA_DIR/repeated-row-group.parquet" | format_json > "$GOLDEN_DIR/inspect-repeated-row-group-rg1-cc1.json"
 
@@ -529,6 +547,9 @@ $PT inspect --row-group 0 "$TESTDATA_DIR/unknown-type.parquet" | format_json > "
 
 # inspect-unknown-type-rg0-cc1.json
 $PT inspect --row-group 0 --column-chunk 1 "$TESTDATA_DIR/unknown-type.parquet" | format_json > "$GOLDEN_DIR/inspect-unknown-type-rg0-cc1.json"
+
+# inspect-unknown-type-rg0-cc1-pg0.json
+$PT inspect --row-group 0 --column-chunk 1 --page 0 "$TESTDATA_DIR/unknown-type.parquet" | format_json > "$GOLDEN_DIR/inspect-unknown-type-rg0-cc1-pg0.json"
 
 # ============================================================================
 # split/merge command golden files (these use cat to verify output)

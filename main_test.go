@@ -42,6 +42,18 @@ func TestParserLimitFlags(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestParserIgnoreCRC(t *testing.T) {
+	for _, args := range []string{
+		"cat f", "inspect f", "merge -s f -s f out", "meta f", "retype -s f out",
+		"row-count f", "schema f", "size f", "split --file-count 2 f", "transcode -s f out",
+	} {
+		t.Run(strings.Fields(args)[0], func(t *testing.T) {
+			_, err := newParser(new(cli)).Parse(append(strings.Fields(args), "--ignore-crc"))
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestWriterFinalizationPreservesCancellation(t *testing.T) {
 	for _, root := range []string{"cmd", "io"} {
 		err := fs.WalkDir(os.DirFS(root), ".", func(path string, entry fs.DirEntry, err error) error {
@@ -52,7 +64,7 @@ func TestWriterFinalizationPreservesCancellation(t *testing.T) {
 
 			source, err := fs.ReadFile(os.DirFS(root), path)
 			require.NoError(t, err)
-			if bytes.Contains(source, []byte("WriteStopWithContext(context.WithoutCancel(")) {
+			if bytes.Contains(source, []byte("CloseContext(context.WithoutCancel(")) {
 				t.Errorf("%s/%s detaches writer finalization from cancellation", root, path)
 			}
 			return nil

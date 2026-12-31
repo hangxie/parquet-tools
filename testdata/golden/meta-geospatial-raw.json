@@ -1,12 +1,16 @@
 {
-  "Version": 2,
+  "Version": 1,
   "NumRows": 10,
   "NumRowGroups": 1,
-  "CreatedBy": "github.com/hangxie/parquet-go v2 latest",
+  "CreatedBy": "github.com/parquet-tools/parquet-go",
+  "ColumnOrders": [
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER"
+  ],
   "RowGroups": [
     {
       "NumRows": 10,
-      "TotalByteSize": 1774,
+      "TotalByteSize": 1644,
       "Columns": [
         {
           "PathInSchema": [
@@ -23,8 +27,8 @@
             "PLAIN",
             "RLE"
           ],
-          "CompressedSize": 422,
-          "UncompressedSize": 974,
+          "CompressedSize": 290,
+          "UncompressedSize": 906,
           "NumValues": 10,
           "NullCount": 0,
           "MaxValue": [
@@ -37,10 +41,11 @@
           ],
           "FileOffset": 4,
           "DataPageOffset": 4,
-          "OffsetIndexOffset": 867,
-          "OffsetIndexLength": 37,
-          "ColumnIndexOffset": 819,
-          "ColumnIndexLength": 27,
+          "OffsetIndexOffset": 540,
+          "OffsetIndexLength": 15,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 843
+          },
           "GeospatialStatistics": {
             "BoundingBox": {
               "XMin": -3,
@@ -49,13 +54,13 @@
               "YMax": 11
             },
             "GeospatialTypes": [
+              1,
               2,
               3,
-              6,
               4,
               5,
-              7,
-              1
+              6,
+              7
             ]
           },
           "CompressionCodec": "SNAPPY"
@@ -75,15 +80,13 @@
             "PLAIN",
             "RLE"
           ],
-          "CompressedSize": 393,
-          "UncompressedSize": 800,
+          "CompressedSize": 246,
+          "UncompressedSize": 738,
           "NumValues": 10,
-          "FileOffset": 426,
-          "DataPageOffset": 426,
-          "OffsetIndexOffset": 904,
-          "OffsetIndexLength": 38,
-          "ColumnIndexOffset": 846,
-          "ColumnIndexLength": 21,
+          "FileOffset": 294,
+          "DataPageOffset": 294,
+          "OffsetIndexOffset": 555,
+          "OffsetIndexLength": 12,
           "CompressionCodec": "SNAPPY"
         }
       ]

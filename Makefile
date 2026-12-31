@@ -130,6 +130,8 @@ docker-build:  ## Build docker image for local test
 
 .PHONY: test
 test: deps tools  ## Run unit tests
+	@echo "==> Checking Go fixture generators"
+	@$(GO) build ./testdata/gen/...
 	@echo "==> Running unit tests"
 	@mkdir -p $(BUILD_DIR)/test
 	@set -euo pipefail ; \

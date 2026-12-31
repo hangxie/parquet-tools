@@ -3,23 +3,25 @@ package io
 import (
 	"encoding/base64"
 	"sort"
+	"strings"
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	parquetschema "github.com/hangxie/parquet-go/v3/schema"
+	"github.com/parquet-tools/parquet-go"
+
 	"github.com/stretchr/testify/require"
 )
 
 func TestValidateWriterColumnKeySchemaPaths(t *testing.T) {
 	schemaHandler := testWriterNestedSchemaHandler(t)
 	columnKey := *testWriterKeyBase64(16)
-	nestedLeaf := schemaHandler.ValueColumns[0]
-	nestedExPath := schemaHandler.InPathToExPath[nestedLeaf]
+	nestedPath := strings.Join(schemaHandler.Path(schemaHandler.Leaves()[0]), ".")
+	nestedInPath := schemaHandler.GetRootInName() + "." + nestedPath
+	nestedExPath := schemaHandler.GetRootExName() + "." + nestedPath
 
 	testCases := []struct {
 		name   string
 		option WriteOption
-		schema *parquetschema.SchemaHandler
+		schema *parquet.SchemaHandler
 		errMsg string
 	}{
 		{
@@ -36,14 +38,14 @@ func TestValidateWriterColumnKeySchemaPaths(t *testing.T) {
 		{
 			name: "nested-stripped-ex-path",
 			option: WriteOption{
-				WriterColumnKeys: []string{stripWriterSchemaRoot(nestedExPath) + "=" + columnKey},
+				WriterColumnKeys: []string{nestedPath + "=" + columnKey},
 			},
 			schema: schemaHandler,
 		},
 		{
 			name: "nested-in-path-rejected",
 			option: WriteOption{
-				WriterColumnKeys: []string{nestedLeaf + "=" + columnKey},
+				WriterColumnKeys: []string{nestedInPath + "=" + columnKey},
 			},
 			schema: schemaHandler,
 			errMsg: "not found in schema (use the file-schema form without the schema root",
@@ -70,7 +72,7 @@ func TestValidateWriterColumnKeySchemaPaths(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			columnKeys, parseErr := parseWriterColumnKeys(tc.option.WriterColumnKeys, tc.option.FieldDelimiter)
 			require.NoError(t, parseErr)
-			var pathToLeaf map[string]string
+			var pathToLeaf map[string]int32
 			if tc.schema != nil {
 				pathToLeaf = writerSchemaPathToLeaf(tc.schema)
 			}
@@ -97,9 +99,8 @@ func TestValidateWriterColumnKeySchemaPaths(t *testing.T) {
 func TestValidateWriterColumnKeySchemaPathsCrossFormDuplicate(t *testing.T) {
 	schemaHandler := testWriterNestedSchemaHandler(t)
 	columnKey := *testWriterKeyBase64(16)
-	nestedLeaf := schemaHandler.ValueColumns[0]
-	nestedExPath := schemaHandler.InPathToExPath[nestedLeaf]
-	stripped := stripWriterSchemaRoot(nestedExPath)
+	stripped := strings.Join(schemaHandler.Path(schemaHandler.Leaves()[0]), ".")
+	nestedExPath := schemaHandler.GetRootExName() + "." + stripped
 
 	columnKeys, err := parseWriterColumnKeys([]string{
 		stripped + "=" + columnKey,
@@ -190,55 +191,41 @@ func TestParseWriterColumnKeys(t *testing.T) {
 func TestWriterSchemaPathToLeaf(t *testing.T) {
 	schemaHandler := testWriterNestedSchemaHandler(t)
 	pathToLeaf := writerSchemaPathToLeaf(schemaHandler)
-	nestedLeaf := schemaHandler.ValueColumns[0]
-	nestedExPath := schemaHandler.InPathToExPath[nestedLeaf]
-	strippedEx := stripWriterSchemaRoot(nestedExPath)
+	nestedLeaf := schemaHandler.Leaves()[0]
+	nestedPath := strings.Join(schemaHandler.Path(nestedLeaf), ".")
 
-	// Only the stripped-external (file-schema) form is registered. Map keys
-	// are normalized to the ParGoPathDelimiter form, matching how callers look
+	// Only the file-schema form below the root is registered. Map keys
+	// are normalized to the PathDelimiter form, matching how callers look
 	// up entries via NormalizeFieldPath(userInput, delimiter).
-	require.Equal(t, nestedLeaf, pathToLeaf[strippedEx])
-	// The unstripped forms must NOT be registered, so that users cannot
+	require.Equal(t, nestedLeaf, pathToLeaf[NormalizeFieldPath(nestedPath, "")])
+	// Root-prefixed forms must NOT be registered, so that users cannot
 	// smuggle the same leaf in under two different paths.
-	_, ok := pathToLeaf[nestedLeaf]
+	_, ok := pathToLeaf[NormalizeFieldPath(schemaHandler.GetRootInName()+"."+nestedPath, "")]
 	require.False(t, ok, "in-path form must not be a valid --writer-column-key path")
-	_, ok = pathToLeaf[nestedExPath]
+	_, ok = pathToLeaf[NormalizeFieldPath(schemaHandler.GetRootExName()+"."+nestedPath, "")]
 	require.False(t, ok, "unstripped ex-path form must not be a valid --writer-column-key path")
-
-	require.Empty(t, stripWriterSchemaRoot("leaf"))
+	require.Len(t, pathToLeaf, len(schemaHandler.Leaves()))
 }
 
-// TestWriterSchemaPathToLeafDefensive covers the two paths that real
-// parquet-go schemas never produce: a ValueColumns entry missing from
-// InPathToExPath (the !ok fallback) and a single-element value column whose
-// stripWriterSchemaRoot result is empty.
-func TestWriterSchemaPathToLeafDefensive(t *testing.T) {
-	root := "synthetic"
-	missingMapping := root + common.ParGoPathDelimiter + "Field"
-	rootOnly := "RootOnly"
-	schemaHandler := &parquetschema.SchemaHandler{
-		ValueColumns:   []string{missingMapping, rootOnly},
-		InPathToExPath: map[string]string{
-			// Intentionally omit missingMapping to exercise the !ok branch.
-		},
-	}
-
+// TestWriterSchemaPathToLeafDottedName keeps a file name containing the
+// user-facing delimiter as one path component.
+func TestWriterSchemaPathToLeafDottedName(t *testing.T) {
+	schemaHandler, err := parquet.NewSchemaHandlerFromJSON(`{
+		"Tag": "name=root",
+		"Fields": [
+			{
+				"Tag": "name=Parent.With.Dot, inname=Parent",
+				"Fields": [{"Tag": "name=Child, type=INT64"}]
+			}
+		]
+	}`)
+	require.NoError(t, err)
 	pathToLeaf := writerSchemaPathToLeaf(schemaHandler)
-	// The !ok branch falls back to the in-path; stripping leaves "Field".
-	require.Equal(t, missingMapping, pathToLeaf[NormalizeFieldPath("Field", "")])
-	// rootOnly has no children below the root and must be skipped entirely.
-	require.NotContains(t, pathToLeaf, NormalizeFieldPath(rootOnly, ""))
-	require.Len(t, pathToLeaf, 1)
+	require.Equal(t, map[string]int32{"Parent.With.Dot" + PathDelimiter + "Child": schemaHandler.Leaves()[0]}, pathToLeaf)
 
-	opts := writerEncryptAllColumnsOpts(
-		WriteOption{EncryptAllColumns: true},
-		nil,
-		schemaHandler,
-		pathToLeaf,
-	)
-	// Only the missing-mapping leaf yields an option; the root-only column
-	// is dropped because stripWriterSchemaRoot returns "".
+	opts := writerEncryptAllColumnsOpts(WriteOption{EncryptAllColumns: true}, nil, schemaHandler, pathToLeaf)
 	require.Len(t, opts, 1)
+	require.Empty(t, writerSchemaPathToLeaf(&parquet.SchemaHandler{}))
 }
 
 func TestWriterEncryptAllColumnsOpts(t *testing.T) {
@@ -248,7 +235,7 @@ func TestWriterEncryptAllColumnsOpts(t *testing.T) {
 	testCases := []struct {
 		name        string
 		option      WriteOption
-		schema      *parquetschema.SchemaHandler
+		schema      *parquet.SchemaHandler
 		expectedLen int
 	}{
 		{
@@ -266,7 +253,7 @@ func TestWriterEncryptAllColumnsOpts(t *testing.T) {
 			name:        "all-leaves",
 			option:      WriteOption{EncryptAllColumns: true},
 			schema:      schemaHandler,
-			expectedLen: len(schemaHandler.ValueColumns),
+			expectedLen: len(schemaHandler.Leaves()),
 		},
 		{
 			name: "skips-listed-nested-column",
@@ -283,7 +270,7 @@ func TestWriterEncryptAllColumnsOpts(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			columnKeys, parseErr := parseWriterColumnKeys(tc.option.WriterColumnKeys, tc.option.FieldDelimiter)
 			require.NoError(t, parseErr)
-			var pathToLeaf map[string]string
+			var pathToLeaf map[string]int32
 			if tc.schema != nil {
 				pathToLeaf = writerSchemaPathToLeaf(tc.schema)
 			}
@@ -417,6 +404,7 @@ func TestApplyWriterKeyFile(t *testing.T) {
 }
 
 func TestWriterOpts(t *testing.T) {
+	const defaults = 3 // CreatedBy, DataPageVersion, NP
 	keyBytes := []byte{0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfb}
 	base64StdKey := base64.StdEncoding.EncodeToString(keyBytes)
 	base64URLKey := base64.URLEncoding.EncodeToString(keyBytes)
@@ -429,19 +417,19 @@ func TestWriterOpts(t *testing.T) {
 	}{
 		"all-fields-set": {
 			option:      WriteOption{CompressionCodec: "SNAPPY", DataPageVersion: 2, PageSize: 2048, RowGroupSize: 4096},
-			expectedLen: 5,
+			expectedLen: defaults + 3,
 		},
 		"valid-gzip": {
 			option:      WriteOption{CompressionCodec: "GZIP", DataPageVersion: 1, PageSize: 1024, RowGroupSize: 2048},
-			expectedLen: 5,
+			expectedLen: defaults + 3,
 		},
 		"valid-compression-level": {
 			option:      WriteOption{CompressionCodec: "GZIP", CompressionLevel: []string{"GZIP=6,ZSTD=3"}, DataPageVersion: 1, PageSize: 1024, RowGroupSize: 2048},
-			expectedLen: 7,
+			expectedLen: defaults + 5,
 		},
 		"defaults-only": {
 			option:      WriteOption{},
-			expectedLen: 2, // DataPageVersion + NP
+			expectedLen: defaults,
 		},
 		"invalid-compression": {
 			option: WriteOption{CompressionCodec: "INVALID"},
@@ -453,23 +441,23 @@ func TestWriterOpts(t *testing.T) {
 		},
 		"valid-footer-key-16": {
 			option:      WriteOption{WriterFooterKey: testWriterKeyBase64(16)},
-			expectedLen: 3,
+			expectedLen: defaults + 1,
 		},
 		"valid-footer-key-24": {
 			option:      WriteOption{WriterFooterKey: testWriterKeyBase64(24)},
-			expectedLen: 3,
+			expectedLen: defaults + 1,
 		},
 		"valid-footer-key-32": {
 			option:      WriteOption{WriterFooterKey: testWriterKeyBase64(32)},
-			expectedLen: 3,
+			expectedLen: defaults + 1,
 		},
 		"aad-prefix-stored": {
 			option:      WriteOption{WriterFooterKey: testWriterKeyBase64(16), WriterAADPrefix: new("YWFk")},
-			expectedLen: 4,
+			expectedLen: defaults + 2,
 		},
 		"aad-prefix-supplied": {
 			option:      WriteOption{WriterFooterKey: testWriterKeyBase64(16), WriterAADPrefix: new("YWFk"), WriterSupplyAADPrefix: true},
-			expectedLen: 5,
+			expectedLen: defaults + 3,
 		},
 		"aad-prefix-invalid-base64": {
 			option: WriteOption{WriterFooterKey: testWriterKeyBase64(16), WriterAADPrefix: new("not base64!")},
@@ -489,7 +477,7 @@ func TestWriterOpts(t *testing.T) {
 		},
 		"valid-footer-key-standard-base64": {
 			option:      WriteOption{WriterFooterKey: &base64StdKey},
-			expectedLen: 3,
+			expectedLen: defaults + 1,
 		},
 		"reject-url-safe-base64-footer-key": {
 			option: WriteOption{WriterFooterKey: &base64URLKey},
@@ -512,7 +500,7 @@ func TestWriterOpts(t *testing.T) {
 				WriterFooterKey:  testWriterKeyBase64(16),
 				WriterColumnKeys: []string{"name=" + *testWriterKeyBase64(16)},
 			},
-			expectedLen: 4,
+			expectedLen: defaults + 2,
 		},
 		"invalid-column-key-format": {
 			option: WriteOption{
@@ -561,7 +549,7 @@ func TestWriterOpts(t *testing.T) {
 				WriterFooterKey: testWriterKeyBase64(16),
 				PlaintextFooter: true,
 			},
-			expectedLen: 4,
+			expectedLen: defaults + 2,
 		},
 		"plaintext-footer-with-column-key": {
 			option: WriteOption{
@@ -569,7 +557,7 @@ func TestWriterOpts(t *testing.T) {
 				WriterColumnKeys: []string{"name=" + *testWriterKeyBase64(16)},
 				PlaintextFooter:  true,
 			},
-			expectedLen: 5,
+			expectedLen: defaults + 3,
 		},
 		"plaintext-footer-with-encrypt-all-columns": {
 			option: WriteOption{
@@ -577,7 +565,7 @@ func TestWriterOpts(t *testing.T) {
 				EncryptAllColumns: true,
 				PlaintextFooter:   true,
 			},
-			expectedLen: 4,
+			expectedLen: defaults + 2,
 		},
 		"plaintext-footer-with-sentinel-column": {
 			option: WriteOption{
@@ -585,21 +573,21 @@ func TestWriterOpts(t *testing.T) {
 				WriterColumnKeys: []string{"name=@footer-key"},
 				PlaintextFooter:  true,
 			},
-			expectedLen: 5,
+			expectedLen: defaults + 3,
 		},
 		"valid-footer-key-sentinel-column": {
 			option: WriteOption{
 				WriterFooterKey:  testWriterKeyBase64(16),
 				WriterColumnKeys: []string{"name=@footer-key"},
 			},
-			expectedLen: 4,
+			expectedLen: defaults + 2,
 		},
 		"valid-encrypt-all-columns": {
 			option: WriteOption{
 				WriterFooterKey:   testWriterKeyBase64(16),
 				EncryptAllColumns: true,
 			},
-			expectedLen: 3,
+			expectedLen: defaults + 1,
 		},
 		"encrypt-all-columns-without-footer-key": {
 			option: WriteOption{EncryptAllColumns: true},
@@ -610,15 +598,15 @@ func TestWriterOpts(t *testing.T) {
 				WriterFooterKey:     testWriterKeyBase64(16),
 				EncryptionAlgorithm: writerEncryptionAlgorithmAESGCMCTRV1,
 			},
-			expectedLen: 4,
+			expectedLen: defaults + 2,
 		},
 		"ctr-algorithm-without-footer-key": {
 			option:      WriteOption{EncryptionAlgorithm: writerEncryptionAlgorithmAESGCMCTRV1},
-			expectedLen: 2, // DataPageVersion + NP; algorithm alone is not an encryption trigger
+			expectedLen: defaults, // The algorithm alone does not enable encryption.
 		},
 		"explicit-default-algorithm-without-footer-key": {
 			option:      WriteOption{EncryptionAlgorithm: writerEncryptionAlgorithmAESGCMV1},
-			expectedLen: 2,
+			expectedLen: defaults,
 		},
 		"invalid-algorithm": {
 			option: WriteOption{EncryptionAlgorithm: "AES-GCM-V2"},

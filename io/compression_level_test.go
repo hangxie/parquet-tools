@@ -101,8 +101,12 @@ func TestParseCompressionLevels(t *testing.T) {
 			errMsg: "out of range",
 		},
 		"lz4-out-of-range": {
-			input:  []string{"LZ4=0"},
+			input:  []string{"LZ4=10"},
 			errMsg: "out of range",
+		},
+		"lz4-level-zero": {
+			input:       []string{"LZ4=0"},
+			expectedLen: 1,
 		},
 		"lz4-raw-level-zero": {
 			input:       []string{"LZ4_RAW=0"},
@@ -134,4 +138,28 @@ func TestParseCompressionLevels(t *testing.T) {
 
 func TestValidateCompressionLevelRejectsUnknownCodec(t *testing.T) {
 	require.ErrorContains(t, validateCompressionLevel("unknown", 1), "unknown codec [UNKNOWN]")
+}
+
+func TestParseCompressionLevelBounds(t *testing.T) {
+	for _, tc := range []struct {
+		input    string
+		want     int32
+		overflow bool
+	}{
+		{"-2147483649", 0, true},
+		{"-2147483648", -2147483648, false},
+		{"2147483647", 2147483647, false},
+		{"2147483648", 0, true},
+		{"4294967297", 0, true},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			_, level, err := parseCompressionLevel("GZIP=" + tc.input)
+			if tc.overflow {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.want, level)
+		})
+	}
 }

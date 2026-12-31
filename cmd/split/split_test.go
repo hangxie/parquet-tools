@@ -46,6 +46,10 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, FailOnInt96: false, FileCount: 0, NameFormat: "%d", ReadPageSize: 1000, RecordCount: 10, URI: "does/not/exist", current: tw},
 			errMsg: "failed to open",
 		},
+		"source-unknown-physical-type": {
+			cmd:    Cmd{ReadOption: rOpt, NameFormat: "%d", ReadPageSize: 1000, RecordCount: 10, URI: "../../testdata/PARQUET-1481.parquet", current: tw},
+			errMsg: "unknown physical type",
+		},
 		"int96": {
 			cmd:    Cmd{ReadOption: rOpt, FailOnInt96: true, FileCount: 0, NameFormat: "%d", ReadPageSize: 1000, RecordCount: 10, URI: "../../testdata/all-types.parquet", current: tw},
 			errMsg: "has type INT96 which is not supported",
@@ -139,7 +143,7 @@ func TestCmd(t *testing.T) {
 					reader, err := pio.NewParquetFileReader(context.Background(), filepath.Join(tempDir, file.Name()), rOpt)
 					require.NoError(t, err)
 					require.NotNil(t, reader)
-					require.Equal(t, reader.GetNumRows(), rowCount)
+					require.Equal(t, reader.NumRows(), rowCount)
 					_ = reader.PFile.Close()
 
 					require.True(t, testutils.HasSameSchema(cmd.URI, filepath.Join(tempDir, file.Name())))
@@ -390,7 +394,7 @@ func TestCmdEncryption(t *testing.T) {
 				require.Equal(t, tc.footerMagic, testutils.ParquetFooterMagic(t, path))
 				reader, err := pio.NewParquetFileReader(context.Background(), path, tc.readOption)
 				require.NoError(t, err)
-				totalRows += reader.GetNumRows()
+				totalRows += reader.NumRows()
 				_ = reader.PFile.Close()
 			}
 			require.Equal(t, int64(3), totalRows)
@@ -564,7 +568,7 @@ func TestCmdFailureKeepsFinishedOutput(t *testing.T) {
 	reader, err := pio.NewParquetFileReader(context.Background(), filepath.Join(tempDir, "0.parquet"), pio.ReadOption{})
 	require.NoError(t, err)
 	defer func() { _ = reader.PFile.Close() }()
-	require.Equal(t, int64(2), reader.GetNumRows())
+	require.Equal(t, int64(2), reader.NumRows())
 	require.FileExists(t, ctx.path)
 	_, err = pio.NewParquetFileReader(context.Background(), ctx.path, pio.ReadOption{})
 	require.Error(t, err, "partial output must not open as Parquet")

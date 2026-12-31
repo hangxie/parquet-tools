@@ -1,0 +1,14 @@
+{
+  "repetition_type": "REQUIRED",
+  "name": "schema",
+  "num_children": 1,
+  "children": [
+    {
+      "type": "<UNSET>",
+      "repetition_type": "OPTIONAL",
+      "name": "Handle",
+      "encoding": "PLAIN",
+      "compression_codec": "SNAPPY"
+    }
+  ]
+}

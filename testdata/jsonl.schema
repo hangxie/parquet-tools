@@ -2,7 +2,7 @@
   "Tag": "name=parquet_go_root, inname=Parquet_go_root",
   "Fields": [
     {
-      "Tag": "name=Bool, inname=Bool, type=BOOLEAN, encoding=BIT_PACKED"
+      "Tag": "name=Bool, inname=Bool, type=BOOLEAN, encoding=RLE"
     },
     {
       "Tag": "name=ByteArray, inname=ByteArray, type=BYTE_ARRAY, encoding=RLE_DICTIONARY"

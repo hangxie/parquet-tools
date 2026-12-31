@@ -5,20 +5,20 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/apache/thrift/lib/go/thrift"
-	"github.com/hangxie/parquet-go/v3/reader"
-	"github.com/hangxie/parquet-go/v3/source"
+	"github.com/parquet-tools/parquet-go"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hangxie/parquet-tools/cmd/internal/testutils"
 	pio "github.com/hangxie/parquet-tools/io"
+	pschema "github.com/hangxie/parquet-tools/schema"
 )
 
 func writeTruncatedColumnChunk(t *testing.T) string {
@@ -33,21 +33,8 @@ func writeTruncatedColumnChunk(t *testing.T) string {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, fileReader.PFile.Close()) })
 
-	tempDir := t.TempDir()
+	// The chunk's bytes end after its one three-row page, but its metadata declares two more values.
 	column := fileReader.Footer.RowGroups[0].Columns[0]
-	chunkStart := column.MetaData.DataPageOffset
-	if column.MetaData.DictionaryPageOffset != nil {
-		chunkStart = *column.MetaData.DictionaryPageOffset
-	}
-	chunkEnd := chunkStart + column.MetaData.TotalCompressedSize
-	require.LessOrEqual(t, chunkEnd, int64(len(data)))
-
-	// Store one real three-row chunk in an external file ending immediately after
-	// its page, then make its metadata declare two additional values.
-	chunkPath := filepath.Join(tempDir, "truncated-column-chunk.bin")
-	externalChunk := append(make([]byte, chunkStart), data[chunkStart:chunkEnd]...)
-	require.NoError(t, os.WriteFile(chunkPath, externalChunk, 0o600))
-	column.FilePath = new(chunkPath)
 	column.MetaData.NumValues += 2
 
 	fileReader.Footer.NumRows += 2
@@ -70,7 +57,7 @@ func writeTruncatedColumnChunk(t *testing.T) string {
 	truncated = binary.LittleEndian.AppendUint32(truncated, uint32(len(footer)))
 	truncated = append(truncated, data[len(data)-4:]...)
 
-	path := filepath.Join(tempDir, "truncated-column-chunk.parquet")
+	path := filepath.Join(t.TempDir(), "truncated-column-chunk.parquet")
 	require.NoError(t, os.WriteFile(path, truncated, 0o600))
 	return path
 }
@@ -95,9 +82,10 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "file/does/not/exist"},
 			errMsg: "no such file or directory",
 		},
+		// From https://github.com/apache/parquet-testing/blob/8eb0213c491752c9bbb1b884fcbb21deb548e464/bad_data/PARQUET-1481.parquet
 		"parquet-1481": {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "../../testdata/PARQUET-1481.parquet"},
-			errMsg: "unknown parquet type: <UNSET>",
+			errMsg: "unknown physical type",
 		},
 		"bad-footer-magic": {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "../../testdata/bad-footer-magic.parquet"},
@@ -107,6 +95,7 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "../../testdata/negative-num-rows.parquet"},
 			errMsg: "file num_rows -1 is negative",
 		},
+		// From https://github.com/apache/parquet-testing/blob/cb7a9674142c137367bf75a01b79c6e214a73199/bad_data/ARROW-RS-GH-6229-LEVELS.parquet
 		"arrow-rs-gh-6229": {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "../../testdata/ARROW-RS-GH-6229-LEVELS.parquet"},
 			errMsg: "data page value count 21 exceeds column chunk total 1",
@@ -176,6 +165,7 @@ func TestCmd(t *testing.T) {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 10, Limit: 10, ReadPageSize: 10, SampleRatio: 0.5, Format: "tsv", NoHeader: true, URI: "../../testdata/geospatial.parquet"},
 			errMsg: "field [Geometry] is not scalar type",
 		},
+		// From https://github.com/apache/parquet-testing/blob/89ec47ee5fae5a8d865ca3321b4f9a3b209a53c2/bad_data/ARROW-GH-41321.parquet
 		"arrow-gh-41321": {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "../../testdata/ARROW-GH-41321.parquet"},
 			errMsg: "failed to cat",
@@ -227,6 +217,11 @@ func TestCmd(t *testing.T) {
 		"case-colliding-columns": {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "case-colliding-columns.parquet"},
 			golden: "cat-case-colliding-columns.json",
+		},
+		// Up to v1.58.6, a UUID, FLOAT16, INTERVAL, GEOMETRY or BSON its physical type cannot store failed.
+		"mismatched-annotations": {
+			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "mismatched-annotations.parquet"},
+			golden: "cat-mismatched-annotations.json",
 		},
 		// Up to v1.58.4, a LIST or MAP of VARIANT failed and an absent group holding a VARIANT printed as present.
 		"variant-layouts": {
@@ -385,14 +380,6 @@ func TestCmd(t *testing.T) {
 		},
 		// NaN and infinities have no JSON number form, so they come out as the
 		// quoted strings import already accepts back.
-		"nan": {
-			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "nan.parquet"},
-			golden: "cat-nan.json",
-		},
-		"concurrent-nan": {
-			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "nan.parquet", Concurrent: true},
-			golden: "cat-nan.json",
-		},
 		"non-finite-json": {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "json", NoHeader: false, URI: "non-finite.parquet"},
 			golden: "cat-non-finite.json",
@@ -406,10 +393,6 @@ func TestCmd(t *testing.T) {
 		"repeated-root": {
 			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 0, ReadPageSize: 10, SampleRatio: 1.0, Format: "jsonl", NoHeader: true, URI: "repeated-root.parquet"},
 			golden: "cat-repeated-root.jsonl",
-		},
-		"nan-csv": {
-			cmd:    Cmd{ReadOption: rOpt, Skip: 0, Limit: 10, ReadPageSize: 10, SampleRatio: 1.0, Format: "csv", NoHeader: false, URI: "nan.parquet"},
-			golden: "cat-nan-csv.txt",
 		},
 	}
 
@@ -433,6 +416,43 @@ func TestCmd(t *testing.T) {
 				require.Equal(t, testutils.LoadExpected(t, "../../testdata/golden/"+tc.golden), stdout)
 				require.Equal(t, "", stderr)
 			}
+		})
+	}
+}
+
+// CSV and TSV spell NaN and infinities as JSON does, only unquoted; non-finite.parquet has columns they cannot print.
+func TestCmdNonFiniteDelimited(t *testing.T) {
+	type row struct {
+		Dbl  float64 `parquet:"name=dbl, type=DOUBLE"`
+		Flt  float32 `parquet:"name=flt, type=FLOAT"`
+		Half []byte  `parquet:"name=half, type=FIXED_LEN_BYTE_ARRAY, length=2, logicaltype=FLOAT16"`
+	}
+	path := filepath.Join(t.TempDir(), "non-finite.parquet")
+	fw, err := os.Create(path)
+	require.NoError(t, err)
+	pw, err := parquet.NewWriter[row](context.Background(), fw, parquet.WithNP(1))
+	require.NoError(t, err)
+	// FLOAT16 values are little-endian IEEE 754 half-precision bit patterns.
+	for _, value := range []struct {
+		float float64
+		half  string
+	}{{math.NaN(), "\x00\x7e"}, {math.Inf(1), "\x00\x7c"}, {math.Inf(-1), "\x00\xfc"}} {
+		require.NoError(t, pw.Write(context.Background(), row{Dbl: value.float, Flt: float32(value.float), Half: []byte(value.half)}))
+	}
+	require.NoError(t, pw.CloseContext(context.Background()))
+	require.NoError(t, fw.Close())
+
+	testCases := map[string]string{
+		"csv": "dbl,flt,half\nNaN,NaN,NaN\nInfinity,Infinity,Infinity\n-Infinity,-Infinity,-Infinity\n",
+		"tsv": "dbl\tflt\thalf\nNaN\tNaN\tNaN\nInfinity\tInfinity\tInfinity\n-Infinity\t-Infinity\t-Infinity\n",
+	}
+	for format, want := range testCases {
+		t.Run(format, func(t *testing.T) {
+			stdout, stderr := testutils.CaptureStdoutStderr(func() {
+				require.NoError(t, Cmd{URI: path, Format: format, ReadPageSize: 10, SampleRatio: 1}.Run(context.Background()))
+			})
+			require.Equal(t, want, stdout)
+			require.Equal(t, "", stderr)
 		})
 	}
 }
@@ -595,12 +615,12 @@ func TestCmdEncoder(t *testing.T) {
 	rOpt := pio.ReadOption{}
 
 	testCases := map[string]struct {
-		setup       func(t *testing.T) (context.Context, context.CancelFunc, chan any, chan encodedRow, *reader.ParquetReader, []string)
+		setup       func(t *testing.T) (context.Context, context.CancelFunc, chan any, chan encodedRow, *pio.ParquetReader, []string)
 		wantErr     bool
 		errContains string
 	}{
 		"context-cancelled-in-main-loop": {
-			setup: func(t *testing.T) (context.Context, context.CancelFunc, chan any, chan encodedRow, *reader.ParquetReader, []string) {
+			setup: func(t *testing.T) (context.Context, context.CancelFunc, chan any, chan encodedRow, *pio.ParquetReader, []string) {
 				// Create a context that we can cancel
 				ctx, cancel := context.WithCancel(context.Background())
 
@@ -613,7 +633,8 @@ func TestCmdEncoder(t *testing.T) {
 				require.NoError(t, err)
 
 				// Populate rowChan with some data, then cancel context
-				rows, err := fileReader.ReadByNumberWithContext(context.Background(), 5)
+				rows := make([]any, 1)
+				_, err = fileReader.Read(context.Background(), rows)
 				require.NoError(t, err)
 
 				// Send one row and then cancel
@@ -626,7 +647,7 @@ func TestCmdEncoder(t *testing.T) {
 			errContains: "context canceled",
 		},
 		"context-cancelled-before-send": {
-			setup: func(t *testing.T) (context.Context, context.CancelFunc, chan any, chan encodedRow, *reader.ParquetReader, []string) {
+			setup: func(t *testing.T) (context.Context, context.CancelFunc, chan any, chan encodedRow, *pio.ParquetReader, []string) {
 				// Create a context that we can cancel
 				ctx, cancel := context.WithCancel(context.Background())
 
@@ -639,7 +660,8 @@ func TestCmdEncoder(t *testing.T) {
 				require.NoError(t, err)
 
 				// Populate rowChan with data
-				rows, err := fileReader.ReadByNumberWithContext(context.Background(), 5)
+				rows := make([]any, 1)
+				_, err = fileReader.Read(context.Background(), rows)
 				require.NoError(t, err)
 
 				// Fill output channel to block sending
@@ -680,38 +702,59 @@ func TestCmdEncoder(t *testing.T) {
 	}
 }
 
-// cloneCountingFile counts Clone calls, which in cat's path only the per-column
-// page header and bloom filter header reads make, so a nonzero count means cat
-// paid for schema metadata it never outputs.
-type cloneCountingFile struct {
-	source.ParquetFileReader
-	clones *atomic.Int64
+// headerlessReader fails every page header lookup; in cat's path only page encodings need one.
+type headerlessReader struct {
+	pio.Reader
 }
 
-func (f *cloneCountingFile) Clone() (source.ParquetFileReader, error) {
-	f.clones.Add(1)
-	cloned, err := f.ParquetFileReader.Clone()
-	if err != nil {
-		return nil, err
+func (headerlessReader) GetFirstDataPageHeader(context.Context, int32, int32) (*parquet.PageHeaderInfo, error) {
+	return nil, errors.New("page header lookup")
+}
+
+// writeGarbledBloomFilters copies uri with every bloom filter header overwritten, so sizing one fails.
+func writeGarbledBloomFilters(t *testing.T, uri string) string {
+	t.Helper()
+	data, err := os.ReadFile(uri)
+	require.NoError(t, err)
+	fileReader, err := pio.NewParquetFileReader(context.Background(), uri, pio.ReadOption{})
+	require.NoError(t, err)
+	defer pio.CloseParquetFileReader(fileReader)
+
+	garbled := 0
+	for _, rowGroup := range fileReader.Footer.RowGroups {
+		for _, column := range rowGroup.Columns {
+			if column.MetaData.IsSetBloomFilterOffset() {
+				copy(data[column.MetaData.GetBloomFilterOffset():], bytes.Repeat([]byte{0xff}, 16))
+				garbled++
+			}
+		}
 	}
-	return &cloneCountingFile{ParquetFileReader: cloned, clones: f.clones}, nil
+	require.Positive(t, garbled)
+	path := filepath.Join(t.TempDir(), "garbled.parquet")
+	require.NoError(t, os.WriteFile(path, data, 0o600))
+	return path
 }
 
 func TestOutputRowsSkipsUnusedSchemaMetadata(t *testing.T) {
-	fixtures := map[string]string{
-		"plain":        "../../testdata/good.parquet",
-		"bloom-filter": "../../testdata/bloom-filter.parquet",
+	// cat outputs neither encoding nor bloom filters, so it must not fail when it cannot read either.
+	fixtures := map[string]struct {
+		uri     string
+		skipped pschema.SchemaOption // what makes a schema tree read only the unreadable metadata
+	}{
+		"plain":        {"../../testdata/good.parquet", pschema.SchemaOption{SkipBloomFilter: true}},
+		"bloom-filter": {writeGarbledBloomFilters(t, "../../testdata/bloom-filter.parquet"), pschema.SchemaOption{SkipPageEncoding: true}},
 	}
 
-	for name, uri := range fixtures {
+	for name, fixture := range fixtures {
 		for _, format := range []string{"json", "csv"} {
 			t.Run(name+"/"+format, func(t *testing.T) {
-				fileReader, err := pio.NewParquetFileReader(context.Background(), uri, pio.ReadOption{})
+				fileReader, err := pio.NewParquetFileReader(context.Background(), fixture.uri, pio.ReadOption{})
 				require.NoError(t, err)
 				defer func() { require.NoError(t, fileReader.PFile.Close()) }()
+				fileReader.Reader = headerlessReader{fileReader.Reader}
 
-				clones := new(atomic.Int64)
-				fileReader.PFile = &cloneCountingFile{ParquetFileReader: fileReader.PFile, clones: clones}
+				_, err = pschema.NewSchemaTree(context.Background(), fileReader, fixture.skipped)
+				require.Error(t, err, "the fixture must make reading that metadata fail")
 
 				cmd := Cmd{Limit: 1, ReadPageSize: 10, SampleRatio: 1.0, Format: format}
 				stdout, stderr := testutils.CaptureStdoutStderr(func() {
@@ -719,7 +762,6 @@ func TestOutputRowsSkipsUnusedSchemaMetadata(t *testing.T) {
 				})
 				require.NotEmpty(t, strings.TrimSpace(stdout))
 				require.Empty(t, stderr)
-				require.Zero(t, clones.Load(), "cat outputs neither encoding nor bloom filter, it should not read their headers")
 			})
 		}
 	}
@@ -752,7 +794,8 @@ func TestCmdEncoderRejectsUnsupportedFormat(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { require.NoError(t, fileReader.PFile.Close()) }()
 
-	rows, err := fileReader.ReadByNumberWithContext(context.Background(), 1)
+	rows := make([]any, 1)
+	_, err = fileReader.Read(context.Background(), rows)
 	require.NoError(t, err)
 	rowChan := make(chan any, 1)
 	rowChan <- rows[0]

@@ -2,13 +2,14 @@ package main
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/source/local"
-	"github.com/hangxie/parquet-go/v3/writer"
+	"github.com/apache/thrift/lib/go/thrift"
+	"github.com/parquet-tools/parquet-go"
+	"github.com/parquet-tools/parquet-go/format"
 )
 
 // Repeated group and leaf both named array: without a LIST annotation this is a
@@ -30,12 +31,12 @@ var rows = []Row{
 func main() {
 	fixtures := []struct {
 		name     string
-		annotate func(*parquet.SchemaElement)
+		annotate func(*format.SchemaElement)
 	}{
-		{"nested-array.parquet", func(*parquet.SchemaElement) {}},
+		{"nested-array.parquet", func(*format.SchemaElement) {}},
 		// Logical type only, no converted type, as some newer writers emit.
-		{"nested-array-logical-list.parquet", func(e *parquet.SchemaElement) {
-			e.LogicalType = &parquet.LogicalType{LIST: parquet.NewListType()}
+		{"nested-array-logical-list.parquet", func(e *format.SchemaElement) {
+			e.LogicalType = &format.LogicalType{LIST: format.NewListType()}
 		}},
 	}
 	for _, f := range fixtures {
@@ -46,26 +47,55 @@ func main() {
 	}
 }
 
-func write(name string, annotate func(*parquet.SchemaElement)) (err error) {
-	fw, err := local.NewLocalFileWriter(name)
+func write(name string, annotate func(*format.SchemaElement)) error {
+	if err := writeRows(name); err != nil {
+		return err
+	}
+	// Two-level levels match the unannotated nesting, so only the footer differs.
+	return patchSchema(name, func(schema []*format.SchemaElement) { annotate(schema[1]) })
+}
+
+func writeRows(name string) (err error) {
+	fw, err := os.Create(name)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, fw.Close()) }()
-	pw, err := writer.NewParquetWriterWithContext(context.Background(), fw, new(Row),
-		writer.WithCompressionCodec(parquet.CompressionCodec_UNCOMPRESSED),
+	pw, err := parquet.NewWriter[Row](context.Background(), fw,
+		parquet.WithCompressionCodec(format.CompressionCodec_UNCOMPRESSED),
 	)
 	if err != nil {
 		return err
 	}
 	for _, row := range rows {
-		if err := pw.WriteWithContext(context.Background(), row); err != nil {
+		if err := pw.Write(context.Background(), row); err != nil {
 			return err
 		}
 	}
-	// Two-level levels match the unannotated nesting, so only the footer differs.
-	group := *pw.Footer.Schema[1]
-	annotate(&group)
-	pw.Footer.Schema[1] = &group
-	return pw.WriteStopWithContext(context.Background())
+	return pw.CloseContext(context.Background())
+}
+
+// patchSchema rewrites the footer of the file at path, since a writer's Footer() is a copy that closing ignores.
+func patchSchema(path string, patch func([]*format.SchemaElement)) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	footerStart := len(data) - 8 - int(binary.LittleEndian.Uint32(data[len(data)-8:]))
+	in := thrift.NewTMemoryBuffer()
+	if _, err := in.Write(data[footerStart : len(data)-8]); err != nil {
+		return err
+	}
+	footer := format.NewFileMetaData()
+	if err := footer.Read(context.Background(), thrift.NewTCompactProtocolConf(in, &thrift.TConfiguration{})); err != nil {
+		return err
+	}
+	patch(footer.Schema)
+	out := thrift.NewTMemoryBuffer()
+	if err := footer.Write(context.Background(), thrift.NewTCompactProtocolConf(out, &thrift.TConfiguration{})); err != nil {
+		return err
+	}
+	result := append(data[:footerStart:footerStart], out.Bytes()...)
+	result = binary.LittleEndian.AppendUint32(result, uint32(out.Len()))
+	return os.WriteFile(path, append(result, "PAR1"...), 0o644)
 }

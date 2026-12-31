@@ -8,18 +8,21 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/hangxie/parquet-go/v3/common"
-	"github.com/hangxie/parquet-go/v3/parquet"
-	"github.com/hangxie/parquet-go/v3/reader"
+	"github.com/parquet-tools/parquet-go"
+	"github.com/parquet-tools/parquet-go/format"
+
 	"golang.org/x/sync/errgroup"
+
+	pio "github.com/hangxie/parquet-tools/io"
 )
 
 // readFirstDataPageEncoding reads the first data page header to get its encoding.
 // Uses the parquet-go library's GetFirstDataPageHeader which efficiently reads only
 // the first data page, skipping any dictionary pages.
-func readFirstDataPageEncoding(ctx context.Context, pr *reader.ParquetReader, rowGroupIndex, columnIndex int) (parquet.Encoding, error) {
-	headerInfo, err := pr.GetFirstDataPageHeaderWithContext(ctx, rowGroupIndex, columnIndex)
-	if err != nil {
+func readFirstDataPageEncoding(ctx context.Context, pr pio.Reader, rowGroupIndex, columnIndex int) (format.Encoding, error) {
+	headerInfo, err := pr.GetFirstDataPageHeader(ctx, int32(rowGroupIndex), int32(columnIndex))
+	// A broken chunk's error can come with the page header, and the encoding is all this needs.
+	if headerInfo == nil {
 		return 0, fmt.Errorf("read first data page header: %w", err)
 	}
 
@@ -27,7 +30,7 @@ func readFirstDataPageEncoding(ctx context.Context, pr *reader.ParquetReader, ro
 }
 
 // firstNonEmptyChunk returns the first row group holding values for a column.
-func firstNonEmptyChunk(rowGroups []*parquet.RowGroup, colIndex int) (int, *parquet.ColumnChunk, bool) {
+func firstNonEmptyChunk(rowGroups []*format.RowGroup, colIndex int) (int, *format.ColumnChunk, bool) {
 	// An empty chunk has no data page, and its DataPageOffset of 0 would aim a
 	// read at the file magic.
 	for rgIndex, rowGroup := range rowGroups {
@@ -45,7 +48,7 @@ func firstNonEmptyChunk(rowGroups []*parquet.RowGroup, colIndex int) (int, *parq
 
 // representativeChunk returns the chunk that speaks for a column, or fallback when
 // every chunk is empty. A schema leaf holds one value, so per-chunk metadata is sampled.
-func representativeChunk(rowGroups []*parquet.RowGroup, colIndex int, fallback *parquet.ColumnChunk) *parquet.ColumnChunk {
+func representativeChunk(rowGroups []*format.RowGroup, colIndex int, fallback *format.ColumnChunk) *format.ColumnChunk {
 	if _, chunk, ok := firstNonEmptyChunk(rowGroups, colIndex); ok {
 		return chunk
 	}
@@ -53,7 +56,7 @@ func representativeChunk(rowGroups []*parquet.RowGroup, colIndex int, fallback *
 }
 
 // firstChunkWithBloomFilter returns the first row group carrying a bloom filter offset.
-func firstChunkWithBloomFilter(rowGroups []*parquet.RowGroup, colIndex int) (int, *parquet.ColumnChunk, bool) {
+func firstChunkWithBloomFilter(rowGroups []*format.RowGroup, colIndex int) (int, *format.ColumnChunk, bool) {
 	for rgIndex, rowGroup := range rowGroups {
 		if colIndex >= len(rowGroup.Columns) {
 			continue
@@ -69,7 +72,7 @@ func firstChunkWithBloomFilter(rowGroups []*parquet.RowGroup, colIndex int) (int
 
 // buildEncodingMap maps each column path to the encoding of its first data page.
 // Encodings are consistent across row groups, so one chunk speaks for the column.
-func buildEncodingMap(ctx context.Context, pr *reader.ParquetReader) (map[string]string, error) {
+func buildEncodingMap(ctx context.Context, pr *pio.ParquetReader) (map[string]string, error) {
 	result := make(map[string]string)
 
 	if len(pr.Footer.RowGroups) == 0 {
@@ -83,9 +86,11 @@ func buildEncodingMap(ctx context.Context, pr *reader.ParquetReader) (map[string
 	var mu sync.Mutex
 
 	// Process columns in parallel, use runtime.NumCPU() to match available cores
+	workers := runtime.NumCPU()
 	g, gctx := errgroup.WithContext(ctx)
-	g.SetLimit(runtime.NumCPU())
+	g.SetLimit(workers)
 
+	// Page header lookups may share the open reader, so the footer is decoded only once.
 	for colIndex, col := range columns {
 		g.Go(func() error {
 			// Without metadata there is no column path, and a panic here would
@@ -93,32 +98,15 @@ func buildEncodingMap(ctx context.Context, pr *reader.ParquetReader) (map[string
 			if col == nil || col.MetaData == nil {
 				return nil
 			}
-			pathKey := strings.Join(col.MetaData.PathInSchema, common.ParGoPathDelimiter)
+			pathKey := strings.Join(col.MetaData.PathInSchema, pio.PathDelimiter)
 
 			rgIndex, chunk, ok := firstNonEmptyChunk(pr.Footer.RowGroups, colIndex)
 			if !ok || chunk.GetCryptoMetadata() != nil {
 				return nil
 			}
 
-			// Clone the reader to get a dedicated file handle for concurrent access
-			// This is necessary because io.ReadSeeker operations (Seek/Read) are not thread-safe
-			clonedFile, err := pr.PFile.Clone()
-			if err != nil {
-				return fmt.Errorf("failed to clone file for column [%s]: %w", pathKey, err)
-			}
-			defer func() {
-				_ = clonedFile.Close()
-			}()
-
-			// Create a temporary reader with the cloned file
-			clonedReader := &reader.ParquetReader{
-				PFile:         clonedFile,
-				Footer:        pr.Footer,
-				SchemaHandler: pr.SchemaHandler,
-			}
-
 			// Read just the first data page header to get encoding
-			encoding, err := readFirstDataPageEncoding(gctx, clonedReader, rgIndex, colIndex)
+			encoding, err := readFirstDataPageEncoding(gctx, pr.Reader, rgIndex, colIndex)
 			if err != nil {
 				return fmt.Errorf("failed to read encoding for column [%s]: %w", pathKey, err)
 			}
@@ -138,7 +126,7 @@ func buildEncodingMap(ctx context.Context, pr *reader.ParquetReader) (map[string
 
 // buildCompressionCodecMap maps each column path to the codec of its representative
 // chunk, read from the already-loaded footer. Files write one codec per column.
-func buildCompressionCodecMap(pr *reader.ParquetReader) map[string]string {
+func buildCompressionCodecMap(pr *pio.ParquetReader) map[string]string {
 	result := make(map[string]string)
 
 	if len(pr.Footer.RowGroups) == 0 {
@@ -149,7 +137,7 @@ func buildCompressionCodecMap(pr *reader.ParquetReader) map[string]string {
 		if col == nil || col.MetaData == nil {
 			continue
 		}
-		pathKey := strings.Join(col.MetaData.PathInSchema, common.ParGoPathDelimiter)
+		pathKey := strings.Join(col.MetaData.PathInSchema, pio.PathDelimiter)
 		// An empty chunk records a codec no data was written with.
 		chunk := representativeChunk(pr.Footer.RowGroups, colIndex, col)
 		result[pathKey] = chunk.MetaData.Codec.String()
@@ -166,13 +154,14 @@ type bloomFilterInfo struct {
 
 // buildBloomFilterMap reports which columns carry a bloom filter, sized in bitset bytes.
 // The offset is per chunk, so a column filtered in any row group counts as filtered.
-func buildBloomFilterMap(ctx context.Context, pr *reader.ParquetReader) (map[string]bloomFilterInfo, error) {
+func buildBloomFilterMap(ctx context.Context, pr *pio.ParquetReader) (map[string]bloomFilterInfo, error) {
 	result := make(map[string]bloomFilterInfo)
 
 	if len(pr.Footer.RowGroups) == 0 {
 		return result, nil
 	}
 
+	leaves := pr.SchemaHandler.Leaves()
 	for colIndex, col := range pr.Footer.RowGroups[0].Columns {
 		if col == nil || col.MetaData == nil {
 			continue
@@ -181,15 +170,18 @@ func buildBloomFilterMap(ctx context.Context, pr *reader.ParquetReader) (map[str
 		if !ok {
 			continue
 		}
-		pathKey := strings.Join(col.MetaData.PathInSchema, common.ParGoPathDelimiter)
+		pathKey := strings.Join(col.MetaData.PathInSchema, pio.PathDelimiter)
+		if colIndex >= len(leaves) {
+			return nil, fmt.Errorf("column chunk %d [%s] has no leaf column in the schema", colIndex, pathKey)
+		}
 		info := bloomFilterInfo{Enabled: true}
 		// Sizing reads the filter header, which an encrypted column yields only to a
 		// key the caller may not hold. Presence came from the footer, so leave it unsized.
-		size, err := pr.BloomFilterSize(ctx, pathKey, rgIndex)
+		size, err := pr.BloomFilterSize(ctx, int32(rgIndex), leaves[colIndex])
 		switch {
 		case err == nil:
 			info.Size = size
-		case !errors.Is(err, reader.ErrColumnKeyRequired):
+		case !errors.Is(err, parquet.ErrColumnKeyRequired):
 			return nil, fmt.Errorf("failed to read bloom filter size for column [%s]: %w", pathKey, err)
 		}
 		result[pathKey] = info
@@ -198,8 +190,8 @@ func buildBloomFilterMap(ctx context.Context, pr *reader.ParquetReader) (map[str
 	return result, nil
 }
 
-// NewSchemaTree requires the handler's path maps to match its elements, cross-checked against Infos only when aligned; rebuild it after edits.
-func NewSchemaTree(ctx context.Context, reader *reader.ParquetReader, option SchemaOption) (*SchemaNode, error) {
+// NewSchemaTree requires the handler's paths to match its elements; rebuild it after edits.
+func NewSchemaTree(ctx context.Context, reader *pio.ParquetReader, option SchemaOption) (*SchemaNode, error) {
 	root, err := buildSchemaTree(reader, option)
 	if err != nil {
 		return nil, err
@@ -240,7 +232,7 @@ func populateLeafMetadata(root *SchemaNode, encodingMap, compressionCodecMap map
 		node.Name = node.ExNamePath[len(node.ExNamePath)-1]
 
 		if node.Type != nil {
-			pathKey := strings.Join(node.InNamePath[1:], common.ParGoPathDelimiter)
+			pathKey := strings.Join(node.InNamePath[1:], pio.PathDelimiter)
 			if encodingMap != nil {
 				if encoding, found := encodingMap[pathKey]; found {
 					node.Encoding = encoding
@@ -258,37 +250,5 @@ func populateLeafMetadata(root *SchemaNode, encodingMap, compressionCodecMap map
 				}
 			}
 		}
-	}
-}
-
-// markUndefinedSortOrder recursively marks nodes whose sort order is
-// undefined per the Parquet spec, so that DecodeStatistics skips min/max.
-//   - GEOMETRY, GEOGRAPHY: marked on the node itself (leaf with logical type)
-//   - INTERVAL: marked on the node itself (leaf with converted type)
-//   - VARIANT: a STRUCT whose logical type is on the parent, so all descendants are marked
-func markUndefinedSortOrder(node *SchemaNode) {
-	if node.LogicalType != nil {
-		if node.LogicalType.IsSetGEOMETRY() || node.LogicalType.IsSetGEOGRAPHY() || node.LogicalType.IsSetUNKNOWN() {
-			node.UndefinedSortOrder = true
-			return
-		}
-		if node.LogicalType.IsSetVARIANT() {
-			markAllDescendants(node)
-			return
-		}
-	}
-	if node.ConvertedType != nil && *node.ConvertedType == parquet.ConvertedType_INTERVAL {
-		node.UndefinedSortOrder = true
-		return
-	}
-	for _, child := range node.Children {
-		markUndefinedSortOrder(child)
-	}
-}
-
-func markAllDescendants(node *SchemaNode) {
-	for _, child := range node.Children {
-		child.UndefinedSortOrder = true
-		markAllDescendants(child)
 	}
 }

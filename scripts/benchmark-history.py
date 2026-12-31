@@ -6,7 +6,7 @@ chart and a static PNG image (requires matplotlib).
 
 All benchmarked commands are plotted in a single diagram with per-command
 visibility toggles, a log/linear Y-axis switch with dynamic rescaling, PR/issue
-note markers, and a divider at the v1.49.2 benchmark host change.
+note markers, and a divider at each benchmark host change.
 
 Usage:
     python3 scripts/benchmark-history.py [output.html] [benchmarks.md]
@@ -24,7 +24,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = "hangxie/parquet-tools"
-HOST_CHANGE_TAG = "v1.49.2"
+# First release measured on each host, oldest first; keep in step with "Benchmark Hosts" in benchmarks.md.
+FIRST_HOST = "Ubuntu i7"
+HOST_CHANGES = [
+    ("v1.49.2", "M3 Mac"),
+    ("v1.58.6", "Debian i7"),
+]
 
 COMMAND_COLORS = {
     "cat": "#2563eb",
@@ -129,11 +134,13 @@ def pick_x_ticks(tags):
     return ticks
 
 
-def host_change_index(tags):
-    try:
-        return tags.index(HOST_CHANGE_TAG)
-    except ValueError:
-        return -1
+def host_changes(tags):
+    """Locate the host changes that have releases on both sides."""
+    return [
+        {"idx": tags.index(tag), "label": f"{host} ({tag})"}
+        for tag, host in HOST_CHANGES
+        if tag in tags[1:]
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -379,21 +386,26 @@ function render() {
     }, gAxes).textContent = fmtTick(tv);
   }
 
-  if (DATA.hostChangeIdx > 0) {
-    const hx = (xPos(DATA.hostChangeIdx - 1) + xPos(DATA.hostChangeIdx)) / 2;
+  DATA.hostChanges.forEach((change, n) => {
+    const hx = (xPos(change.idx - 1) + xPos(change.idx)) / 2;
+    const label = (x, anchor, text) => {
+      // One row per change, so labels of neighboring hosts cannot overlap.
+      el("text", {
+        x: x.toFixed(1), y: MT + 12 + n * 13, "text-anchor": anchor, "font-size": 10, fill: "#64748b",
+      }, gGrid).textContent = text;
+    };
     el("line", {
       x1: hx.toFixed(1), y1: MT, x2: hx.toFixed(1), y2: MT + CH,
       stroke: "#94a3b8", "stroke-width": 1.2, "stroke-dasharray": "5,4",
     }, gGrid);
-    el("text", {
-      x: (hx - 5).toFixed(1), y: MT + 12, "text-anchor": "end", "font-size": 10, fill: "#64748b",
-    }, gGrid).textContent = "Ubuntu i7 \u2190";
-    el("text", {
-      x: (hx + 5).toFixed(1), y: MT + 12, "text-anchor": "start", "font-size": 10, fill: "#64748b",
-    }, gGrid).textContent = "\u2192 M3 Mac (" + DATA.tags[DATA.hostChangeIdx] + ")";
-  }
+    if (n === 0) label(hx - 5, "end", DATA.firstHost + " \u2190");
+    // A recent change sits too close to the right edge for its label.
+    if (ML + CW - hx > 120) label(hx + 5, "start", "\u2192 " + change.label);
+    else label(hx - 5, "end", change.label + " \u2192");
+  });
 
-  // Break polylines at N/A and across the incompatible host-change boundary.
+  // Break polylines at N/A and across incompatible host-change boundaries.
+  const hostStarts = new Set(DATA.hostChanges.map(c => c.idx));
   const gLines = el("g", null, svg);
   const gNotes = el("g", null, svg);
   for (const s of active) {
@@ -412,7 +424,7 @@ function render() {
     };
 
     for (let i = 0; i < s.values.length; i++) {
-      if (i === DATA.hostChangeIdx) flush();
+      if (hostStarts.has(i)) flush();
       const v = s.values[i];
       if (v === null || (scale === "log" && v <= 0)) { flush(); continue; }
       seg.push([xPos(i), yPos(v)]);
@@ -528,7 +540,8 @@ def generate_html(commands, rows, output_path):
         "tagNotes": {str(i): r["tag_note"] for i, r in enumerate(rows) if r["tag_note"]},
         "series": series,
         "xTicks": pick_x_ticks(tags),
-        "hostChangeIdx": host_change_index(tags),
+        "firstHost": FIRST_HOST,
+        "hostChanges": host_changes(tags),
     }, separators=(",", ":")).replace("</", "<\\/")
 
     replacements = {
@@ -567,7 +580,8 @@ def generate_png(commands, rows, output_path):
     from matplotlib.ticker import FuncFormatter
 
     tags = [r["tag"] for r in rows]
-    hc_idx = host_change_index(tags)
+    changes = host_changes(tags)
+    host_starts = {c["idx"] for c in changes}
     x_ticks = pick_x_ticks(tags)
 
     fig, ax = plt.subplots(figsize=(9, 4.4), dpi=100)
@@ -577,13 +591,22 @@ def generate_png(commands, rows, output_path):
     for idx, cmd in enumerate(commands):
         xs, ys = [], []
         for i, r in enumerate(rows):
-            if i == hc_idx:
+            if i in host_starts:
                 xs.append(i - 0.5)
                 ys.append(float("nan"))
             v = r["values"][cmd]
             xs.append(i)
             ys.append(v if (v is not None and v > 0) else float("nan"))
-        ax.plot(xs, ys, label=cmd, color=color_for(cmd, idx), linewidth=1.8, solid_capstyle="round")
+        color = color_for(cmd, idx)
+        ax.plot(xs, ys, label=cmd, color=color, linewidth=1.8, solid_capstyle="round")
+        # A line needs two points, so a release alone between gaps gets a dot.
+        padded = [float("nan"), *ys, float("nan")]
+        lone = [
+            (x, y) for x, before, y, after in zip(xs, padded, ys, padded[2:])
+            if y == y and before != before and after != after
+        ]
+        if lone:
+            ax.plot(*zip(*lone), color=color, linestyle="none", marker="o", markersize=3)
 
     ax.set_yscale("log")
     ax.yaxis.set_major_formatter(FuncFormatter(
@@ -594,13 +617,16 @@ def generate_png(commands, rows, output_path):
     ax.set_xticklabels([tags[i] for i in x_ticks])
     ax.grid(axis="x", color="#eeeeee", linewidth=1, linestyle="--", zorder=0)
 
-    if hc_idx > 0:
-        hx = hc_idx - 0.5
+    for n, change in enumerate(changes):
+        hx = change["idx"] - 0.5
+        # A recent change sits too close to the right edge for its label.
+        fits = len(tags) - hx > len(tags) * 0.15
         ax.axvline(hx, color="#94a3b8", linewidth=1.2, linestyle="--", zorder=2)
         ax.text(
-            hx + 1.5, 0.97, f"M3 Mac ({tags[hc_idx]})",
+            hx + 1.5 if fits else hx - 1.5, 0.97 - n * 0.05,
+            f"→ {change['label']}" if fits else f"{change['label']} →",
             transform=ax.get_xaxis_transform(),
-            va="top", ha="left", fontsize=8, color="#64748b",
+            va="top", ha="left" if fits else "right", fontsize=7, color="#64748b",
         )
 
     for spine in ("top", "right"):

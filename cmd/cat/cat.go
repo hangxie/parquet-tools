@@ -9,7 +9,6 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/hangxie/parquet-go/v3/reader"
 	"golang.org/x/sync/errgroup"
 
 	pio "github.com/hangxie/parquet-tools/io"
@@ -67,11 +66,11 @@ func (c Cmd) Run(ctx context.Context) error {
 		return fmt.Errorf("unknown format: [%s]", c.Format)
 	}
 
-	fileReader, err := pio.NewParquetFileReader(ctx, c.URI, c.ReadOption)
+	fileReader, err := pio.NewParquetRowReader(ctx, c.URI, c.ReadOption)
 	if err != nil {
 		return err
 	}
-	defer pio.CloseParquetFileReader(ctx, fileReader)
+	defer pio.CloseParquetFileReader(fileReader)
 
 	return c.outputRows(ctx, fileReader, os.Stdout)
 }
@@ -141,7 +140,7 @@ func nullifyUnknownCols(rowStruct any, unknownCols map[string]struct{}) {
 	}
 }
 
-func (c Cmd) outputRows(ctx context.Context, fileReader *reader.ParquetReader, output io.Writer) error {
+func (c Cmd) outputRows(ctx context.Context, fileReader *pio.ParquetReader, output io.Writer) error {
 	// cat reports neither encoding nor bloom filters, so skip the per-column
 	// page and bloom filter header reads that populating them would cost.
 	schemaOption := pschema.SchemaOption{
@@ -162,7 +161,7 @@ func (c Cmd) outputRows(ctx context.Context, fileReader *reader.ParquetReader, o
 	unknownCols := unknownColumnNames(schemaRoot)
 
 	// skip rows
-	if err := fileReader.SkipRowsWithContext(ctx, c.Skip); err != nil {
+	if err := fileReader.SkipRows(ctx, c.Skip); err != nil {
 		return err
 	}
 
@@ -186,6 +185,10 @@ func (c Cmd) outputRows(ctx context.Context, fileReader *reader.ParquetReader, o
 		return c.bufferedPrinter(gctx, outputChan, output, header)
 	})
 
+	// Rows are converted by the library's schema, which leaves out the annotations readers must ignore;
+	// fileReader.SchemaHandler keeps them as the file stores them.
+	rowSchema := fileReader.Schema()
+
 	// Start encoder goroutines (number is determined by concurrency)
 	var encodersWg sync.WaitGroup
 	encodersWg.Add(concurrency)
@@ -193,7 +196,7 @@ func (c Cmd) outputRows(ctx context.Context, fileReader *reader.ParquetReader, o
 	for range concurrency {
 		g.Go(func() error {
 			defer encodersWg.Done()
-			return c.encoder(gctx, rowChan, outputChan, budget, fileReader.SchemaHandler, fieldList, unknownCols)
+			return c.encoder(gctx, rowChan, outputChan, budget, rowSchema, fieldList, unknownCols)
 		})
 	}
 
@@ -201,6 +204,7 @@ func (c Cmd) outputRows(ctx context.Context, fileReader *reader.ParquetReader, o
 	g.Go(func() error {
 		defer close(rowChan)
 
+		batch := make([]any, c.ReadPageSize)
 		for counter := uint64(0); counter < c.Limit; {
 			select {
 			case <-gctx.Done():
@@ -208,13 +212,11 @@ func (c Cmd) outputRows(ctx context.Context, fileReader *reader.ParquetReader, o
 			default:
 			}
 
-			rows, err := fileReader.ReadByNumberWithContext(gctx, c.ReadPageSize)
+			n, err := fileReader.ReadRows(gctx, batch)
 			if err != nil {
 				return fmt.Errorf("failed to cat: %w", err)
 			}
-			if len(rows) == 0 {
-				break
-			}
+			rows := batch[:n]
 
 			for i := 0; i < len(rows) && counter < c.Limit; i++ {
 				if rand.Float32() >= c.SampleRatio {
@@ -226,6 +228,9 @@ func (c Cmd) outputRows(ctx context.Context, fileReader *reader.ParquetReader, o
 				case <-gctx.Done():
 					return gctx.Err()
 				}
+			}
+			if n < len(batch) {
+				break
 			}
 		}
 		return nil

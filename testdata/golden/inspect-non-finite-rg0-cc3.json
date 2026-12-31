@@ -17,17 +17,17 @@
       ]
     },
     "columnIndexLength": 19,
-    "columnIndexOffset": 826,
+    "columnIndexOffset": 851,
     "compressedSize": 49,
     "compressionCodec": "SNAPPY",
     "convertedType": "length=2",
-    "dataPageOffset": 254,
+    "dataPageOffset": 261,
     "encodings": [
       "PLAIN",
       "RLE"
     ],
     "fieldId": 0,
-    "fileOffset": 254,
+    "fileOffset": 261,
     "logicalType": "logicaltype=FLOAT16",
     "numValues": 4,
     "offsetIndex": {
@@ -35,12 +35,12 @@
         {
           "compressedPageSize": 49,
           "firstRowIndex": 0,
-          "offset": 254
+          "offset": 261
         }
       ]
     },
     "offsetIndexLength": 11,
-    "offsetIndexOffset": 1045,
+    "offsetIndexOffset": 1070,
     "pathInSchema": [
       "half"
     ],
@@ -62,7 +62,7 @@
   "pages": [
     {
       "index": 0,
-      "offset": 254,
+      "offset": 261,
       "type": "DATA_PAGE",
       "compressedSize": 10,
       "uncompressedSize": 8,

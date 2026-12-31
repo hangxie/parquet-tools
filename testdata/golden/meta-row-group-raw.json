@@ -1,12 +1,16 @@
 {
-  "Version": 2,
+  "Version": 1,
   "NumRows": 20,
   "NumRowGroups": 2,
-  "CreatedBy": "github.com/hangxie/parquet-go v2 latest",
+  "CreatedBy": "github.com/parquet-tools/parquet-go",
+  "ColumnOrders": [
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER"
+  ],
   "RowGroups": [
     {
       "NumRows": 17,
-      "TotalByteSize": 1986,
+      "TotalByteSize": 1670,
       "Columns": [
         {
           "PathInSchema": [
@@ -24,18 +28,23 @@
             "PLAIN",
             "RLE"
           ],
-          "CompressedSize": 1263,
-          "UncompressedSize": 1063,
+          "CompressedSize": 1079,
+          "UncompressedSize": 854,
           "NumValues": 17,
           "NullCount": 0,
           "MaxValue": "the brand is: 9",
           "MinValue": "the brand is: 0",
+          "IsMaxValueExact": true,
+          "IsMinValueExact": true,
           "FileOffset": 4,
           "DataPageOffset": 4,
-          "OffsetIndexOffset": 3942,
-          "OffsetIndexLength": 74,
-          "ColumnIndexOffset": 3178,
-          "ColumnIndexLength": 291,
+          "OffsetIndexOffset": 3368,
+          "OffsetIndexLength": 94,
+          "ColumnIndexOffset": 2574,
+          "ColumnIndexLength": 325,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 262
+          },
           "CompressionCodec": "GZIP"
         },
         {
@@ -54,25 +63,30 @@
             "PLAIN",
             "RLE"
           ],
-          "CompressedSize": 1098,
-          "UncompressedSize": 923,
+          "CompressedSize": 1041,
+          "UncompressedSize": 816,
           "NumValues": 17,
           "NullCount": 0,
           "MaxValue": "the name is: 9",
           "MinValue": "the name is: 0",
-          "FileOffset": 1267,
-          "DataPageOffset": 1267,
-          "OffsetIndexOffset": 4016,
-          "OffsetIndexLength": 66,
-          "ColumnIndexOffset": 3469,
-          "ColumnIndexLength": 241,
+          "IsMaxValueExact": true,
+          "IsMinValueExact": true,
+          "FileOffset": 1083,
+          "DataPageOffset": 1083,
+          "OffsetIndexOffset": 3462,
+          "OffsetIndexLength": 95,
+          "ColumnIndexOffset": 2899,
+          "ColumnIndexLength": 307,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 245
+          },
           "CompressionCodec": "GZIP"
         }
       ]
     },
     {
       "NumRows": 3,
-      "TotalByteSize": 663,
+      "TotalByteSize": 350,
       "Columns": [
         {
           "PathInSchema": [
@@ -90,18 +104,23 @@
             "PLAIN",
             "RLE"
           ],
-          "CompressedSize": 414,
-          "UncompressedSize": 339,
+          "CompressedSize": 229,
+          "UncompressedSize": 179,
           "NumValues": 3,
           "NullCount": 0,
           "MaxValue": "the brand is: 19",
           "MinValue": "the brand is: 17",
-          "FileOffset": 2365,
-          "DataPageOffset": 2365,
-          "OffsetIndexOffset": 4082,
-          "OffsetIndexLength": 30,
-          "ColumnIndexOffset": 3710,
-          "ColumnIndexLength": 119,
+          "IsMaxValueExact": true,
+          "IsMinValueExact": true,
+          "FileOffset": 2124,
+          "DataPageOffset": 2124,
+          "OffsetIndexOffset": 3557,
+          "OffsetIndexLength": 25,
+          "ColumnIndexOffset": 3206,
+          "ColumnIndexLength": 83,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 48
+          },
           "CompressionCodec": "GZIP"
         },
         {
@@ -120,18 +139,23 @@
             "PLAIN",
             "RLE"
           ],
-          "CompressedSize": 399,
-          "UncompressedSize": 324,
+          "CompressedSize": 221,
+          "UncompressedSize": 171,
           "NumValues": 3,
           "NullCount": 0,
           "MaxValue": "the name is: 19",
           "MinValue": "the name is: 17",
-          "FileOffset": 2779,
-          "DataPageOffset": 2779,
-          "OffsetIndexOffset": 4112,
-          "OffsetIndexLength": 30,
-          "ColumnIndexOffset": 3829,
-          "ColumnIndexLength": 113,
+          "IsMaxValueExact": true,
+          "IsMinValueExact": true,
+          "FileOffset": 2353,
+          "DataPageOffset": 2353,
+          "OffsetIndexOffset": 3582,
+          "OffsetIndexLength": 25,
+          "ColumnIndexOffset": 3289,
+          "ColumnIndexLength": 79,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 45
+          },
           "CompressionCodec": "GZIP"
         }
       ]

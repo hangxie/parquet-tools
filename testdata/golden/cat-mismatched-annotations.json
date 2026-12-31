@@ -1,0 +1,16 @@
+[
+  {
+    "bson": 1,
+    "float16": "ZmxvYXQtLTE=",
+    "geometry": "Z2VvbWV0cjE=",
+    "interval": "aW50ZXJ2YTE=",
+    "uuid": "dXVpZC0tLTE="
+  },
+  {
+    "bson": 2,
+    "float16": "ZmxvYXQtLTI=",
+    "geometry": "Z2VvbWV0cjI=",
+    "interval": "aW50ZXJ2YTI=",
+    "uuid": "dXVpZC0tLTI="
+  }
+]

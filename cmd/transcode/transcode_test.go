@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hangxie/parquet-go/v3/parquet"
+	"github.com/parquet-tools/parquet-go/format"
 
 	"github.com/stretchr/testify/require"
 
@@ -79,6 +79,10 @@ func testCmdError(t *testing.T) {
 			Cmd{ReadOption: rOpt, WriteOption: wOpt, ReadPageSize: 0, Source: "../../testdata/good.parquet", URI: "dummy"},
 			"invalid read page size",
 		},
+		"source-unknown-physical-type": {
+			Cmd{ReadOption: rOpt, WriteOption: wOpt, ReadPageSize: 10, Source: "../../testdata/PARQUET-1481.parquet", URI: "dummy"},
+			"unknown physical type",
+		},
 		"source-non-existent": {
 			Cmd{ReadOption: rOpt, WriteOption: wOpt, ReadPageSize: 10, Source: "does/not/exist", URI: "dummy"},
 			"no such file or directory",
@@ -92,7 +96,7 @@ func testCmdError(t *testing.T) {
 			"unable to parse file location",
 		},
 		"target-write": {
-			Cmd{ReadOption: rOpt, WriteOption: wOpt, ReadPageSize: 10, Source: "../../testdata/good.parquet", URI: "s3://target"},
+			Cmd{ReadOption: rOpt, WriteOption: wOpt, ReadPageSize: 10, Source: "../../testdata/good.parquet", URI: "s3://target/target.parquet"},
 			"failed to close",
 		},
 		"fail-on-int96": {
@@ -262,7 +266,7 @@ func testCmdGood(t *testing.T) {
 			// Verify the output file exists and has the correct row count
 			reader, err := pio.NewParquetFileReader(context.Background(), cmd.URI, rOpt)
 			require.NoError(t, err)
-			rowCount := reader.GetNumRows()
+			rowCount := reader.NumRows()
 			_ = reader.PFile.Close()
 			require.Equal(t, tc.rowCount, rowCount)
 
@@ -398,9 +402,9 @@ func testCmdVerifySignedZero(t *testing.T) {
 		`{"Tag":"name=root","Fields":[{"Tag":"name=D, type=DOUBLE, encoding=PLAIN"},{"Tag":"name=F, type=FLOAT, encoding=PLAIN"}]}`)
 	require.NoError(t, err)
 	for _, row := range []string{`{"D":0.0,"F":0.0}`, `{"D":-0.0,"F":-0.0}`} {
-		require.NoError(t, pw.WriteWithContext(context.Background(), []byte(row)))
+		require.NoError(t, pw.Write(context.Background(), []byte(row)))
 	}
-	require.NoError(t, pio.FinishWrite(context.Background(), &pw.ParquetWriter, source))
+	require.NoError(t, pio.FinishWrite(context.Background(), pw, source))
 
 	cmd := Cmd{
 		ReadOption:    rOpt,
@@ -425,11 +429,12 @@ func testCmdCompressionLevel(t *testing.T) {
 		level       []string
 		errMsg      string
 	}{
+		"lz4-level-0":     {"LZ4", []string{"LZ4=0"}, ""},
 		"lz4-level-1":     {"LZ4", []string{"LZ4=1"}, ""},
 		"lz4-level-9":     {"LZ4", []string{"LZ4=9"}, ""},
 		"lz4-raw-level-0": {"LZ4_RAW", []string{"LZ4_RAW=0"}, ""},
-		"lz4-level-0":     {"LZ4", []string{"LZ4=0"}, "out of range for [LZ4]: expected 1-9"},
-		"lz4-level-10":    {"LZ4", []string{"LZ4=10"}, "out of range for [LZ4]: expected 1-9"},
+		"lz4-level-neg":   {"LZ4", []string{"LZ4=-1"}, "out of range for [LZ4]: expected 0-9"},
+		"lz4-level-10":    {"LZ4", []string{"LZ4=10"}, "out of range for [LZ4]: expected 0-9"},
 	}
 
 	tempDir := t.TempDir()
@@ -497,7 +502,7 @@ func testCmdSchemaModification(t *testing.T) {
 	defer func() {
 		_ = reader.PFile.Close()
 	}()
-	require.Equal(t, int64(3), reader.GetNumRows())
+	require.Equal(t, int64(3), reader.NumRows())
 	require.True(t, testutils.HasSameSchema(cmd.Source, cmd.URI))
 }
 
@@ -527,7 +532,7 @@ func testCmdPageSizes(t *testing.T) {
 			// Verify the data is correct
 			reader, err := pio.NewParquetFileReader(context.Background(), cmd.URI, rOpt)
 			require.NoError(t, err)
-			require.Equal(t, int64(5), reader.GetNumRows())
+			require.Equal(t, int64(5), reader.NumRows())
 			_ = reader.PFile.Close()
 		})
 	}
@@ -701,7 +706,7 @@ func testCmdFieldEncoding(t *testing.T) {
 				// Verify output file exists and has correct row count
 				reader, err := pio.NewParquetFileReader(context.Background(), cmd.URI, rOpt)
 				require.NoError(t, err)
-				require.Equal(t, int64(3), reader.GetNumRows())
+				require.Equal(t, int64(3), reader.NumRows())
 				_ = reader.PFile.Close()
 			}
 		})
@@ -792,7 +797,7 @@ func testCmdFieldCompression(t *testing.T) {
 				// Verify output file exists and has correct row count
 				reader, err := pio.NewParquetFileReader(context.Background(), cmd.URI, rOpt)
 				require.NoError(t, err)
-				require.Equal(t, int64(3), reader.GetNumRows())
+				require.Equal(t, int64(3), reader.NumRows())
 				_ = reader.PFile.Close()
 			}
 		})
@@ -827,7 +832,7 @@ func testCmdFieldEncodingAndCompression(t *testing.T) {
 	// Verify output file exists and has correct row count
 	reader, err := pio.NewParquetFileReader(context.Background(), cmd.URI, rOpt)
 	require.NoError(t, err)
-	require.Equal(t, int64(3), reader.GetNumRows())
+	require.Equal(t, int64(3), reader.NumRows())
 	_ = reader.PFile.Close()
 }
 
@@ -907,21 +912,21 @@ func testCmdOverridesEncodingWhenSpecified(t *testing.T) {
 		{"fixed-len-byte-array-v2", "all-types.parquet", "Uuid", "Uuid=DELTA_BYTE_ARRAY", fixedLenTag, 2},
 	}
 
-	dataPageEncodings := func(t *testing.T, uri, column string) []parquet.Encoding {
+	dataPageEncodings := func(t *testing.T, uri, column string) []format.Encoding {
 		pr, err := pio.NewParquetFileReader(context.Background(), uri, rOpt)
 		require.NoError(t, err)
 		defer func() { require.NoError(t, pr.PFile.Close()) }()
 
-		colIndex := slices.IndexFunc(pr.Footer.RowGroups[0].Columns, func(col *parquet.ColumnChunk) bool {
+		colIndex := slices.IndexFunc(pr.Footer.RowGroups[0].Columns, func(col *format.ColumnChunk) bool {
 			return strings.EqualFold(strings.Join(col.MetaData.PathInSchema, "."), column)
 		})
 		require.GreaterOrEqual(t, colIndex, 0, "column [%s] not found", column)
 
-		headers, err := pr.GetAllPageHeadersWithContext(context.Background(), 0, colIndex)
+		headers, err := pr.GetAllPageHeaders(context.Background(), 0, int32(colIndex))
 		require.NoError(t, err)
-		var encodings []parquet.Encoding
+		var encodings []format.Encoding
 		for _, h := range headers {
-			if h.PageType == parquet.PageType_DATA_PAGE || h.PageType == parquet.PageType_DATA_PAGE_V2 {
+			if h.PageType == format.PageType_DATA_PAGE || h.PageType == format.PageType_DATA_PAGE_V2 {
 				encodings = append(encodings, h.Encoding)
 			}
 		}
@@ -973,7 +978,7 @@ func testCmdOverridesEncodingWhenSpecified(t *testing.T) {
 			})
 			require.Contains(t, transcodedSchema, tc.schemaTag)
 			for _, encoding := range dataPageEncodings(t, transcodedFile, tc.column) {
-				require.Equal(t, parquet.Encoding_DELTA_BYTE_ARRAY, encoding)
+				require.Equal(t, format.Encoding_DELTA_BYTE_ARRAY, encoding)
 			}
 
 			require.Equal(t, catOutput(t, source), catOutput(t, transcodedFile))
@@ -1033,7 +1038,7 @@ func testCmdPreservesEncodingsWithDataPageVersionChange(t *testing.T) {
 	// Verify file was created and data is correct
 	reader, err := pio.NewParquetFileReader(context.Background(), transcodedFile, rOpt)
 	require.NoError(t, err)
-	require.Equal(t, int64(5), reader.GetNumRows())
+	require.Equal(t, int64(5), reader.NumRows())
 	_ = reader.PFile.Close()
 
 	// Note: PLAIN_DICTIONARY should NOT be in v2 files
@@ -1100,7 +1105,7 @@ func TestCmdIsEncodingCompatible(t *testing.T) {
 
 		// Boolean encodings
 		{"RLE", "BOOLEAN", true},
-		{"BIT_PACKED", "BOOLEAN", true},
+		{"BIT_PACKED", "BOOLEAN", false},
 
 		// Float/Double encodings
 		{"RLE_DICTIONARY", "FLOAT", true},
@@ -1312,7 +1317,7 @@ func TestCmd_getAllowedEncodings(t *testing.T) {
 			name:     "BOOLEAN",
 			dataType: "BOOLEAN",
 			expectedEncodings: []string{
-				"PLAIN", "BIT_PACKED", "PLAIN_DICTIONARY", "RLE", "RLE_DICTIONARY",
+				"PLAIN", "PLAIN_DICTIONARY", "RLE", "RLE_DICTIONARY",
 			},
 		},
 		{
@@ -1533,7 +1538,7 @@ func testCmdFieldBloomFilter(t *testing.T) {
 		reader, err := pio.NewParquetFileReader(context.Background(), cmd.URI, rOpt)
 		require.NoError(t, err)
 		defer func() { _ = reader.PFile.Close() }()
-		require.Equal(t, int64(3), reader.GetNumRows())
+		require.Equal(t, int64(3), reader.NumRows())
 
 		// Check that bloom filter offset is set for the first column
 		col := reader.Footer.RowGroups[0].Columns[0]
@@ -1556,7 +1561,7 @@ func testCmdFieldBloomFilter(t *testing.T) {
 		reader, err := pio.NewParquetFileReader(context.Background(), cmd.URI, rOpt)
 		require.NoError(t, err)
 		defer func() { _ = reader.PFile.Close() }()
-		require.Equal(t, int64(10), reader.GetNumRows())
+		require.Equal(t, int64(10), reader.NumRows())
 
 		// ID should not have bloom filter
 		col := reader.Footer.RowGroups[0].Columns[0]
@@ -1819,7 +1824,7 @@ func testCmdDecryptEncrypted(t *testing.T) {
 
 			plainReader, err := pio.NewParquetFileReader(context.Background(), cmd.URI, pio.ReadOption{})
 			require.NoError(t, err)
-			require.Equal(t, int64(50), plainReader.GetNumRows())
+			require.Equal(t, int64(50), plainReader.NumRows())
 			_ = plainReader.PFile.Close()
 		})
 	}

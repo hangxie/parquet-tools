@@ -2,7 +2,7 @@
   "Version": 1,
   "NumRows": 10,
   "NumRowGroups": 1,
-  "CreatedBy": "github.com/hangxie/parquet-go/v3",
+  "CreatedBy": "github.com/parquet-tools/parquet-go",
   "ColumnOrders": [
     "TYPE_DEFINED_ORDER",
     "TYPE_DEFINED_ORDER"
@@ -10,7 +10,7 @@
   "RowGroups": [
     {
       "NumRows": 10,
-      "TotalByteSize": 402,
+      "TotalByteSize": 190,
       "Columns": [
         {
           "PathInSchema": [
@@ -29,8 +29,8 @@
             "RLE",
             "RLE_DICTIONARY"
           ],
-          "CompressedSize": 295,
-          "UncompressedSize": 294,
+          "CompressedSize": 125,
+          "UncompressedSize": 163,
           "NumValues": 10,
           "NullCount": 0,
           "DistinctCount": 10,
@@ -41,12 +41,12 @@
           "FileOffset": 4,
           "DataPageOffset": 67,
           "DictionaryPageOffset": 4,
-          "OffsetIndexOffset": 571,
-          "OffsetIndexLength": 35,
-          "ColumnIndexOffset": 459,
-          "ColumnIndexLength": 75,
+          "OffsetIndexOffset": 215,
+          "OffsetIndexLength": 14,
+          "ColumnIndexOffset": 169,
+          "ColumnIndexLength": 27,
           "SizeStatistics": {
-            "UnencodedByteArrayDataBytes": 0
+            "UnencodedByteArrayDataBytes": 60
           },
           "CompressionCodec": "ZSTD"
         },
@@ -64,16 +64,16 @@
             "PLAIN",
             "RLE"
           ],
-          "CompressedSize": 160,
-          "UncompressedSize": 108,
+          "CompressedSize": 40,
+          "UncompressedSize": 27,
           "NumValues": 10,
           "NullCount": 10,
-          "FileOffset": 299,
-          "DataPageOffset": 299,
-          "OffsetIndexOffset": 606,
-          "OffsetIndexLength": 35,
-          "ColumnIndexOffset": 534,
-          "ColumnIndexLength": 37,
+          "FileOffset": 129,
+          "DataPageOffset": 129,
+          "OffsetIndexOffset": 229,
+          "OffsetIndexLength": 11,
+          "ColumnIndexOffset": 196,
+          "ColumnIndexLength": 19,
           "SizeStatistics": {
             "DefinitionLevelHistogram": [
               10,
