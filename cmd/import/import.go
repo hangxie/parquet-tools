@@ -145,10 +145,8 @@ func (c Cmd) importJSON(ctx context.Context) error {
 		}
 	}()
 
-	for _, record := range records {
-		if err := parquetWriter.Write(ctx, []byte(record)); err != nil {
-			return fmt.Errorf("failed to write to parquet file: %w", err)
-		}
+	if err := writeJSONRecords(ctx, parquetWriter, records); err != nil {
+		return err
 	}
 
 	finished = true
@@ -203,22 +201,28 @@ func (c Cmd) importJSONL(ctx context.Context) error {
 		}
 	}()
 
+	batch := newJSONBatch(parquetWriter)
 	for scanner.Scan() {
 		jsonData := scanner.Bytes()
 		if len(jsonData) > maxLineSize {
+			// Earlier lines go first, so an error in one of them is the one reported.
+			if err := batch.flush(ctx); err != nil {
+				return err
+			}
 			return fmt.Errorf(
 				"JSONL line exceeds maximum line size of %d bytes in [%s]",
 				maxLineSize,
 				c.Source,
 			)
 		}
-		if err := json.Unmarshal(jsonData, &dummy); err != nil {
-			return fmt.Errorf("invalid JSON string: %s", jsonData)
+		if batch.add(jsonData) {
+			if err := batch.flush(ctx); err != nil {
+				return err
+			}
 		}
-
-		if err := parquetWriter.Write(ctx, jsonData); err != nil {
-			return fmt.Errorf("failed to write to parquet file: %w", err)
-		}
+	}
+	if err := batch.flush(ctx); err != nil {
+		return err
 	}
 	if err := scanner.Err(); err != nil {
 		return fmt.Errorf(
