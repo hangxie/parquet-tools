@@ -2,6 +2,7 @@ package inspect
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/parquet-tools/parquet-go"
@@ -11,10 +12,14 @@ import (
 	pschema "github.com/hangxie/parquet-tools/schema"
 )
 
+// readPages lists a column chunk's pages; an invalid chunk's error comes with the pages that could be read.
 func (c Cmd) readPages(ctx context.Context, pr *pio.ParquetReader, rowGroupIndex, columnChunkIndex int, schemaNode *pschema.SchemaNode) ([]PageInfo, error) {
 	pageHeaders, err := pr.GetAllPageHeaders(ctx, int32(rowGroupIndex), int32(columnChunkIndex))
 	if err != nil {
-		return nil, fmt.Errorf("failed to read page headers: %w", err)
+		err = fmt.Errorf("failed to read page headers: %w", err)
+		if !errors.Is(err, parquet.ErrInvalidFile) {
+			return nil, err
+		}
 	}
 
 	// Convert PageHeaderInfo to our output format
@@ -23,7 +28,7 @@ func (c Cmd) readPages(ctx context.Context, pr *pio.ParquetReader, rowGroupIndex
 		pages[i] = c.convertPageHeaderInfo(headerInfo, schemaNode)
 	}
 
-	return pages, nil
+	return pages, err
 }
 
 // convertPageHeaderInfo converts PageHeaderInfo from parquet-go to our JSON output format

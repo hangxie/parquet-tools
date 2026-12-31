@@ -1,0 +1,18 @@
+{
+  "Tag": "name=schema, inname=Schema",
+  "Fields": [
+    {
+      "Tag": "name=outer, inname=Outer, type=LIST, repetitiontype=OPTIONAL",
+      "Fields": [
+        {
+          "Tag": "name=item, inname=Element, repetitiontype=OPTIONAL",
+          "Fields": [
+            {
+              "Tag": "name=c, inname=C, type=INT32, logicaltype=UNKNOWN, repetitiontype=OPTIONAL, encoding=PLAIN_DICTIONARY, compression=SNAPPY"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

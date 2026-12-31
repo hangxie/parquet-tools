@@ -202,6 +202,11 @@ func TestCmd(t *testing.T) {
 			cmd:    schema.Cmd{ReadOption: rOpt, Format: "json", URI: "PARQUET-1481.parquet"},
 			golden: "schema-parquet-1481-json.json",
 		},
+		// Its data page holds more values than the column chunk declares, but its encoding can be read.
+		"broken-page-count-json": {
+			cmd:    schema.Cmd{ReadOption: rOpt, Format: "json", URI: "ARROW-RS-GH-6229-LEVELS.parquet"},
+			golden: "schema-arrow-rs-gh-6229-json.json",
+		},
 		"bloom-filter-raw": {
 			cmd:    schema.Cmd{ReadOption: rOpt, Format: "raw", URI: "bloom-filter.parquet"},
 			golden: "schema-bloom-filter-raw.json",

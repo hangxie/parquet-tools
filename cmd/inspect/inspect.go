@@ -58,7 +58,8 @@ func (c Cmd) Run(ctx context.Context) error {
 	}
 	defer pio.CloseParquetFileReader(reader)
 
-	schemaRoot, err := pschema.NewSchemaTree(ctx, reader, pschema.SchemaOption{FailOnInt96: false})
+	// The schema tree only resolves names and types here, so skip its page and bloom filter header reads.
+	schemaRoot, err := pschema.NewSchemaTree(ctx, reader, pschema.SchemaOption{SkipPageEncoding: true, SkipBloomFilter: true})
 	if err != nil {
 		return err
 	}

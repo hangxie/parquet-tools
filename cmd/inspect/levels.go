@@ -135,17 +135,22 @@ func (c Cmd) inspectColumnChunk(ctx context.Context, reader *pio.ParquetReader, 
 	}
 
 	// Read pages - this requires reading the actual data from the file
-	pages, err := c.readPages(ctx, reader, rowGroupIndex, columnChunkIndex, schemaNode)
-	if err != nil {
-		return fmt.Errorf("failed to read pages: %w", err)
+	pages, pagesErr := c.readPages(ctx, reader, rowGroupIndex, columnChunkIndex, schemaNode)
+	if pagesErr != nil {
+		pagesErr = fmt.Errorf("failed to read pages: %w", pagesErr)
+		if len(pages) == 0 {
+			return pagesErr
+		}
 	}
 
 	output := map[string]any{
 		"columnChunk": columnChunkDetails,
 		"pages":       pages,
 	}
-
-	return c.printJSON(output)
+	if err := c.printJSON(output); err != nil {
+		return err
+	}
+	return pagesErr
 }
 
 // Level 4: Page details and values
@@ -165,12 +170,15 @@ func (c Cmd) inspectPage(ctx context.Context, reader *pio.ParquetReader, rowGrou
 	schemaNode := pathMap[pathKey]
 
 	// Read pages
-	pages, err := c.readPages(ctx, reader, rowGroupIndex, columnChunkIndex, schemaNode)
-	if err != nil {
-		return fmt.Errorf("failed to read pages: %w", err)
+	pages, pagesErr := c.readPages(ctx, reader, rowGroupIndex, columnChunkIndex, schemaNode)
+	if pagesErr != nil {
+		pagesErr = fmt.Errorf("failed to read pages: %w", pagesErr)
 	}
 
 	if pageIndex < 0 || pageIndex >= len(pages) {
+		if pagesErr != nil {
+			return pagesErr
+		}
 		return fmt.Errorf("page index %d out of range [0, %d)", pageIndex, len(pages))
 	}
 	page := pages[pageIndex]
@@ -185,6 +193,8 @@ func (c Cmd) inspectPage(ctx context.Context, reader *pio.ParquetReader, rowGrou
 		"page":   page,
 		"values": values,
 	}
-
-	return c.printJSON(output)
+	if err := c.printJSON(output); err != nil {
+		return err
+	}
+	return pagesErr
 }

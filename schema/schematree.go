@@ -21,7 +21,8 @@ import (
 // the first data page, skipping any dictionary pages.
 func readFirstDataPageEncoding(ctx context.Context, pr *parquet.ColumnReader, rowGroupIndex, columnIndex int) (format.Encoding, error) {
 	headerInfo, err := pr.GetFirstDataPageHeader(ctx, int32(rowGroupIndex), int32(columnIndex))
-	if err != nil {
+	// A broken chunk's error can come with the page header, and the encoding is all this needs.
+	if headerInfo == nil {
 		return 0, fmt.Errorf("read first data page header: %w", err)
 	}
 

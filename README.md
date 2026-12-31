@@ -1516,6 +1516,15 @@ $ parquet-tools inspect testdata/dict-page.parquet --row-group 0 --column-chunk 
 {"index":3,"type":"DATA_PAGE","encoding":"RLE_DICTIONARY"}
 ```
 
+If the column chunk is broken, the command prints the pages it could read, as stored in the file, then reports what is wrong and exits with an error:
+
+```bash
+$ parquet-tools inspect testdata/ARROW-RS-GH-6229-LEVELS.parquet --row-group 0 --column-chunk 0 | jq '.pages[] | {index, type, numValues}'
+{"index":0,"type":"DICTIONARY_PAGE","numValues":0}
+{"index":1,"type":"DATA_PAGE","numValues":21}
+parquet-tools: error: failed to read pages: failed to read page headers: column outer.list.item.c, row group 0, page at offset 19: page has 21 values, column chunk has 1 of 1 left
+```
+
 #### Inspect Page Level
 
 Page level inspection shows the actual decoded values from a specific page. This is the most detailed level and is useful for debugging data issues:
@@ -1622,7 +1631,9 @@ In addition to decoded values, `meta` reports footer-level, row-group, column-ch
 
 A row group's column chunks follow the schema's leaves in order, so every command reads each chunk as the leaf at its position, and `meta` reports it under that leaf's path, even when the path the chunk stores is corrupt or names another column. Up to v1.58.3, a corrupt stored path failed `meta`, `cat`, `split`, `merge`, `transcode`, `retype`, and `inspect --page`, and two swapped paths printed each column's values under the other's name.
 
-A column whose physical type the format does not define shows as `<UNSET>`. `meta`, `inspect`, `schema`, `size`, and `row-count` work on such a file, while `inspect --page` on that column fails, and so do the commands that read rows: `cat`, `split`, `merge`, `transcode`, and `retype`. When a column chunk itself is invalid, such as one whose compressed size is 0, `meta`, `size`, and `row-count` still work.
+A column whose physical type the format does not define shows as `<UNSET>`. `meta`, `inspect`, `schema`, `size`, and `row-count` work on such a file, while `inspect --page` on that column fails, and so do the commands that read rows: `cat`, `split`, `merge`, `transcode`, and `retype`.
+
+`meta`, `size`, `row-count`, and `inspect` at the file and row group levels also work on a file with a broken column. That includes a column chunk that is invalid, such as one whose compressed size is 0, and a column whose `DECIMAL`, `INTEGER`, or `FIXED_LEN_BYTE_ARRAY` parameters are invalid, such as `DECIMAL` with precision 0. `schema` works as long as each column's first data page header can be read, or with `--skip-page-encoding`. Commands that read rows fail.
 
 An annotation that does not suit its column's physical type, such as `UUID` on 8 bytes, is ignored when `cat` prints the values, as the [Parquet specification](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#unsupported-logical-types) asks of readers. `schema` and `meta` still show it as stored. Up to v1.58.6, `cat` failed on `UUID`, `FLOAT16`, `INTERVAL`, `GEOMETRY`, and `BSON` columns like this.
 

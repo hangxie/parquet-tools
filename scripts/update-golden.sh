@@ -239,6 +239,9 @@ $PT schema --format go "$TESTDATA_DIR/all-types.parquet" > "$GOLDEN_DIR/schema-a
 # schema-parquet-1481-raw.json
 $PT schema --format raw "$TESTDATA_DIR/PARQUET-1481.parquet" | format_json > "$GOLDEN_DIR/schema-parquet-1481-raw.json"
 
+# schema-arrow-rs-gh-6229-json.json
+$PT schema --format json "$TESTDATA_DIR/ARROW-RS-GH-6229-LEVELS.parquet" | format_json > "$GOLDEN_DIR/schema-arrow-rs-gh-6229-json.json"
+
 # schema-parquet-1481-json.json
 $PT schema --format json "$TESTDATA_DIR/PARQUET-1481.parquet" | format_json > "$GOLDEN_DIR/schema-parquet-1481-json.json"
 
