@@ -27,7 +27,7 @@ var codecsWithoutLevels = map[string]bool{
 // parseCompressionLevel parses a single "CODEC=LEVEL" item and returns the
 // normalized codec name and level. Returns an error for invalid format,
 // unknown/unsupported codecs, or non-integer levels.
-func parseCompressionLevel(item string) (string, int, error) {
+func parseCompressionLevel(item string) (string, int32, error) {
 	codec, levelStr, ok := strings.Cut(item, "=")
 	if !ok {
 		return "", 0, fmt.Errorf("invalid compression level format [%s], expected 'CODEC=LEVEL'", item)
@@ -52,12 +52,12 @@ func parseCompressionLevel(item string) (string, int, error) {
 		return "", 0, fmt.Errorf("unknown codec [%s]; supported: GZIP, ZSTD, BROTLI, LZ4, LZ4_RAW (SNAPPY/UNCOMPRESSED do not accept levels)", codec)
 	}
 
-	level, err := strconv.Atoi(levelStr)
+	level, err := strconv.ParseInt(levelStr, 10, 32)
 	if err != nil {
-		return "", 0, fmt.Errorf("invalid compression level [%s] for codec [%s]: must be an integer", levelStr, codec)
+		return "", 0, fmt.Errorf("invalid compression level [%s] for codec [%s]: must be an integer in the signed 32-bit range", levelStr, codec)
 	}
 
-	return codec, level, nil
+	return codec, int32(level), nil
 }
 
 // ParseCompressionLevels parses compression level specifications and returns
@@ -69,7 +69,7 @@ func ParseCompressionLevels(levels []string) ([]parquet.WriterOption, error) {
 		return nil, nil
 	}
 
-	parsed := make(map[string]int)
+	parsed := make(map[string]int32)
 	var order []string
 	for _, entry := range levels {
 		for item := range strings.SplitSeq(entry, ",") {
@@ -99,14 +99,14 @@ func ParseCompressionLevels(levels []string) ([]parquet.WriterOption, error) {
 
 	opts := make([]parquet.WriterOption, 0, len(order))
 	for _, codec := range order {
-		opts = append(opts, parquet.WithCompressionLevel(codecsWithLevels[codec], int32(parsed[codec])))
+		opts = append(opts, parquet.WithCompressionLevel(codecsWithLevels[codec], parsed[codec]))
 	}
 	return opts, nil
 }
 
-func validateCompressionLevel(codec string, level int) error {
+func validateCompressionLevel(codec string, level int32) error {
 	codec = strings.ToUpper(codec)
-	minLevel, maxLevel := 0, 0
+	var minLevel, maxLevel int32
 	switch codec {
 	case "GZIP":
 		minLevel, maxLevel = 1, 9
@@ -114,10 +114,7 @@ func validateCompressionLevel(codec string, level int) error {
 		minLevel, maxLevel = 1, 22
 	case "BROTLI":
 		minLevel, maxLevel = 0, 11
-	case "LZ4":
-		// The deprecated codec maps levels onto lz4's high compression levels, which start at 1.
-		minLevel, maxLevel = 1, 9
-	case "LZ4_RAW":
+	case "LZ4", "LZ4_RAW":
 		minLevel, maxLevel = 0, 9
 	default:
 		return fmt.Errorf("unknown codec [%s]", codec)
