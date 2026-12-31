@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"runtime"
 
-	"github.com/hangxie/parquet-go/v3/reader"
 	"golang.org/x/sync/errgroup"
 
 	pio "github.com/hangxie/parquet-tools/io"
@@ -42,7 +41,7 @@ func (c Cmd) Run(ctx context.Context) error {
 	}
 	defer func() {
 		for _, fileReader := range fileReaders {
-			pio.CloseParquetFileReader(ctx, fileReader)
+			pio.CloseParquetFileReader(fileReader)
 		}
 	}()
 
@@ -92,16 +91,16 @@ func (c Cmd) Run(ctx context.Context) error {
 	return pio.FinishWrite(ctx, fileWriter, c.URI)
 }
 
-func (c Cmd) openSources(ctx context.Context) (_ []*reader.ParquetReader, _ string, retErr error) {
+func (c Cmd) openSources(ctx context.Context) (_ []*pio.ParquetReader, _ string, retErr error) {
 	var schemaJSON string
 	var rootSchema *pschema.SchemaNode
-	fileReaders := make([]*reader.ParquetReader, 0, len(c.Source))
+	fileReaders := make([]*pio.ParquetReader, 0, len(c.Source))
 	// Close any already-opened readers if we bail out partway through; the
 	// caller only registers its deferred close once openSources succeeds.
 	defer func() {
 		if retErr != nil {
 			for _, fileReader := range fileReaders {
-				pio.CloseParquetFileReader(ctx, fileReader)
+				pio.CloseParquetFileReader(fileReader)
 			}
 		}
 	}()

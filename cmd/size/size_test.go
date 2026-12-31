@@ -2,6 +2,9 @@ package size
 
 import (
 	"context"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
 	"os"
 	"testing"
 
@@ -21,6 +24,20 @@ var (
 )
 
 func TestCmd(t *testing.T) {
+	// Page sizes and footer lengths vary with the writer version.
+	const path = "../../testdata/good.parquet"
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	footer := binary.LittleEndian.Uint32(data[len(data)-8:])
+	var expected struct {
+		FileInfo struct {
+			CompressedSize   int64
+			UncompressedSize int64
+		}
+	}
+	golden := testutils.LoadExpected(t, "../../testdata/golden/inspect-good-file.json")
+	require.NoError(t, json.Unmarshal([]byte(golden), &expected))
+	raw, uncompressed := expected.FileInfo.CompressedSize, expected.FileInfo.UncompressedSize
 	rOpt := pio.ReadOption{}
 	testCases := map[string]struct {
 		cmd    Cmd
@@ -33,7 +50,7 @@ func TestCmd(t *testing.T) {
 			errMsg: "no such file or directory",
 		},
 		"invalid-query": {
-			cmd:    Cmd{Query: "invalid", URI: "../../testdata/good.parquet"},
+			cmd:    Cmd{Query: "invalid", URI: path},
 			errMsg: "unknown query type",
 		},
 		"encrypted-no-key": {
@@ -56,36 +73,36 @@ func TestCmd(t *testing.T) {
 		},
 		// good cases
 		"raw": {
-			cmd:    Cmd{ReadOption: rOpt, Query: "raw", JSON: false, URI: "../../testdata/good.parquet"},
-			stdout: "588\n",
+			cmd:    Cmd{ReadOption: rOpt, Query: "raw", JSON: false, URI: path},
+			stdout: fmt.Sprintln(raw),
 		},
 		"raw-json": {
-			cmd:    Cmd{ReadOption: rOpt, Query: "raw", JSON: true, URI: "../../testdata/good.parquet"},
-			stdout: `{"Raw":588}` + "\n",
+			cmd:    Cmd{ReadOption: rOpt, Query: "raw", JSON: true, URI: path},
+			stdout: fmt.Sprintf(`{"Raw":%d}`+"\n", raw),
 		},
 		"uncompressed": {
-			cmd:    Cmd{ReadOption: rOpt, Query: "uncompressed", JSON: false, URI: "../../testdata/good.parquet"},
-			stdout: "438\n",
+			cmd:    Cmd{ReadOption: rOpt, Query: "uncompressed", JSON: false, URI: path},
+			stdout: fmt.Sprintln(uncompressed),
 		},
 		"uncompressed-json": {
-			cmd:    Cmd{ReadOption: rOpt, Query: "uncompressed", JSON: true, URI: "../../testdata/good.parquet"},
-			stdout: `{"Uncompressed":438}` + "\n",
+			cmd:    Cmd{ReadOption: rOpt, Query: "uncompressed", JSON: true, URI: path},
+			stdout: fmt.Sprintf(`{"Uncompressed":%d}`+"\n", uncompressed),
 		},
 		"footer": {
-			cmd:    Cmd{ReadOption: rOpt, Query: "footer", JSON: false, URI: "../../testdata/good.parquet"},
-			stdout: "335\n",
+			cmd:    Cmd{ReadOption: rOpt, Query: "footer", JSON: false, URI: path},
+			stdout: fmt.Sprintln(footer),
 		},
 		"footer-json": {
-			cmd:    Cmd{ReadOption: rOpt, Query: "footer", JSON: true, URI: "../../testdata/good.parquet"},
-			stdout: `{"Footer":335}` + "\n",
+			cmd:    Cmd{ReadOption: rOpt, Query: "footer", JSON: true, URI: path},
+			stdout: fmt.Sprintf(`{"Footer":%d}`+"\n", footer),
 		},
 		"all": {
-			cmd:    Cmd{ReadOption: rOpt, Query: "all", JSON: false, URI: "../../testdata/good.parquet"},
-			stdout: "588 438 335\n",
+			cmd:    Cmd{ReadOption: rOpt, Query: "all", JSON: false, URI: path},
+			stdout: fmt.Sprintln(raw, uncompressed, footer),
 		},
 		"all-json": {
-			cmd:    Cmd{ReadOption: rOpt, Query: "all", JSON: true, URI: "../../testdata/good.parquet"},
-			stdout: `{"Raw":588,"Uncompressed":438,"Footer":335}` + "\n",
+			cmd:    Cmd{ReadOption: rOpt, Query: "all", JSON: true, URI: path},
+			stdout: fmt.Sprintf(`{"Raw":%d,"Uncompressed":%d,"Footer":%d}`+"\n", raw, uncompressed, footer),
 		},
 	}
 

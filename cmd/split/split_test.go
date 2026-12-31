@@ -139,7 +139,7 @@ func TestCmd(t *testing.T) {
 					reader, err := pio.NewParquetFileReader(context.Background(), filepath.Join(tempDir, file.Name()), rOpt)
 					require.NoError(t, err)
 					require.NotNil(t, reader)
-					require.Equal(t, reader.GetNumRows(), rowCount)
+					require.Equal(t, reader.NumRows(), rowCount)
 					_ = reader.PFile.Close()
 
 					require.True(t, testutils.HasSameSchema(cmd.URI, filepath.Join(tempDir, file.Name())))
@@ -390,7 +390,7 @@ func TestCmdEncryption(t *testing.T) {
 				require.Equal(t, tc.footerMagic, testutils.ParquetFooterMagic(t, path))
 				reader, err := pio.NewParquetFileReader(context.Background(), path, tc.readOption)
 				require.NoError(t, err)
-				totalRows += reader.GetNumRows()
+				totalRows += reader.NumRows()
 				_ = reader.PFile.Close()
 			}
 			require.Equal(t, int64(3), totalRows)
@@ -564,7 +564,7 @@ func TestCmdFailureKeepsFinishedOutput(t *testing.T) {
 	reader, err := pio.NewParquetFileReader(context.Background(), filepath.Join(tempDir, "0.parquet"), pio.ReadOption{})
 	require.NoError(t, err)
 	defer func() { _ = reader.PFile.Close() }()
-	require.Equal(t, int64(2), reader.GetNumRows())
+	require.Equal(t, int64(2), reader.NumRows())
 	require.FileExists(t, ctx.path)
 	_, err = pio.NewParquetFileReader(context.Background(), ctx.path, pio.ReadOption{})
 	require.Error(t, err, "partial output must not open as Parquet")

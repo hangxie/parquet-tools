@@ -1,0 +1,19 @@
+{
+  "page": {
+    "index": 2,
+    "offset": 233,
+    "type": "DATA_PAGE",
+    "compressedSize": 12,
+    "uncompressedSize": 10,
+    "numValues": 1,
+    "encoding": "PLAIN",
+    "definitionLevelEncoding": "RLE",
+    "repetitionLevelEncoding": "RLE",
+    "statistics": {
+      "nullCount": 0
+    }
+  },
+  "values": [
+    30
+  ]
+}

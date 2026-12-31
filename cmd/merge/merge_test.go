@@ -47,7 +47,7 @@ func TestCmd(t *testing.T) {
 				"unable to parse file location",
 			},
 			"target-write": {
-				Cmd{ReadOption: rOpt, Concurrent: false, FailOnInt96: false, ReadPageSize: 10, Source: []string{"../../testdata/good.parquet", "../../testdata/good.parquet"}, URI: "s3://target"},
+				Cmd{ReadOption: rOpt, Concurrent: false, FailOnInt96: false, ReadPageSize: 10, Source: []string{"../../testdata/good.parquet", "../../testdata/good.parquet"}, URI: "s3://target/target.parquet"},
 				"failed to close",
 			},
 			"int96": {
@@ -108,7 +108,7 @@ func TestCmd(t *testing.T) {
 				require.NoError(t, err)
 
 				reader, _ := pio.NewParquetFileReader(context.Background(), tc.cmd.URI, rOpt)
-				rowCount := reader.GetNumRows()
+				rowCount := reader.NumRows()
 				_ = reader.PFile.Close()
 				require.Equal(t, tc.rowCount, rowCount)
 
@@ -223,7 +223,7 @@ func TestCmd(t *testing.T) {
 		require.Nil(t, cmd.Run(context.Background()))
 
 		reader, _ := pio.NewParquetFileReader(context.Background(), cmd.URI, rOpt)
-		rowCount := reader.GetNumRows()
+		rowCount := reader.NumRows()
 		_ = reader.PFile.Close()
 		require.Equal(t, int64(10), rowCount)
 		require.True(t, testutils.HasSameSchema(source, cmd.URI))
@@ -233,7 +233,7 @@ func TestCmd(t *testing.T) {
 		require.Nil(t, cmd.Run(context.Background()))
 
 		reader, _ = pio.NewParquetFileReader(context.Background(), cmd.URI, rOpt)
-		rowCount = reader.GetNumRows()
+		rowCount = reader.NumRows()
 		_ = reader.PFile.Close()
 		require.Equal(t, int64(15), rowCount)
 		require.True(t, testutils.HasSameSchema(source, cmd.URI))
@@ -243,7 +243,7 @@ func TestCmd(t *testing.T) {
 		require.Nil(t, cmd.Run(context.Background()))
 
 		reader, _ = pio.NewParquetFileReader(context.Background(), cmd.URI, rOpt)
-		rowCount = reader.GetNumRows()
+		rowCount = reader.NumRows()
 		_ = reader.PFile.Close()
 		require.Equal(t, int64(20), rowCount)
 		require.True(t, testutils.HasSameSchema(source, cmd.URI))
@@ -264,7 +264,7 @@ func TestCmd(t *testing.T) {
 		require.NoError(t, mergeCmd.Run(context.Background()))
 
 		reader, _ := pio.NewParquetFileReader(context.Background(), mergedFile, pio.ReadOption{})
-		rowCount := reader.GetNumRows()
+		rowCount := reader.NumRows()
 		_ = reader.PFile.Close()
 		require.Equal(t, int64(6), rowCount)
 
@@ -381,7 +381,7 @@ func TestCmdEncryption(t *testing.T) {
 
 			reader, err := pio.NewParquetFileReader(context.Background(), uri, tc.readOption)
 			require.NoError(t, err)
-			require.Equal(t, int64(6), reader.GetNumRows())
+			require.Equal(t, int64(6), reader.NumRows())
 			_ = reader.PFile.Close()
 		})
 	}

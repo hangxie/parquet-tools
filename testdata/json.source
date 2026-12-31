@@ -1,17 +1,17 @@
 [
   {
-    "name": "John Smith",
-    "age": 23,
-    "id": 45,
-    "weight": 67.8,
-    "sex": true,
+    "Name": "John Smith",
+    "Age": 23,
+    "Id": 45,
+    "Weight": 67.8,
+    "Sex": true,
     "ignored": "ignored",
-    "classes": [
+    "Classes": [
       "Math",
       "Computer",
       "English"
     ],
-    "scores": {
+    "Scores": {
       "Math": [
         99.5,
         98.5,
@@ -25,24 +25,24 @@
         100
       ]
     },
-    "friends": [
+    "Friends": [
       {
-        "name": "friend1",
-        "id": 1
+        "Name": "friend1",
+        "Id": 1
       },
       {
-        "name": "friend2",
-        "id": 2
+        "Name": "friend2",
+        "Id": 2
       }
     ],
-    "teachers": [
+    "Teachers": [
       {
-        "name": "teacher1",
-        "id": 1
+        "Name": "teacher1",
+        "Id": 1
       },
       {
-        "name": "teacher2",
-        "id": 2
+        "Name": "teacher2",
+        "Id": 2
       }
     ]
   }

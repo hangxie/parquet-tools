@@ -19,8 +19,8 @@ func (c Cmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer pio.CloseParquetFileReader(ctx, reader)
+	defer pio.CloseParquetFileReader(reader)
 
-	fmt.Println(reader.GetNumRows())
+	fmt.Println(reader.NumRows())
 	return nil
 }

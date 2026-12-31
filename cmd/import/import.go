@@ -86,7 +86,7 @@ func (c Cmd) importCSV(ctx context.Context) error {
 	finished := false
 	defer func() {
 		if !finished {
-			pio.AbortWrite(&parquetWriter.ParquetWriter)
+			pio.AbortWrite(parquetWriter)
 		}
 	}()
 
@@ -105,12 +105,12 @@ func (c Cmd) importCSV(ctx context.Context) error {
 		for i := range fields {
 			parquetFields[i] = &fields[i]
 		}
-		if err = parquetWriter.WriteStringWithContext(ctx, parquetFields); err != nil {
+		if err = parquetWriter.WriteString(ctx, parquetFields); err != nil {
 			return fmt.Errorf("failed to write [%v] to parquet: %w", fields, err)
 		}
 	}
 	finished = true
-	return pio.FinishWrite(ctx, &parquetWriter.ParquetWriter, c.URI)
+	return pio.FinishWrite(ctx, parquetWriter, c.URI)
 }
 
 func (c Cmd) importJSON(ctx context.Context) error {
@@ -141,18 +141,18 @@ func (c Cmd) importJSON(ctx context.Context) error {
 	finished := false
 	defer func() {
 		if !finished {
-			pio.AbortWrite(&parquetWriter.ParquetWriter)
+			pio.AbortWrite(parquetWriter)
 		}
 	}()
 
 	for _, record := range records {
-		if err := parquetWriter.WriteWithContext(ctx, []byte(record)); err != nil {
+		if err := parquetWriter.Write(ctx, []byte(record)); err != nil {
 			return fmt.Errorf("failed to write to parquet file: %w", err)
 		}
 	}
 
 	finished = true
-	return pio.FinishWrite(ctx, &parquetWriter.ParquetWriter, c.URI)
+	return pio.FinishWrite(ctx, parquetWriter, c.URI)
 }
 
 func (c Cmd) importJSONL(ctx context.Context) error {
@@ -199,7 +199,7 @@ func (c Cmd) importJSONL(ctx context.Context) error {
 	finished := false
 	defer func() {
 		if !finished {
-			pio.AbortWrite(&parquetWriter.ParquetWriter)
+			pio.AbortWrite(parquetWriter)
 		}
 	}()
 
@@ -216,7 +216,7 @@ func (c Cmd) importJSONL(ctx context.Context) error {
 			return fmt.Errorf("invalid JSON string: %s", jsonData)
 		}
 
-		if err := parquetWriter.WriteWithContext(ctx, jsonData); err != nil {
+		if err := parquetWriter.Write(ctx, jsonData); err != nil {
 			return fmt.Errorf("failed to write to parquet file: %w", err)
 		}
 	}
@@ -229,5 +229,5 @@ func (c Cmd) importJSONL(ctx context.Context) error {
 		)
 	}
 	finished = true
-	return pio.FinishWrite(ctx, &parquetWriter.ParquetWriter, c.URI)
+	return pio.FinishWrite(ctx, parquetWriter, c.URI)
 }
