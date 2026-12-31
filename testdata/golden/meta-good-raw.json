@@ -1,12 +1,16 @@
 {
-  "Version": 2,
+  "Version": 1,
   "NumRows": 3,
   "NumRowGroups": 1,
-  "CreatedBy": "github.com/hangxie/parquet-go v2 latest",
+  "CreatedBy": "github.com/parquet-tools/parquet-go",
+  "ColumnOrders": [
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER"
+  ],
   "RowGroups": [
     {
       "NumRows": 3,
-      "TotalByteSize": 438,
+      "TotalByteSize": 330,
       "Columns": [
         {
           "PathInSchema": [
@@ -24,18 +28,23 @@
             "PLAIN",
             "RLE"
           ],
-          "CompressedSize": 269,
-          "UncompressedSize": 194,
+          "CompressedSize": 225,
+          "UncompressedSize": 150,
           "NumValues": 3,
           "NullCount": 0,
           "MaxValue": "steph_curry",
           "MinValue": "fila",
+          "IsMaxValueExact": true,
+          "IsMinValueExact": true,
           "FileOffset": 4,
           "DataPageOffset": 4,
-          "OffsetIndexOffset": 734,
-          "OffsetIndexLength": 29,
-          "ColumnIndexOffset": 592,
+          "OffsetIndexOffset": 626,
+          "OffsetIndexLength": 34,
+          "ColumnIndexOffset": 484,
           "ColumnIndexLength": 61,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 19
+          },
           "CompressionCodec": "GZIP"
         },
         {
@@ -54,18 +63,23 @@
             "PLAIN",
             "RLE"
           ],
-          "CompressedSize": 319,
-          "UncompressedSize": 244,
+          "CompressedSize": 255,
+          "UncompressedSize": 180,
           "NumValues": 3,
           "NullCount": 0,
           "MaxValue": "grant_hill_2",
           "MinValue": "air_griffey",
-          "FileOffset": 273,
-          "DataPageOffset": 273,
-          "OffsetIndexOffset": 763,
-          "OffsetIndexLength": 30,
-          "ColumnIndexOffset": 653,
+          "IsMaxValueExact": true,
+          "IsMinValueExact": true,
+          "FileOffset": 229,
+          "DataPageOffset": 229,
+          "OffsetIndexOffset": 660,
+          "OffsetIndexLength": 35,
+          "ColumnIndexOffset": 545,
           "ColumnIndexLength": 81,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 29
+          },
           "CompressionCodec": "GZIP"
         }
       ]

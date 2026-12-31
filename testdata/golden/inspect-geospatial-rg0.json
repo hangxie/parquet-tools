@@ -1,7 +1,7 @@
 {
   "columnChunks": [
     {
-      "compressedSize": 422,
+      "compressedSize": 290,
       "compressionCodec": "SNAPPY",
       "encodings": [
         "PLAIN",
@@ -17,10 +17,10 @@
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 974
+      "uncompressedSize": 906
     },
     {
-      "compressedSize": 393,
+      "compressedSize": 246,
       "compressionCodec": "SNAPPY",
       "encodings": [
         "PLAIN",
@@ -33,13 +33,13 @@
         "Geography"
       ],
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 800
+      "uncompressedSize": 738
     }
   ],
   "rowGroup": {
     "index": 0,
     "numColumns": 2,
     "numRows": 10,
-    "totalByteSize": 1774
+    "totalByteSize": 1644
   }
 }

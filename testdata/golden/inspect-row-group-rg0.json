@@ -1,7 +1,7 @@
 {
   "columnChunks": [
     {
-      "compressedSize": 1263,
+      "compressedSize": 1079,
       "compressionCodec": "GZIP",
       "convertedType": "convertedtype=UTF8",
       "encodings": [
@@ -15,15 +15,17 @@
         "brand"
       ],
       "statistics": {
+        "isMaxValueExact": true,
+        "isMinValueExact": true,
         "maxValue": "the brand is: 9",
         "minValue": "the brand is: 0",
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 1063
+      "uncompressedSize": 854
     },
     {
-      "compressedSize": 1098,
+      "compressedSize": 1041,
       "compressionCodec": "GZIP",
       "convertedType": "convertedtype=UTF8",
       "encodings": [
@@ -37,18 +39,20 @@
         "name"
       ],
       "statistics": {
+        "isMaxValueExact": true,
+        "isMinValueExact": true,
         "maxValue": "the name is: 9",
         "minValue": "the name is: 0",
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 923
+      "uncompressedSize": 816
     }
   ],
   "rowGroup": {
     "index": 0,
     "numColumns": 2,
     "numRows": 17,
-    "totalByteSize": 1986
+    "totalByteSize": 1670
   }
 }

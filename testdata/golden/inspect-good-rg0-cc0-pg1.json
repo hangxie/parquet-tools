@@ -1,7 +1,7 @@
 {
   "page": {
     "index": 1,
-    "offset": 82,
+    "offset": 72,
     "type": "DATA_PAGE",
     "compressedSize": 33,
     "uncompressedSize": 8,
@@ -10,6 +10,8 @@
     "definitionLevelEncoding": "RLE",
     "repetitionLevelEncoding": "RLE",
     "statistics": {
+      "isMaxValueExact": true,
+      "isMinValueExact": true,
       "maxValue": "fila",
       "minValue": "fila",
       "nullCount": 0

@@ -3,7 +3,7 @@
     "index": 0,
     "offset": 4,
     "type": "DATA_PAGE",
-    "compressedSize": 27,
+    "compressedSize": 34,
     "uncompressedSize": 32,
     "numValues": 4,
     "encoding": "PLAIN",

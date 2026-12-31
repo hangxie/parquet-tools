@@ -1538,7 +1538,7 @@ Page level inspection shows the actual decoded values from a specific page. This
 
 ```bash
 $ parquet-tools inspect testdata/good.parquet --row-group 0 --column-chunk 0 --page 0
-{"page":{"index":0,"offset":4,"type":"DATA_PAGE","compressedSize":33,"uncompressedSize":8,"numValues":1,"encoding":"PLAIN","definitionLevelEncoding":"RLE","repetitionLevelEncoding":"RLE","statistics":{"maxValue":"nike","minValue":"nike","nullCount":0}},"values":["nike"]}
+{"page":{"index":0,"offset":4,"type":"DATA_PAGE","compressedSize":33,"uncompressedSize":8,"numValues":1,"encoding":"PLAIN","definitionLevelEncoding":"RLE","repetitionLevelEncoding":"RLE","statistics":{"isMaxValueExact":true,"isMinValueExact":true,"maxValue":"nike","minValue":"nike","nullCount":0}},"values":["nike"]}
 ```
 
 For dictionary pages, the values show the dictionary entries:
@@ -1671,7 +1671,7 @@ A column chunk that carries a bloom filter reports `BloomFilterOffset`, and `Blo
 
 ```bash
 $ parquet-tools meta testdata/bloom-filter.parquet | jq -c '.RowGroups[0].Columns[0] | {PathInSchema, BloomFilterOffset, BloomFilterLength}'
-{"PathInSchema":["ID"],"BloomFilterOffset":2082,"BloomFilterLength":1040}
+{"PathInSchema":["ID"],"BloomFilterOffset":673,"BloomFilterLength":1040}
 ```
 
 > [!NOTE]
@@ -1925,7 +1925,7 @@ $ parquet-tools schema --format raw testdata/good.parquet
 
 #### Go Struct Format
 
-The Go format generates a struct definition with Parquet field tags. When migrating to `github.com/parquet-tools/parquet-go` v0.6.0, regenerate structs that used `string` for binary fields. The Go format now uses `[]byte` for INT96, FIXED_LEN_BYTE_ARRAY, and non-text BYTE_ARRAY fields. BYTE_ARRAY fields annotated as STRING (UTF8), JSON, or ENUM still use `string`.
+The Go format generates a struct definition with Parquet field tags. When migrating to `github.com/parquet-tools/parquet-go`, regenerate structs that used `string` for binary fields. The Go format now uses `[]byte` for INT96, FIXED_LEN_BYTE_ARRAY, and non-text BYTE_ARRAY fields. BYTE_ARRAY fields annotated as STRING (UTF8), JSON, or ENUM still use `string`.
 
 The generated type represents one row even when the file marks the root as repeated. For a legacy LIST whose repeated group contains a repeated field, the Go struct preserves both levels and their column names.
 
@@ -2025,21 +2025,21 @@ Hit `<TAB>` key in command line when you need hint or want to auto complete curr
 
 ```bash
 $ parquet-tools size testdata/good.parquet
-588
+480
 ```
 
 #### Show Footer Size in JSON Format
 
 ```bash
 $ parquet-tools size --query footer --json testdata/good.parquet
-{"Footer":335}
+{"Footer":305}
 ```
 
 #### Show All Sizes in JSON Format
 
 ```bash
 $ parquet-tools size -q all -j testdata/good.parquet
-{"Raw":588,"Uncompressed":438,"Footer":335}
+{"Raw":480,"Uncompressed":330,"Footer":305}
 ```
 
 ### split Command

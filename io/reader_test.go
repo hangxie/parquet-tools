@@ -158,10 +158,10 @@ func TestNewParquetFileReaderValidatesKeysBeforeOpening(t *testing.T) {
 func TestIgnoreCRC(t *testing.T) {
 	data, err := os.ReadFile("../testdata/crc32.parquet")
 	require.NoError(t, err)
-	// The first page is stored uncompressed and ends with its value, at the offset the second page starts.
-	const secondPage = 68
-	require.Equal(t, "nike", string(data[secondPage-4:secondPage]))
-	data[secondPage-1] = 'o'
+	// The first page is stored uncompressed, so its first value can be changed in place.
+	const firstValue = 61
+	require.Equal(t, "nike", string(data[firstValue:firstValue+4]))
+	data[firstValue+3] = 'o'
 	path := filepath.Join(t.TempDir(), "bad-crc.parquet")
 	require.NoError(t, os.WriteFile(path, data, 0o600))
 

@@ -7,8 +7,11 @@ import (
 	"time"
 
 	"github.com/parquet-tools/parquet-go"
+	"github.com/parquet-tools/parquet-go/format"
 
 	"github.com/stretchr/testify/require"
+
+	pschema "github.com/hangxie/parquet-tools/schema"
 )
 
 func TestGetActiveRulesOrder(t *testing.T) {
@@ -19,6 +22,30 @@ func TestGetActiveRulesOrder(t *testing.T) {
 	}
 	if rules[0] != RuleRegistry[RuleInt96ToTimestamp] || rules[1] != RuleRegistry[RuleGeoToBinary] {
 		t.Fatal("getActiveRules() did not preserve registry order")
+	}
+}
+
+// A repeated field inside a LIST or MAP is already a collection, however the parent is annotated.
+func TestRepeatedToListMatchSchema(t *testing.T) {
+	group := func(converted *format.ConvertedType, logical *format.LogicalType) *pschema.SchemaNode {
+		return &pschema.SchemaNode{SchemaElement: format.SchemaElement{ConvertedType: converted, LogicalType: logical}}
+	}
+	testCases := map[string]struct {
+		parent *pschema.SchemaNode
+		want   bool
+	}{
+		"no parent":           {want: true},
+		"plain group":         {parent: group(nil, nil), want: true},
+		"logical LIST":        {parent: group(nil, &format.LogicalType{LIST: format.NewListType()})},
+		"logical MAP":         {parent: group(nil, &format.LogicalType{MAP: format.NewMapType()})},
+		"converted LIST only": {parent: group(new(format.ConvertedType_LIST), nil)},
+		"converted MAP only":  {parent: group(new(format.ConvertedType_MAP), nil)},
+	}
+	node := &pschema.SchemaNode{SchemaElement: format.SchemaElement{RepetitionType: new(format.FieldRepetitionType_REPEATED)}}
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			require.Equal(t, tc.want, RuleRegistry[RuleRepeatedToList].MatchSchema(node, tc.parent))
+		})
 	}
 }
 

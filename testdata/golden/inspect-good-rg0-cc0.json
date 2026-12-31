@@ -25,8 +25,8 @@
       ]
     },
     "columnIndexLength": 61,
-    "columnIndexOffset": 592,
-    "compressedSize": 269,
+    "columnIndexOffset": 484,
+    "compressedSize": 225,
     "compressionCodec": "GZIP",
     "convertedType": "convertedtype=UTF8",
     "dataPageOffset": 4,
@@ -41,24 +41,29 @@
     "offsetIndex": {
       "pageLocations": [
         {
-          "compressedPageSize": 78,
+          "compressedPageSize": 68,
           "firstRowIndex": 0,
           "offset": 4
         },
         {
-          "compressedPageSize": 78,
+          "compressedPageSize": 68,
           "firstRowIndex": 1,
-          "offset": 82
+          "offset": 72
         },
         {
-          "compressedPageSize": 113,
+          "compressedPageSize": 89,
           "firstRowIndex": 2,
-          "offset": 160
+          "offset": 140
         }
+      ],
+      "unencodedByteArrayDataBytes": [
+        4,
+        4,
+        11
       ]
     },
-    "offsetIndexLength": 29,
-    "offsetIndexOffset": 734,
+    "offsetIndexLength": 34,
+    "offsetIndexOffset": 626,
     "pathInSchema": [
       "shoe_brand"
     ],
@@ -66,14 +71,19 @@
     "repetitionType": "REQUIRED",
     "rowGroupIndex": 0,
     "scale": 0,
+    "sizeStatistics": {
+      "unencodedByteArrayDataBytes": 19
+    },
     "statistics": {
+      "isMaxValueExact": true,
+      "isMinValueExact": true,
       "maxValue": "steph_curry",
       "minValue": "fila",
       "nullCount": 0
     },
     "type": "BYTE_ARRAY",
     "typeLength": 0,
-    "uncompressedSize": 194
+    "uncompressedSize": 150
   },
   "pages": [
     {
@@ -87,6 +97,8 @@
       "definitionLevelEncoding": "RLE",
       "repetitionLevelEncoding": "RLE",
       "statistics": {
+        "isMaxValueExact": true,
+        "isMinValueExact": true,
         "maxValue": "nike",
         "minValue": "nike",
         "nullCount": 0
@@ -94,7 +106,7 @@
     },
     {
       "index": 1,
-      "offset": 82,
+      "offset": 72,
       "type": "DATA_PAGE",
       "compressedSize": 33,
       "uncompressedSize": 8,
@@ -103,6 +115,8 @@
       "definitionLevelEncoding": "RLE",
       "repetitionLevelEncoding": "RLE",
       "statistics": {
+        "isMaxValueExact": true,
+        "isMinValueExact": true,
         "maxValue": "fila",
         "minValue": "fila",
         "nullCount": 0
@@ -110,7 +124,7 @@
     },
     {
       "index": 2,
-      "offset": 160,
+      "offset": 140,
       "type": "DATA_PAGE",
       "compressedSize": 40,
       "uncompressedSize": 15,
@@ -119,6 +133,8 @@
       "definitionLevelEncoding": "RLE",
       "repetitionLevelEncoding": "RLE",
       "statistics": {
+        "isMaxValueExact": true,
+        "isMinValueExact": true,
         "maxValue": "steph_curry",
         "minValue": "steph_curry",
         "nullCount": 0

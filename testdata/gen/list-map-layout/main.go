@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
 
+	"github.com/apache/thrift/lib/go/thrift"
 	"github.com/parquet-tools/parquet-go"
 	"github.com/parquet-tools/parquet-go/format"
 )
@@ -76,7 +78,12 @@ var rows = []Row{
 }
 
 func main() {
-	if err := write("list-map-layout.parquet"); err != nil {
+	const name = "list-map-layout.parquet"
+	err := write(name)
+	if err == nil {
+		err = patchSchema(name, annotate)
+	}
+	if err != nil {
 		fmt.Println("write error:", err)
 		os.Exit(1)
 	}
@@ -99,13 +106,14 @@ func write(name string) (err error) {
 			return err
 		}
 	}
-	// Levels already match the target layouts, so only the annotations change.
+	return pw.CloseContext(context.Background())
+}
+
+// Levels already match the target layouts, so only the annotations change.
+func annotate(schema []*format.SchemaElement) {
 	listType, mapType := format.ConvertedType_LIST, format.ConvertedType_MAP
-	schema := pw.Schema()
-	for i, se := range pw.Footer().Schema {
-		element := *se
-		name, _ := schema.GetExName(int32(i))
-		switch name {
+	for _, element := range schema {
+		switch element.Name {
 		case "athena", "legacy":
 			element.ConvertedType = &listType
 			element.LogicalType = &format.LogicalType{LIST: format.NewListType()}
@@ -120,10 +128,31 @@ func write(name string) (err error) {
 		case "logical_map", "entries_logical":
 			element.ConvertedType = nil
 			element.LogicalType = &format.LogicalType{MAP: format.NewMapType()}
-		default:
-			continue
 		}
-		pw.Footer().Schema[i] = &element
 	}
-	return pw.CloseContext(context.Background())
+}
+
+// patchSchema rewrites the footer of the file at path, since a writer's Footer() is a copy that closing ignores.
+func patchSchema(path string, patch func([]*format.SchemaElement)) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	footerStart := len(data) - 8 - int(binary.LittleEndian.Uint32(data[len(data)-8:]))
+	in := thrift.NewTMemoryBuffer()
+	if _, err := in.Write(data[footerStart : len(data)-8]); err != nil {
+		return err
+	}
+	footer := format.NewFileMetaData()
+	if err := footer.Read(context.Background(), thrift.NewTCompactProtocolConf(in, &thrift.TConfiguration{})); err != nil {
+		return err
+	}
+	patch(footer.Schema)
+	out := thrift.NewTMemoryBuffer()
+	if err := footer.Write(context.Background(), thrift.NewTCompactProtocolConf(out, &thrift.TConfiguration{})); err != nil {
+		return err
+	}
+	result := append(data[:footerStart:footerStart], out.Bytes()...)
+	result = binary.LittleEndian.AppendUint32(result, uint32(out.Len()))
+	return os.WriteFile(path, append(result, "PAR1"...), 0o644)
 }

@@ -2,10 +2,18 @@
   "Version": 1,
   "NumRows": 20,
   "NumRowGroups": 1,
+  "CreatedBy": "github.com/parquet-tools/parquet-go",
+  "ColumnOrders": [
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER"
+  ],
   "RowGroups": [
     {
       "NumRows": 20,
-      "TotalByteSize": 1699,
+      "TotalByteSize": 5571,
       "Columns": [
         {
           "PathInSchema": [
@@ -20,25 +28,29 @@
           "Precision": 0,
           "FieldID": 0,
           "Encodings": [
-            "BIT_PACKED",
             "PLAIN",
-            "PLAIN_DICTIONARY",
             "RLE",
             "RLE_DICTIONARY"
           ],
-          "CompressedSize": 518,
-          "UncompressedSize": 639,
+          "CompressedSize": 1305,
+          "UncompressedSize": 1391,
           "NumValues": 20,
           "NullCount": 0,
+          "DistinctCount": 11,
           "MaxValue": "Student Name_9",
           "MinValue": "Student Name",
+          "IsMaxValueExact": true,
+          "IsMinValueExact": true,
           "FileOffset": 4,
-          "DataPageOffset": 90,
+          "DataPageOffset": 89,
           "DictionaryPageOffset": 4,
-          "OffsetIndexOffset": 1892,
-          "OffsetIndexLength": 35,
-          "ColumnIndexOffset": 1544,
-          "ColumnIndexLength": 128,
+          "OffsetIndexOffset": 7324,
+          "OffsetIndexLength": 187,
+          "ColumnIndexOffset": 5649,
+          "ColumnIndexLength": 615,
+          "SizeStatistics": {
+            "UnencodedByteArrayDataBytes": 260
+          },
           "CompressionCodec": "SNAPPY"
         },
         {
@@ -52,19 +64,18 @@
           "Precision": 0,
           "FieldID": 0,
           "Encodings": [
-            "BIT_PACKED",
             "PLAIN",
             "RLE"
           ],
-          "CompressedSize": 266,
-          "UncompressedSize": 260,
+          "CompressedSize": 1060,
+          "UncompressedSize": 1020,
           "NumValues": 20,
-          "FileOffset": 522,
-          "DataPageOffset": 522,
-          "OffsetIndexOffset": 1927,
-          "OffsetIndexLength": 35,
-          "ColumnIndexOffset": 1672,
-          "ColumnIndexLength": 53,
+          "FileOffset": 1309,
+          "DataPageOffset": 1309,
+          "OffsetIndexOffset": 7511,
+          "OffsetIndexLength": 164,
+          "ColumnIndexOffset": 6264,
+          "ColumnIndexLength": 255,
           "CompressionCodec": "SNAPPY"
         },
         {
@@ -78,19 +89,18 @@
           "Precision": 0,
           "FieldID": 0,
           "Encodings": [
-            "BIT_PACKED",
             "PLAIN",
             "RLE"
           ],
-          "CompressedSize": 346,
-          "UncompressedSize": 404,
+          "CompressedSize": 1460,
+          "UncompressedSize": 1420,
           "NumValues": 20,
-          "FileOffset": 788,
-          "DataPageOffset": 788,
-          "OffsetIndexOffset": 1962,
-          "OffsetIndexLength": 35,
-          "ColumnIndexOffset": 1725,
-          "ColumnIndexLength": 85,
+          "FileOffset": 2369,
+          "DataPageOffset": 2369,
+          "OffsetIndexOffset": 7675,
+          "OffsetIndexLength": 184,
+          "ColumnIndexOffset": 6519,
+          "ColumnIndexLength": 415,
           "CompressionCodec": "SNAPPY"
         },
         {
@@ -104,19 +114,18 @@
           "Precision": 0,
           "FieldID": 0,
           "Encodings": [
-            "BIT_PACKED",
             "PLAIN",
             "RLE"
           ],
-          "CompressedSize": 266,
-          "UncompressedSize": 260,
+          "CompressedSize": 1060,
+          "UncompressedSize": 1020,
           "NumValues": 20,
-          "FileOffset": 1134,
-          "DataPageOffset": 1134,
-          "OffsetIndexOffset": 1997,
-          "OffsetIndexLength": 35,
-          "ColumnIndexOffset": 1810,
-          "ColumnIndexLength": 53,
+          "FileOffset": 3829,
+          "DataPageOffset": 3829,
+          "OffsetIndexOffset": 7859,
+          "OffsetIndexLength": 164,
+          "ColumnIndexOffset": 6934,
+          "ColumnIndexLength": 255,
           "CompressionCodec": "SNAPPY"
         },
         {
@@ -130,19 +139,18 @@
           "Precision": 0,
           "FieldID": 0,
           "Encodings": [
-            "BIT_PACKED",
             "PLAIN",
             "RLE"
           ],
-          "CompressedSize": 144,
-          "UncompressedSize": 136,
+          "CompressedSize": 760,
+          "UncompressedSize": 720,
           "NumValues": 20,
-          "FileOffset": 1400,
-          "DataPageOffset": 1400,
-          "OffsetIndexOffset": 2032,
-          "OffsetIndexLength": 35,
-          "ColumnIndexOffset": 1863,
-          "ColumnIndexLength": 29,
+          "FileOffset": 4889,
+          "DataPageOffset": 4889,
+          "OffsetIndexOffset": 8023,
+          "OffsetIndexLength": 164,
+          "ColumnIndexOffset": 7189,
+          "ColumnIndexLength": 135,
           "CompressionCodec": "SNAPPY"
         }
       ]

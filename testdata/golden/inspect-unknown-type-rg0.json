@@ -1,7 +1,7 @@
 {
   "columnChunks": [
     {
-      "compressedSize": 171,
+      "compressedSize": 67,
       "compressionCodec": "SNAPPY",
       "encodings": [
         "PLAIN",
@@ -13,15 +13,17 @@
         "id"
       ],
       "statistics": {
+        "isMaxValueExact": true,
+        "isMinValueExact": true,
         "maxValue": 3,
         "minValue": 1,
         "nullCount": 0
       },
       "type": "INT32",
-      "uncompressedSize": 165
+      "uncompressedSize": 65
     },
     {
-      "compressedSize": 115,
+      "compressedSize": 59,
       "compressionCodec": "SNAPPY",
       "encodings": [
         "PLAIN",
@@ -34,13 +36,15 @@
         "unknown_col"
       ],
       "statistics": {
+        "isMaxValueExact": true,
+        "isMinValueExact": true,
         "nullCount": 2
       },
       "type": "INT32",
-      "uncompressedSize": 109
+      "uncompressedSize": 57
     },
     {
-      "compressedSize": 198,
+      "compressedSize": 74,
       "compressionCodec": "SNAPPY",
       "convertedType": "convertedtype=UTF8",
       "encodings": [
@@ -54,18 +58,20 @@
         "name"
       ],
       "statistics": {
+        "isMaxValueExact": true,
+        "isMinValueExact": true,
         "maxValue": "charlie",
         "minValue": "alice",
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 192
+      "uncompressedSize": 72
     }
   ],
   "rowGroup": {
     "index": 0,
     "numColumns": 3,
     "numRows": 3,
-    "totalByteSize": 466
+    "totalByteSize": 194
   }
 }

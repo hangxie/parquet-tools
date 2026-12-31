@@ -1,38 +1,26 @@
 {
   "columnChunk": {
     "bloomFilterLength": 1040,
-    "bloomFilterOffset": 2082,
+    "bloomFilterOffset": 673,
     "columnChunkIndex": 0,
     "columnIndex": {
-      "boundaryOrder": "UNORDERED",
+      "boundaryOrder": "ASCENDING",
       "maxValues": [
-        2,
-        5,
-        8,
         9
       ],
       "minValues": [
-        0,
-        3,
-        6,
-        9
+        0
       ],
       "nullCounts": [
-        0,
-        0,
-        0,
         0
       ],
       "nullPages": [
-        false,
-        false,
-        false,
         false
       ]
     },
-    "columnIndexLength": 91,
-    "columnIndexOffset": 1510,
-    "compressedSize": 332,
+    "columnIndexLength": 31,
+    "columnIndexOffset": 472,
+    "compressedSize": 118,
     "compressionCodec": "SNAPPY",
     "dataPageOffset": 4,
     "encodings": [
@@ -45,29 +33,14 @@
     "offsetIndex": {
       "pageLocations": [
         {
-          "compressedPageSize": 87,
+          "compressedPageSize": 118,
           "firstRowIndex": 0,
           "offset": 4
-        },
-        {
-          "compressedPageSize": 87,
-          "firstRowIndex": 3,
-          "offset": 91
-        },
-        {
-          "compressedPageSize": 87,
-          "firstRowIndex": 6,
-          "offset": 178
-        },
-        {
-          "compressedPageSize": 71,
-          "firstRowIndex": 9,
-          "offset": 265
         }
       ]
     },
-    "offsetIndexLength": 38,
-    "offsetIndexOffset": 1893,
+    "offsetIndexLength": 11,
+    "offsetIndexOffset": 609,
     "pathInSchema": [
       "ID"
     ],
@@ -76,76 +49,32 @@
     "rowGroupIndex": 0,
     "scale": 0,
     "statistics": {
+      "isMaxValueExact": true,
+      "isMinValueExact": true,
       "maxValue": 9,
       "minValue": 0,
       "nullCount": 0
     },
     "type": "INT64",
     "typeLength": 0,
-    "uncompressedSize": 324
+    "uncompressedSize": 144
   },
   "pages": [
     {
       "index": 0,
       "offset": 4,
       "type": "DATA_PAGE",
-      "compressedSize": 26,
-      "uncompressedSize": 24,
-      "numValues": 3,
+      "compressedSize": 54,
+      "uncompressedSize": 80,
+      "numValues": 10,
       "encoding": "PLAIN",
       "definitionLevelEncoding": "RLE",
       "repetitionLevelEncoding": "RLE",
       "statistics": {
-        "maxValue": 2,
-        "minValue": 0,
-        "nullCount": 0
-      }
-    },
-    {
-      "index": 1,
-      "offset": 91,
-      "type": "DATA_PAGE",
-      "compressedSize": 26,
-      "uncompressedSize": 24,
-      "numValues": 3,
-      "encoding": "PLAIN",
-      "definitionLevelEncoding": "RLE",
-      "repetitionLevelEncoding": "RLE",
-      "statistics": {
-        "maxValue": 5,
-        "minValue": 3,
-        "nullCount": 0
-      }
-    },
-    {
-      "index": 2,
-      "offset": 178,
-      "type": "DATA_PAGE",
-      "compressedSize": 26,
-      "uncompressedSize": 24,
-      "numValues": 3,
-      "encoding": "PLAIN",
-      "definitionLevelEncoding": "RLE",
-      "repetitionLevelEncoding": "RLE",
-      "statistics": {
-        "maxValue": 8,
-        "minValue": 6,
-        "nullCount": 0
-      }
-    },
-    {
-      "index": 3,
-      "offset": 265,
-      "type": "DATA_PAGE",
-      "compressedSize": 10,
-      "uncompressedSize": 8,
-      "numValues": 1,
-      "encoding": "PLAIN",
-      "definitionLevelEncoding": "RLE",
-      "repetitionLevelEncoding": "RLE",
-      "statistics": {
+        "isMaxValueExact": true,
+        "isMinValueExact": true,
         "maxValue": 9,
-        "minValue": 9,
+        "minValue": 0,
         "nullCount": 0
       }
     }

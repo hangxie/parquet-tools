@@ -1,38 +1,28 @@
 {
   "columnChunk": {
     "columnChunkIndex": 39,
-    "compressedSize": 198,
+    "compressedSize": 107,
     "compressionCodec": "GZIP",
     "convertedType": "convertedtype=INTERVAL, length=12",
-    "dataPageOffset": 9074,
+    "dataPageOffset": 4245,
     "encodings": [
       "PLAIN",
       "RLE"
     ],
     "fieldId": 0,
-    "fileOffset": 9074,
+    "fileOffset": 4245,
     "numValues": 5,
     "offsetIndex": {
       "pageLocations": [
         {
-          "compressedPageSize": 70,
+          "compressedPageSize": 107,
           "firstRowIndex": 0,
-          "offset": 9074
-        },
-        {
-          "compressedPageSize": 70,
-          "firstRowIndex": 2,
-          "offset": 9144
-        },
-        {
-          "compressedPageSize": 58,
-          "firstRowIndex": 4,
-          "offset": 9214
+          "offset": 4245
         }
       ]
     },
-    "offsetIndexLength": 32,
-    "offsetIndexOffset": 18569,
+    "offsetIndexLength": 12,
+    "offsetIndexOffset": 8652,
     "pathInSchema": [
       "Interval"
     ],
@@ -45,44 +35,16 @@
     },
     "type": "FIXED_LEN_BYTE_ARRAY",
     "typeLength": 12,
-    "uncompressedSize": 123
+    "uncompressedSize": 82
   },
   "pages": [
     {
       "index": 0,
-      "offset": 9074,
+      "offset": 4245,
       "type": "DATA_PAGE",
-      "compressedSize": 49,
-      "uncompressedSize": 24,
-      "numValues": 2,
-      "encoding": "PLAIN",
-      "definitionLevelEncoding": "RLE",
-      "repetitionLevelEncoding": "RLE",
-      "statistics": {
-        "nullCount": 0
-      }
-    },
-    {
-      "index": 1,
-      "offset": 9144,
-      "type": "DATA_PAGE",
-      "compressedSize": 49,
-      "uncompressedSize": 24,
-      "numValues": 2,
-      "encoding": "PLAIN",
-      "definitionLevelEncoding": "RLE",
-      "repetitionLevelEncoding": "RLE",
-      "statistics": {
-        "nullCount": 0
-      }
-    },
-    {
-      "index": 2,
-      "offset": 9214,
-      "type": "DATA_PAGE",
-      "compressedSize": 37,
-      "uncompressedSize": 12,
-      "numValues": 1,
+      "compressedSize": 85,
+      "uncompressedSize": 60,
+      "numValues": 5,
       "encoding": "PLAIN",
       "definitionLevelEncoding": "RLE",
       "repetitionLevelEncoding": "RLE",

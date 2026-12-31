@@ -1,40 +1,30 @@
 {
   "columnChunk": {
     "columnChunkIndex": 1,
-    "columnIndexLength": 39,
-    "columnIndexOffset": 543,
-    "compressedSize": 115,
+    "columnIndexLength": 27,
+    "columnIndexOffset": 231,
+    "compressedSize": 59,
     "compressionCodec": "SNAPPY",
-    "dataPageOffset": 175,
+    "dataPageOffset": 71,
     "encodings": [
       "PLAIN",
       "RLE"
     ],
     "fieldId": 0,
-    "fileOffset": 175,
+    "fileOffset": 71,
     "logicalType": "logicaltype=UNKNOWN",
     "numValues": 3,
     "offsetIndex": {
       "pageLocations": [
         {
-          "compressedPageSize": 29,
+          "compressedPageSize": 59,
           "firstRowIndex": 0,
-          "offset": 175
-        },
-        {
-          "compressedPageSize": 29,
-          "firstRowIndex": 1,
-          "offset": 204
-        },
-        {
-          "compressedPageSize": 57,
-          "firstRowIndex": 2,
-          "offset": 233
+          "offset": 71
         }
       ]
     },
-    "offsetIndexLength": 27,
-    "offsetIndexOffset": 668,
+    "offsetIndexLength": 11,
+    "offsetIndexOffset": 300,
     "pathInSchema": [
       "unknown_col"
     ],
@@ -49,53 +39,29 @@
       ]
     },
     "statistics": {
+      "isMaxValueExact": true,
+      "isMinValueExact": true,
       "nullCount": 2
     },
     "type": "INT32",
     "typeLength": 0,
-    "uncompressedSize": 109
+    "uncompressedSize": 57
   },
   "pages": [
     {
       "index": 0,
-      "offset": 175,
-      "type": "DATA_PAGE",
-      "compressedSize": 8,
-      "uncompressedSize": 6,
-      "numValues": 1,
-      "encoding": "PLAIN",
-      "definitionLevelEncoding": "RLE",
-      "repetitionLevelEncoding": "RLE",
-      "statistics": {
-        "nullCount": 1
-      }
-    },
-    {
-      "index": 1,
-      "offset": 204,
-      "type": "DATA_PAGE",
-      "compressedSize": 8,
-      "uncompressedSize": 6,
-      "numValues": 1,
-      "encoding": "PLAIN",
-      "definitionLevelEncoding": "RLE",
-      "repetitionLevelEncoding": "RLE",
-      "statistics": {
-        "nullCount": 1
-      }
-    },
-    {
-      "index": 2,
-      "offset": 233,
+      "offset": 71,
       "type": "DATA_PAGE",
       "compressedSize": 12,
       "uncompressedSize": 10,
-      "numValues": 1,
+      "numValues": 3,
       "encoding": "PLAIN",
       "definitionLevelEncoding": "RLE",
       "repetitionLevelEncoding": "RLE",
       "statistics": {
-        "nullCount": 0
+        "isMaxValueExact": true,
+        "isMinValueExact": true,
+        "nullCount": 2
       }
     }
   ]

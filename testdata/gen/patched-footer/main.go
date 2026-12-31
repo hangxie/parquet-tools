@@ -57,6 +57,26 @@ var mismatched = []any{
 	Mismatched{[]byte("uuid---2"), []byte("float--2"), []byte("interva2"), []byte("geometr2"), 2},
 }
 
+// Student holds the rows of parquet-go's example/csv_write.
+type Student struct {
+	Name   string  `parquet:"name=Name, type=BYTE_ARRAY, convertedtype=UTF8, encoding=RLE_DICTIONARY"`
+	Age    int32   `parquet:"name=Age, type=INT32"`
+	Id     int64   `parquet:"name=Id, type=INT64"`
+	Weight float32 `parquet:"name=Weight, type=FLOAT"`
+	Sex    bool    `parquet:"name=Sex, type=BOOLEAN"`
+}
+
+func students() []any {
+	var rows []any
+	for i := range 10 {
+		row := Student{Name: "Student Name", Age: int32(20 + i%5), Id: int64(i), Weight: 50 + float32(i)*0.1, Sex: i%2 == 0}
+		named := row
+		named.Name = fmt.Sprintf("Student Name_%d", i)
+		rows = append(rows, named, row)
+	}
+	return rows
+}
+
 func main() {
 	// Lengths past the end of the file once made readers allocate them before reading.
 	const pastEOF = 1 << 30
@@ -108,6 +128,12 @@ func main() {
 			md.Schema[3].ConvertedType = new(format.ConvertedType_INTERVAL)
 			md.Schema[4].LogicalType = &format.LogicalType{GEOMETRY: format.NewGeometryType()}
 			md.Schema[5].ConvertedType = new(format.ConvertedType_BSON)
+		}},
+		// Column statistics are optional; Name keeps its own so the file has chunks with and without.
+		{name: "nil-statistics.parquet", magic: "PAR1", rows: students(), patch: func(md *format.FileMetaData) {
+			for _, column := range md.RowGroups[0].Columns[1:] {
+				column.MetaData.Statistics = nil
+			}
 		}},
 		{name: "footer-length-past-eof.parquet", magic: "PAR1", footerLen: pastEOF, patch: func(*format.FileMetaData) {}},
 		{name: "page-index-past-eof.parquet", magic: "PAR1", patch: func(md *format.FileMetaData) {

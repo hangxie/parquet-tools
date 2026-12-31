@@ -1,7 +1,7 @@
 {
   "page": {
     "index": 5,
-    "offset": 811,
+    "offset": 604,
     "type": "DATA_PAGE",
     "compressedSize": 65,
     "uncompressedSize": 40,
@@ -10,13 +10,15 @@
     "definitionLevelEncoding": "RLE",
     "repetitionLevelEncoding": "RLE",
     "statistics": {
-      "maxValue": "the brand is: 13",
-      "minValue": "the brand is: 12",
+      "isMaxValueExact": true,
+      "isMinValueExact": true,
+      "maxValue": "the brand is: 11",
+      "minValue": "the brand is: 10",
       "nullCount": 0
     }
   },
   "values": [
-    "the brand is: 12",
-    "the brand is: 13"
+    "the brand is: 10",
+    "the brand is: 11"
   ]
 }

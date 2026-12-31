@@ -3,24 +3,28 @@
     "index": 0,
     "offset": 4,
     "type": "DATA_PAGE_V2",
-    "compressedSize": 8,
-    "uncompressedSize": 8,
+    "compressedSize": 31,
+    "uncompressedSize": 31,
     "hasCrc": true,
-    "crc": "c64686b7",
-    "numValues": 1,
+    "crc": "29858055",
+    "numValues": 3,
     "encoding": "PLAIN",
     "numNulls": 0,
-    "numRows": 0,
+    "numRows": 3,
     "definitionLevelsByteLength": 0,
     "repetitionLevelsByteLength": 0,
     "isCompressed": false,
     "statistics": {
-      "maxValue": "nike",
-      "minValue": "nike",
+      "isMaxValueExact": true,
+      "isMinValueExact": true,
+      "maxValue": "steph_curry",
+      "minValue": "fila",
       "nullCount": 0
     }
   },
   "values": [
-    "nike"
+    "nike",
+    "fila",
+    "steph_curry"
   ]
 }

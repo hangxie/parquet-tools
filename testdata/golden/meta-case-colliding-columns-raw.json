@@ -2,7 +2,7 @@
   "Version": 1,
   "NumRows": 3,
   "NumRowGroups": 1,
-  "CreatedBy": "github.com/hangxie/parquet-go/v3",
+  "CreatedBy": "github.com/parquet-tools/parquet-go",
   "ColumnOrders": [
     "TYPE_DEFINED_ORDER",
     "TYPE_DEFINED_ORDER"

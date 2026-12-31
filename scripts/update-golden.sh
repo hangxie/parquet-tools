@@ -548,8 +548,8 @@ $PT inspect --row-group 0 "$TESTDATA_DIR/unknown-type.parquet" | format_json > "
 # inspect-unknown-type-rg0-cc1.json
 $PT inspect --row-group 0 --column-chunk 1 "$TESTDATA_DIR/unknown-type.parquet" | format_json > "$GOLDEN_DIR/inspect-unknown-type-rg0-cc1.json"
 
-# inspect-unknown-type-rg0-cc1-pg2.json
-$PT inspect --row-group 0 --column-chunk 1 --page 2 "$TESTDATA_DIR/unknown-type.parquet" | format_json > "$GOLDEN_DIR/inspect-unknown-type-rg0-cc1-pg2.json"
+# inspect-unknown-type-rg0-cc1-pg0.json
+$PT inspect --row-group 0 --column-chunk 1 --page 0 "$TESTDATA_DIR/unknown-type.parquet" | format_json > "$GOLDEN_DIR/inspect-unknown-type-rg0-cc1-pg0.json"
 
 # ============================================================================
 # split/merge command golden files (these use cat to verify output)

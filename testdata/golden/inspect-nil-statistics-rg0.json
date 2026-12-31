@@ -1,13 +1,11 @@
 {
   "columnChunks": [
     {
-      "compressedSize": 518,
+      "compressedSize": 1305,
       "compressionCodec": "SNAPPY",
       "convertedType": "convertedtype=UTF8",
       "encodings": [
-        "BIT_PACKED",
         "PLAIN",
-        "PLAIN_DICTIONARY",
         "RLE",
         "RLE_DICTIONARY"
       ],
@@ -18,18 +16,20 @@
         "Name"
       ],
       "statistics": {
+        "distinctCount": 11,
+        "isMaxValueExact": true,
+        "isMinValueExact": true,
         "maxValue": "Student Name_9",
         "minValue": "Student Name",
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 639
+      "uncompressedSize": 1391
     },
     {
-      "compressedSize": 266,
+      "compressedSize": 1060,
       "compressionCodec": "SNAPPY",
       "encodings": [
-        "BIT_PACKED",
         "PLAIN",
         "RLE"
       ],
@@ -39,13 +39,12 @@
         "Age"
       ],
       "type": "INT32",
-      "uncompressedSize": 260
+      "uncompressedSize": 1020
     },
     {
-      "compressedSize": 346,
+      "compressedSize": 1460,
       "compressionCodec": "SNAPPY",
       "encodings": [
-        "BIT_PACKED",
         "PLAIN",
         "RLE"
       ],
@@ -55,13 +54,12 @@
         "Id"
       ],
       "type": "INT64",
-      "uncompressedSize": 404
+      "uncompressedSize": 1420
     },
     {
-      "compressedSize": 266,
+      "compressedSize": 1060,
       "compressionCodec": "SNAPPY",
       "encodings": [
-        "BIT_PACKED",
         "PLAIN",
         "RLE"
       ],
@@ -71,13 +69,12 @@
         "Weight"
       ],
       "type": "FLOAT",
-      "uncompressedSize": 260
+      "uncompressedSize": 1020
     },
     {
-      "compressedSize": 144,
+      "compressedSize": 760,
       "compressionCodec": "SNAPPY",
       "encodings": [
-        "BIT_PACKED",
         "PLAIN",
         "RLE"
       ],
@@ -87,13 +84,13 @@
         "Sex"
       ],
       "type": "BOOLEAN",
-      "uncompressedSize": 136
+      "uncompressedSize": 720
     }
   ],
   "rowGroup": {
     "index": 0,
     "numColumns": 5,
     "numRows": 20,
-    "totalByteSize": 1699
+    "totalByteSize": 5571
   }
 }

@@ -264,9 +264,9 @@ func TestInspect(t *testing.T) {
 			golden: "inspect-non-finite-rg0-cc0-pg0.json",
 		},
 		// The column is UNKNOWN, and a page shows the values as stored.
-		"page/unknown-type-col-1-page-2": {
-			cmd:    Cmd{ReadOption: rOpt, URI: "unknown-type.parquet", RowGroup: new(0), ColumnChunk: new(1), Page: new(2)},
-			golden: "inspect-unknown-type-rg0-cc1-pg2.json",
+		"page/unknown-type-col-1-page-0": {
+			cmd:    Cmd{ReadOption: rOpt, URI: "unknown-type.parquet", RowGroup: new(0), ColumnChunk: new(1), Page: new(0)},
+			golden: "inspect-unknown-type-rg0-cc1-pg0.json",
 		},
 		"page/good-page-1": {
 			cmd:    Cmd{ReadOption: rOpt, URI: "good.parquet", RowGroup: new(0), ColumnChunk: new(0), Page: new(1)},

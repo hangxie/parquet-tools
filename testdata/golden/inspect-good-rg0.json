@@ -1,7 +1,7 @@
 {
   "columnChunks": [
     {
-      "compressedSize": 269,
+      "compressedSize": 225,
       "compressionCodec": "GZIP",
       "convertedType": "convertedtype=UTF8",
       "encodings": [
@@ -15,15 +15,17 @@
         "shoe_brand"
       ],
       "statistics": {
+        "isMaxValueExact": true,
+        "isMinValueExact": true,
         "maxValue": "steph_curry",
         "minValue": "fila",
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 194
+      "uncompressedSize": 150
     },
     {
-      "compressedSize": 319,
+      "compressedSize": 255,
       "compressionCodec": "GZIP",
       "convertedType": "convertedtype=UTF8",
       "encodings": [
@@ -37,18 +39,20 @@
         "shoe_name"
       ],
       "statistics": {
+        "isMaxValueExact": true,
+        "isMinValueExact": true,
         "maxValue": "grant_hill_2",
         "minValue": "air_griffey",
         "nullCount": 0
       },
       "type": "BYTE_ARRAY",
-      "uncompressedSize": 244
+      "uncompressedSize": 180
     }
   ],
   "rowGroup": {
     "index": 0,
     "numColumns": 2,
     "numRows": 3,
-    "totalByteSize": 438
+    "totalByteSize": 330
   }
 }

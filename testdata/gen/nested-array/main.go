@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
 
+	"github.com/apache/thrift/lib/go/thrift"
 	"github.com/parquet-tools/parquet-go"
 	"github.com/parquet-tools/parquet-go/format"
 )
@@ -45,7 +47,15 @@ func main() {
 	}
 }
 
-func write(name string, annotate func(*format.SchemaElement)) (err error) {
+func write(name string, annotate func(*format.SchemaElement)) error {
+	if err := writeRows(name); err != nil {
+		return err
+	}
+	// Two-level levels match the unannotated nesting, so only the footer differs.
+	return patchSchema(name, func(schema []*format.SchemaElement) { annotate(schema[1]) })
+}
+
+func writeRows(name string) (err error) {
 	fw, err := os.Create(name)
 	if err != nil {
 		return err
@@ -62,9 +72,30 @@ func write(name string, annotate func(*format.SchemaElement)) (err error) {
 			return err
 		}
 	}
-	// Two-level levels match the unannotated nesting, so only the footer differs.
-	group := *pw.Footer().Schema[1]
-	annotate(&group)
-	pw.Footer().Schema[1] = &group
 	return pw.CloseContext(context.Background())
+}
+
+// patchSchema rewrites the footer of the file at path, since a writer's Footer() is a copy that closing ignores.
+func patchSchema(path string, patch func([]*format.SchemaElement)) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	footerStart := len(data) - 8 - int(binary.LittleEndian.Uint32(data[len(data)-8:]))
+	in := thrift.NewTMemoryBuffer()
+	if _, err := in.Write(data[footerStart : len(data)-8]); err != nil {
+		return err
+	}
+	footer := format.NewFileMetaData()
+	if err := footer.Read(context.Background(), thrift.NewTCompactProtocolConf(in, &thrift.TConfiguration{})); err != nil {
+		return err
+	}
+	patch(footer.Schema)
+	out := thrift.NewTMemoryBuffer()
+	if err := footer.Write(context.Background(), thrift.NewTCompactProtocolConf(out, &thrift.TConfiguration{})); err != nil {
+		return err
+	}
+	result := append(data[:footerStart:footerStart], out.Bytes()...)
+	result = binary.LittleEndian.AppendUint32(result, uint32(out.Len()))
+	return os.WriteFile(path, append(result, "PAR1"...), 0o644)
 }

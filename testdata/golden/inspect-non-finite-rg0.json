@@ -1,7 +1,7 @@
 {
   "columnChunks": [
     {
-      "compressedSize": 90,
+      "compressedSize": 97,
       "compressionCodec": "SNAPPY",
       "encodings": [
         "PLAIN",
@@ -91,7 +91,7 @@
       "uncompressedSize": 47
     },
     {
-      "compressedSize": 108,
+      "compressedSize": 117,
       "compressionCodec": "SNAPPY",
       "encodings": [
         "PLAIN",
@@ -141,7 +141,7 @@
       "uncompressedSize": 61
     },
     {
-      "compressedSize": 100,
+      "compressedSize": 109,
       "compressionCodec": "SNAPPY",
       "encodings": [
         "PLAIN",
